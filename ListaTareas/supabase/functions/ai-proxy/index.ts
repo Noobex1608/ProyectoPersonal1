@@ -33,7 +33,8 @@ const ALLOWED_GEMINI_MODELS = new Set([
 
 // pdf_chunks.embedding es vector(768): se pide esa dimensión al modelo de embeddings
 const EMBEDDING_DIMENSIONS = 768;
-const ALLOWED_GROQ_MODELS = new Set(['llama-3.3-70b-versatile']);
+// Groq retiró los modelos Llama 3.x en agosto de 2026
+const ALLOWED_GROQ_MODELS = new Set(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
 
 // Límite de tamaño del prompt para evitar abuso
 const MAX_PROMPT_CHARS = 200_000;
@@ -105,7 +106,9 @@ async function callGroq(req: GroqRequest): Promise<Response> {
       model: req.model,
       messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
       temperature: typeof req.temperature === 'number' ? req.temperature : 0.7,
-      max_tokens: Math.min(req.max_tokens ?? 2000, MAX_GROQ_TOKENS),
+      // gpt-oss razona antes de responder: con esfuerzo bajo el razonamiento no se come la respuesta
+      reasoning_effort: 'low',
+      max_completion_tokens: Math.min((req.max_tokens ?? 2000) + 1000, MAX_GROQ_TOKENS + 1000),
     }),
   });
   return json(await upstream.json().catch(() => ({})), upstream.status);

@@ -5,7 +5,7 @@
 
 import { callAIProxy, AIProxyError } from './aiProxy'
 
-const GROQ_MODEL = 'llama-3.3-70b-versatile' // Modelo rápido y potente
+const GROQ_MODEL = 'openai/gpt-oss-120b' // Groq retiró Llama 3.x en agosto de 2026
 
 interface GroqMessage {
   role: 'system' | 'user' | 'assistant'

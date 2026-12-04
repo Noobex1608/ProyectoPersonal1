@@ -20,8 +20,9 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const APP_TIMEZONE = Deno.env.get('APP_TIMEZONE') ?? 'UTC'
 
-// Se prueban en orden; si el primero no está disponible se usa el siguiente
-const GROQ_CHAT_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
+// Se prueban en orden; si el primero no está disponible se usa el siguiente.
+// Groq retiró los modelos Llama 3.x en agosto de 2026.
+const GROQ_CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 const WHISPER_MODEL = 'whisper-large-v3'
 
 // Telegram corta el webhook si tarda demasiado; los audios largos no compensan
@@ -276,6 +277,9 @@ async function transcribeWithGroq(audio: Blob, mimeType = 'audio/ogg'): Promise<
   formData.append('file', new Blob([audio], { type: mimeType }), `audio.${extension}`)
   formData.append('model', WHISPER_MODEL)
   formData.append('language', 'es')
+  // Pista de contexto: mejora palabras de estudio y fechas habladas
+  formData.append('prompt', 'Tarea de un estudiante con su fecha de entrega. Por ejemplo: entregar el informe de física el lunes; examen de cálculo el viernes 12; trabajo de titulación con citas y referencias bibliográficas.')
+  formData.append('temperature', '0')
   formData.append('response_format', 'json')
 
   const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -294,31 +298,36 @@ async function transcribeWithGroq(audio: Blob, mimeType = 'audio/ogg'): Promise<
 // Si el modelo falla o responde algo inválido, la tarea se crea igual con la transcripción
 async function extractTaskInfo(transcription: string): Promise<TaskData> {
   const fallback: TaskData = {
-    title: truncate(transcription, 100),
+    title: truncate(transcription.split(/[.,;]/)[0].trim() || transcription, 80),
     description: transcription.length > 100 ? transcription : null,
     due_date: null,
     priority: 'medium'
   }
 
-  const today = todayInTimezone()
+  // El modelo calcula mal fechas relativas: se le da el calendario ya resuelto
+  const calendar = nextDaysCalendar(14)
   const messages = [
     {
       role: 'system',
-      content: 'Extraes tareas de estudiantes a partir de una transcripción en español. Responde SOLO con un objeto JSON.'
+      content: 'Conviertes notas de voz de estudiantes en una tarea. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.'
     },
     {
       role: 'user',
-      content: `Hoy es ${today} (${weekdayInTimezone()}). Convierte "hoy", "mañana", "el viernes", etc. en fechas reales.
+      content: `Calendario (hoy es la primera línea):
+${calendar}
 
-Transcripción: """${transcription}"""
+Nota de voz transcrita: """${transcription}"""
 
 Devuelve este JSON:
 {
-  "title": "título breve en infinitivo, máximo 100 caracteres",
-  "description": "detalles adicionales o null",
-  "due_date": "YYYY-MM-DD o null si no se menciona fecha",
-  "priority": "low | medium | high | urgent (urgent solo si lo dice o vence hoy o mañana)"
-}`
+  "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
+  "description": "detalles útiles que no caben en el título, o null",
+  "due_date": "YYYY-MM-DD tomado del calendario si se menciona un día, o null",
+  "priority": "low | medium | high | urgent"
+}
+
+Reglas para la fecha: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes", "para el viernes") es la PRÓXIMA aparición de ese día en el calendario, nunca hoy; "el 12" es el próximo día 12.
+Reglas para la prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
     }
   ]
 
@@ -334,8 +343,9 @@ Devuelve este JSON:
           model,
           messages,
           temperature: 0.2,
-          max_tokens: 400,
-          response_format: { type: 'json_object' }
+          // gpt-oss razona antes de responder: el razonamiento también gasta tokens
+          reasoning_effort: 'low',
+          max_completion_tokens: 1500
         })
       })
 
@@ -345,7 +355,11 @@ Devuelve este JSON:
       }
 
       const data = await response.json()
-      const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? '{}')
+      const parsed = parseJsonObject(data.choices?.[0]?.message?.content ?? '')
+      if (!parsed) {
+        console.error(`Groq ${model} no devolvió JSON válido`)
+        continue
+      }
       return normalizeTask(parsed, fallback)
     } catch (error) {
       console.error(`Error extrayendo la tarea con ${model}:`, error)
@@ -416,13 +430,30 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }
 
-function todayInTimezone(): string {
-  // en-CA da el formato YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE }).format(new Date())
+// "2026-12-04 viernes" para hoy y los días siguientes, en la zona horaria de la app
+function nextDaysCalendar(days: number): string {
+  const isoFmt = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE })
+  const dayFmt = new Intl.DateTimeFormat('es', { timeZone: APP_TIMEZONE, weekday: 'long' })
+  const lines: string[] = []
+  for (let i = 0; i < days; i++) {
+    const d = new Date(Date.now() + i * 86400000)
+    const label = i === 0 ? ' (hoy)' : i === 1 ? ' (mañana)' : ''
+    lines.push(`${isoFmt.format(d)} ${dayFmt.format(d)}${label}`)
+  }
+  return lines.join('\n')
 }
 
-function weekdayInTimezone(): string {
-  return new Intl.DateTimeFormat('es', { timeZone: APP_TIMEZONE, weekday: 'long' }).format(new Date())
+// Acepta el JSON aunque venga envuelto en ```json o con texto alrededor
+function parseJsonObject(content: string): Record<string, unknown> | null {
+  const start = content.indexOf('{')
+  const end = content.lastIndexOf('}')
+  if (start === -1 || end <= start) return null
+  try {
+    const value = JSON.parse(content.slice(start, end + 1))
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
 }
 
 function formatDate(isoDate: string): string {
