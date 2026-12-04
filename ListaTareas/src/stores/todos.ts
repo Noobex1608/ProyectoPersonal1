@@ -46,30 +46,39 @@ export const useTodosStore = defineStore('todos', () => {
   })
 
   // Actions
-  async function fetchTodos() {
+  let fetchInFlight: Promise<{ success: boolean; data?: TodoWithRelations[]; error?: string }> | null = null
+
+  // Con silent (o si ya hay tareas en pantalla) se actualiza en segundo plano,
+  // sin activar `loading`, para que la lista no se sustituya por "Cargando…"
+  async function fetchTodos(options: { silent?: boolean } = {}) {
     if (!authStore.user) {
       loading.value = false
       return { success: false, error: 'Usuario no autenticado' }
     }
 
-    // Si ya está cargando, retornar éxito con datos actuales (patrón encuestas)
-    if (loading.value) {
-      return { success: true, data: todos.value }
-    }
+    // Si ya hay una petición en curso, se comparte en vez de lanzar otra
+    if (fetchInFlight) return fetchInFlight
 
-    loading.value = true
+    const userId = authStore.user.id
+    const showLoading = !options.silent && todos.value.length === 0
+    if (showLoading) loading.value = true
     error.value = null
 
-    try {
-      todos.value = await repository.findAllWithRelations(authStore.user.id)
-      return { success: true, data: todos.value }
-    } catch (err: any) {
-      error.value = err.message
-      console.error('Error fetching todos:', err)
-      return { success: false, error: err.message }
-    } finally {
-      loading.value = false
-    }
+    fetchInFlight = (async () => {
+      try {
+        todos.value = await repository.findAllWithRelations(userId)
+        return { success: true, data: todos.value }
+      } catch (err: any) {
+        error.value = err.message
+        console.error('Error fetching todos:', err)
+        return { success: false, error: err.message }
+      } finally {
+        if (showLoading) loading.value = false
+        fetchInFlight = null
+      }
+    })()
+
+    return fetchInFlight
   }
 
   async function createTodo(todoData: TodoInsert & { tags?: any[] }) {

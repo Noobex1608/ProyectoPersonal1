@@ -180,7 +180,7 @@ export function useMoodleSync() {
       syncResult.value = result
       
       if (result.added > 0) {
-        success(`✅ ${result.added} tarea(s) importada(s) desde Moodle`)
+        success(`${result.added} tarea(s) importada(s) desde Moodle`)
       } else if (result.skipped > 0) {
         success(`No hay tareas nuevas (${result.skipped} ya existían)`)
       } else {
@@ -278,7 +278,7 @@ export function useMoodleSync() {
       syncResult.value = result
       
       if (result.added > 0) {
-        success(`✅ ${result.added} tarea(s) importada(s) desde Moodle`)
+        success(`${result.added} tarea(s) importada(s) desde Moodle`)
       } else {
         success('No hay tareas nuevas para importar')
       }

@@ -176,7 +176,7 @@ const authStore = useAuthStore()
 const todosStore = useTodosStore()
 const { success, error } = useToast()
 
-const loading = ref(true)
+const loading = ref(false)
 const showForm = ref(false)
 const selectedTodo = ref<TodoWithRelations | null>(null)
 
@@ -315,7 +315,8 @@ const emptyMessage = computed(() => {
 })
 
 onMounted(async () => {
-  loading.value = true
+  // Con tareas ya cargadas se pintan al instante y se actualizan en segundo plano
+  loading.value = todosStore.todos.length === 0
   try {
     await todosStore.fetchTodos()
   } finally {

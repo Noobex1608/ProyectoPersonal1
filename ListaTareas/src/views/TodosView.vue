@@ -47,7 +47,7 @@
         </div>
       </div>
 
-      <div v-if="loading" class="loading">Cargando tareas...</div>
+      <div v-if="loading && todosStore.todos.length === 0" class="loading">Cargando tareas...</div>
 
       <div v-else-if="filteredTodos.length === 0" class="empty-state">
         <ClipboardDocumentListIcon class="empty-icon" />
@@ -196,11 +196,7 @@ const filteredTodos = computed(() => {
 })
 
 onMounted(async () => {
-  // Solo cargar si no hay todos ya cargados (patrón AdminEncuestas)
-  if (todosStore.todos.length > 0) {
-    return
-  }
-  
+  // Si ya hay tareas se muestran al instante y se actualizan en segundo plano
   await todosStore.fetchTodos()
 })
 

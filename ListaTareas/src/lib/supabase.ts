@@ -33,27 +33,29 @@ export const supabase = createClient(
   }
 )
 
-// Manejar cambios de visibilidad de la pestaña para refrescar sesión
+// Al volver a la pestaña tras un rato fuera, actualizar las tareas en segundo plano.
+// La sesión no hace falta refrescarla a mano: autoRefreshToken ya lo hace al volver.
+const STALE_AFTER_MS = 60_000
+
 if (typeof document !== 'undefined') {
+  let hiddenAt = 0
+
   document.addEventListener('visibilitychange', async () => {
-    if (!document.hidden) {
-      try {
-        await supabase.auth.refreshSession()
-        
-        // Recargar todos si hay usuario autenticado
-        const { data: { session } } = await supabase.auth.getSession()
-        if (session) {
-          // Importar dinámicamente para evitar dependencias circulares
-          const { useTodosStore } = await import('../stores/todos')
-          const todosStore = useTodosStore()
-          if (!todosStore.loading) {
-            await todosStore.fetchTodos()
-          }
-        }
-      } catch (err) {
-        console.error('Error refrescando sesión:', err)
-      }
+    if (document.hidden) {
+      hiddenAt = Date.now()
+      return
+    }
+    if (!hiddenAt || Date.now() - hiddenAt < STALE_AFTER_MS) return
+    hiddenAt = 0
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+      // Importar dinámicamente para evitar dependencias circulares
+      const { useTodosStore } = await import('../stores/todos')
+      await useTodosStore().fetchTodos({ silent: true })
+    } catch (err) {
+      console.error('Error actualizando tareas al volver:', err)
     }
   })
 }
-

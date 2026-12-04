@@ -1,128 +1,224 @@
 <template>
-  <div class="toast-container">
-    <transition-group name="toast">
-      <div 
-        v-for="toast in toasts" 
-        :key="toast.id" 
-        :class="['toast', `toast-${toast.type}`]"
-        @click="remove(toast.id)"
+  <section
+    class="toast-region"
+    aria-label="Avisos"
+    aria-live="polite"
+    @mouseenter="pauseAll"
+    @mouseleave="resumeAll"
+    @focusin="pauseAll"
+    @focusout="resumeAll"
+  >
+    <transition-group name="toast" tag="ul" class="toast-list">
+      <li
+        v-for="toast in toasts"
+        :key="toast.id"
+        :class="['toast', `toast--${toast.type}`]"
       >
-        <span class="toast-icon">{{ getIcon(toast.type) }}</span>
-        <span class="toast-message">{{ toast.message }}</span>
-        <button class="toast-close">✕</button>
-      </div>
+        <span class="toast-icon" aria-hidden="true">
+          <component :is="ICONS[toast.type]" />
+        </span>
+        <p class="toast-message">
+          <span class="visually-hidden">{{ LABELS[toast.type] }}: </span>{{ toast.message }}
+        </p>
+        <button
+          type="button"
+          class="toast-close"
+          aria-label="Cerrar aviso"
+          @click="remove(toast.id)"
+        >
+          <XMarkIcon aria-hidden="true" />
+        </button>
+      </li>
     </transition-group>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { useToast } from '../composables/useToast'
+import {
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  XMarkIcon
+} from '@heroicons/vue/24/outline'
+import { useToast, type ToastType } from '../composables/useToast'
 
-const { toasts, remove } = useToast()
+const { toasts, remove, pauseAll, resumeAll } = useToast()
 
-function getIcon(type: string) {
-  const icons: Record<string, string> = {
-    success: '✓',
-    error: '✕',
-    warning: '⚠',
-    info: 'ℹ'
-  }
-  return icons[type] || 'ℹ'
+const ICONS: Record<ToastType, typeof CheckCircleIcon> = {
+  success: CheckCircleIcon,
+  error: ExclamationCircleIcon,
+  warning: ExclamationTriangleIcon,
+  info: InformationCircleIcon
+}
+
+// Lo que oye un lector de pantalla antes del mensaje, ya que el color y el icono no se leen
+const LABELS: Record<ToastType, string> = {
+  success: 'Hecho',
+  error: 'Error',
+  warning: 'Atención',
+  info: 'Aviso'
 }
 </script>
 
 <style scoped>
-.toast-container {
+.toast-region {
   position: fixed;
-  top: 1rem;
+  top: max(1rem, env(safe-area-inset-top));
   right: 1rem;
   z-index: 9999;
+  width: min(380px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.toast-list {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  max-width: 400px;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+/* Cada estado define su tinta, su fondo suave y su borde; el resto es común */
 .toast {
-  display: flex;
+  --toast-ink: var(--color-gray-700);
+  --toast-wash: var(--color-surface-muted);
+  --toast-line: var(--color-line);
+
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  cursor: pointer;
-  transition: all 0.2s;
+  padding: 0.625rem 0.5rem 0.625rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid var(--toast-line);
+  border-radius: 12px;
+  box-shadow:
+    0 10px 28px -10px rgba(26, 28, 29, 0.22),
+    0 2px 6px rgba(26, 28, 29, 0.06);
+  color: var(--color-gray-900);
 }
 
-.toast:hover {
-  transform: translateX(-4px);
+.toast--success {
+  --toast-ink: var(--color-success-ink);
+  --toast-wash: var(--color-success-wash);
+  --toast-line: var(--color-success-tint);
 }
 
-.toast-success {
-  background: var(--color-success-strong);
-  color: white;
+.toast--error {
+  --toast-ink: var(--color-error-ink);
+  --toast-wash: var(--color-error-wash);
+  --toast-line: var(--color-error-tint);
 }
 
-.toast-error {
-  background: var(--color-error);
-  color: white;
-}
-
-.toast-warning {
-  background: var(--color-amber);
-  color: white;
-}
-
-.toast-info {
-  background: var(--color-onyx);
-  color: white;
+.toast--warning {
+  --toast-ink: var(--color-amber-ink);
+  --toast-wash: var(--color-amber-wash);
+  --toast-line: var(--color-amber-tint);
 }
 
 .toast-icon {
-  font-size: 1.25rem;
-  font-weight: bold;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  background: var(--toast-wash);
+  color: var(--toast-ink);
+}
+
+.toast-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .toast-message {
-  flex: 1;
-  font-size: 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .toast-close {
-  background: none;
-  border: none;
-  color: inherit;
-  font-size: 1.25rem;
-  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
-  line-height: 1;
-  opacity: 0.8;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-gray-500);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .toast-close:hover {
-  opacity: 1;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-900);
 }
 
-.toast-enter-active,
+.toast-close svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Entra cayendo un poco desde arriba; sale sin moverse para no distraer */
+.toast-enter-active {
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .toast-leave-active {
-  transition: all 0.3s ease;
+  position: absolute;
+  width: 100%;
+  transition: opacity 160ms ease-in, transform 160ms ease-in;
 }
 
 .toast-enter-from {
   opacity: 0;
-  transform: translateX(100%);
+  transform: translateY(-10px) scale(0.97);
 }
 
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(100%) scale(0.8);
+  transform: scale(0.96);
+}
+
+.toast-move {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter-active,
+  .toast-leave-active,
+  .toast-move {
+    transition: opacity 150ms linear;
+  }
+
+  .toast-enter-from,
+  .toast-leave-to {
+    transform: none;
+  }
 }
 
 @media (max-width: 640px) {
-  .toast-container {
-    left: 1rem;
-    right: 1rem;
-    max-width: none;
+  .toast-region {
+    right: 0.75rem;
+    width: calc(100vw - 1.5rem);
   }
 }
 </style>

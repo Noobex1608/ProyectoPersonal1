@@ -15,7 +15,15 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => !!user.value)
 
-  async function initialize() {
+  // Una sola vez por carga de página: repetirlo duplicaría el listener de sesión
+  let initPromise: Promise<void> | null = null
+
+  function initialize() {
+    if (!initPromise) initPromise = doInitialize()
+    return initPromise
+  }
+
+  async function doInitialize() {
     loading.value = true
     try {
       session.value = await repository.getSession()
