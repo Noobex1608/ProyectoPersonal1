@@ -1,294 +1,361 @@
 <template>
-  <div class="ai-assistant-panel">
-    <div class="panel-header">
-      <div class="header-content">
-        <div class="icon-wrapper">
-          <svg class="sparkles-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-          </svg>
-        </div>
-        <h2>Asistente IA</h2>
+  <!-- Columna lateral (escritorio): la lista de herramientas, siempre a mano -->
+  <aside class="ai-card" aria-labelledby="ai-card-title">
+    <header class="ai-card-header">
+      <span class="ai-mark" aria-hidden="true"><SparklesIcon /></span>
+      <div>
+        <h2 id="ai-card-title" class="ai-card-title">Asistente IA</h2>
+        <p class="ai-card-caption">Trabaja sobre tus propias tareas</p>
       </div>
-      <button @click="toggleExpanded" class="toggle-button">
-        <svg v-if="!isExpanded" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-        </svg>
-        <svg v-else fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
-        </svg>
-      </button>
-    </div>
+    </header>
+    <ul class="tool-list">
+      <li v-for="tool in TOOLS" :key="tool.id">
+        <button type="button" class="tool" @click="openTool(tool.id)">
+          <component :is="tool.icon" class="tool-icon" aria-hidden="true" />
+          <span class="tool-text">
+            <span class="tool-name">{{ tool.name }}</span>
+            <span class="tool-hint">{{ tool.hint }}</span>
+          </span>
+          <ChevronRightIcon class="tool-chevron" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
+  </aside>
 
-    <transition name="slide-fade">
-      <div v-if="isExpanded" class="panel-content">
-        <div class="features-grid">
-          <!-- Análisis de Productividad -->
-          <div class="feature-card" @click="activeFeature = 'productivity'">
-            <div class="feature-icon productivity">
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
-            <h3>Productividad</h3>
-            <p>Análisis y tendencias</p>
-          </div>
+  <!-- Panel deslizante: la herramienta abierta (o el menú, en el móvil) -->
+  <Teleport to="body">
+    <transition name="drawer">
+      <div v-if="drawerOpen" class="drawer-scrim" @click.self="close" @keydown.esc="close">
+        <section
+          class="drawer"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="activeTool ? activeTool.name : 'Asistente IA'"
+        >
+          <header class="drawer-header">
+            <button
+              v-if="activeTool && openedFromMenu"
+              type="button"
+              class="drawer-btn"
+              aria-label="Volver a las herramientas"
+              @click="activeId = null"
+            >
+              <ArrowLeftIcon aria-hidden="true" />
+            </button>
+            <span v-else class="ai-mark ai-mark--small" aria-hidden="true"><SparklesIcon /></span>
+            <h2 class="drawer-title">{{ activeTool ? activeTool.name : 'Asistente IA' }}</h2>
+            <button ref="closeBtn" type="button" class="drawer-btn" aria-label="Cerrar" @click="close">
+              <XMarkIcon aria-hidden="true" />
+            </button>
+          </header>
 
-          <!-- Generador de Subtareas -->
-          <div class="feature-card" @click="activeFeature = 'subtasks'">
-            <div class="feature-icon subtasks">
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-            </div>
-            <h3>Subtareas</h3>
-            <p>Divide tareas complejas</p>
+          <div class="drawer-body">
+            <ul v-if="!activeTool" class="tool-list tool-list--drawer">
+              <li v-for="tool in TOOLS" :key="tool.id">
+                <button type="button" class="tool" @click="activeId = tool.id">
+                  <component :is="tool.icon" class="tool-icon" aria-hidden="true" />
+                  <span class="tool-text">
+                    <span class="tool-name">{{ tool.name }}</span>
+                    <span class="tool-hint">{{ tool.hint }}</span>
+                  </span>
+                  <ChevronRightIcon class="tool-chevron" aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
+            <ProductivityChart v-else-if="activeId === 'productivity'" />
+            <SubtaskGenerator v-else-if="activeId === 'subtasks'" />
+            <DailySummary v-else-if="activeId === 'summary'" />
+            <ConflictDetector v-else-if="activeId === 'conflicts'" />
           </div>
-
-          <!-- Resumen Diario -->
-          <div class="feature-card" @click="activeFeature = 'summary'">
-            <div class="feature-icon summary">
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <h3>Resumen</h3>
-            <p>Tu día en resumen</p>
-          </div>
-
-          <!-- Detector de Conflictos -->
-          <div class="feature-card" @click="activeFeature = 'conflicts'">
-            <div class="feature-icon conflicts">
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3>Conflictos</h3>
-            <p>Detecta sobrecargas</p>
-          </div>
-        </div>
-
-        <!-- Área de contenido activo -->
-        <transition name="fade" mode="out-in">
-          <div v-if="activeFeature" class="feature-content">
-            <ProductivityChart v-if="activeFeature === 'productivity'" />
-            <SubtaskGenerator v-else-if="activeFeature === 'subtasks'" />
-            <DailySummary v-else-if="activeFeature === 'summary'" />
-            <ConflictDetector v-else-if="activeFeature === 'conflicts'" />
-          </div>
-        </transition>
+        </section>
       </div>
     </transition>
-  </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  SparklesIcon,
+  ChartBarIcon,
+  QueueListIcon,
+  DocumentTextIcon,
+  ExclamationTriangleIcon,
+  ChevronRightIcon,
+  ArrowLeftIcon,
+  XMarkIcon
+} from '@heroicons/vue/24/outline'
 import ProductivityChart from './ProductivityChart.vue'
 import SubtaskGenerator from './SubtaskGenerator.vue'
 import DailySummary from './DailySummary.vue'
 import ConflictDetector from './ConflictDetector.vue'
 
-const isExpanded = ref(false)
-const activeFeature = ref<'productivity' | 'subtasks' | 'summary' | 'conflicts' | null>(null)
+type ToolId = 'summary' | 'subtasks' | 'conflicts' | 'productivity'
 
-const toggleExpanded = () => {
-  isExpanded.value = !isExpanded.value
-  if (!isExpanded.value) {
-    activeFeature.value = null
-  }
+const TOOLS = [
+  { id: 'summary' as ToolId, name: 'Resumen del día', hint: 'Qué toca hoy y por dónde empezar', icon: DocumentTextIcon },
+  { id: 'subtasks' as ToolId, name: 'Dividir en subtareas', hint: 'Parte una tarea grande en pasos', icon: QueueListIcon },
+  { id: 'conflicts' as ToolId, name: 'Detectar sobrecarga', hint: 'Días con demasiadas entregas', icon: ExclamationTriangleIcon },
+  { id: 'productivity' as ToolId, name: 'Productividad', hint: 'Cómo vas en las últimas semanas', icon: ChartBarIcon }
+]
+
+const drawerOpen = ref(false)
+const activeId = ref<ToolId | null>(null)
+const openedFromMenu = ref(false)
+const closeBtn = ref<HTMLButtonElement | null>(null)
+let returnFocus: HTMLElement | null = null
+
+const activeTool = computed(() => TOOLS.find(t => t.id === activeId.value) ?? null)
+
+function show() {
+  returnFocus = document.activeElement as HTMLElement | null
+  drawerOpen.value = true
 }
+
+function openTool(id: ToolId) {
+  activeId.value = id
+  openedFromMenu.value = false
+  show()
+}
+
+// En el móvil la columna lateral no se ve: un botón abre el menú en el panel
+function openMenu() {
+  activeId.value = null
+  openedFromMenu.value = true
+  show()
+}
+
+function close() {
+  drawerOpen.value = false
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') close()
+}
+
+watch(drawerOpen, async open => {
+  document.body.style.overflow = open ? 'hidden' : ''
+  if (open) {
+    document.addEventListener('keydown', onKeydown)
+    await nextTick()
+    closeBtn.value?.focus()
+  } else {
+    document.removeEventListener('keydown', onKeydown)
+    returnFocus?.focus()
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+})
+
+defineExpose({ openMenu })
 </script>
 
 <style scoped>
-.ai-assistant-panel {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(240, 101, 67, 0.3);
-  overflow: hidden;
-  margin-bottom: 2rem;
-}
-
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem;
-  cursor: pointer;
-  user-select: none;
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.icon-wrapper {
-  width: 40px;
-  height: 40px;
-  background: rgba(255, 255, 255, 0.2);
+.ai-card {
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid var(--color-line);
   border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
+}
+
+.ai-card-header {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.75rem;
+  padding: 0 0.25rem 0.875rem;
+  border-bottom: 1px solid var(--color-line);
 }
 
-.sparkles-icon {
-  width: 24px;
-  height: 24px;
-  color: white;
-  animation: sparkle 2s ease-in-out infinite;
-}
-
-@keyframes sparkle {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
-  50% { transform: scale(1.1) rotate(5deg); opacity: 0.8; }
-}
-
-.panel-header h2 {
-  color: white;
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.toggle-button {
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  border-radius: 8px;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.toggle-button:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(1.05);
-}
-
-.toggle-button svg {
-  width: 20px;
-  height: 20px;
-  color: white;
-}
-
-.panel-content {
-  padding: 0 1.5rem 1.5rem;
-}
-
-.features-grid {
+.ai-mark {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.feature-card {
-  background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.feature-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-}
-
-.feature-icon {
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 0.75rem;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.feature-icon svg {
-  width: 28px;
-  height: 28px;
-  color: white;
-}
-
-.feature-icon.productivity {
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 8px;
   background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
-.feature-icon.subtasks {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+.ai-mark svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
-.feature-icon.summary {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+.ai-mark--small {
+  width: 2rem;
+  height: 2rem;
 }
 
-.feature-icon.conflicts {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-}
-
-.feature-card h3 {
-  color: var(--color-onyx);
+.ai-card-title {
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  margin: 0 0 0.25rem;
+  color: var(--color-gray-900);
 }
 
-.feature-card p {
-  color: var(--color-gray-500);
-  font-size: 0.875rem;
+.ai-card-caption {
   margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
 }
 
-.feature-content {
-  background: white;
+.tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.5rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  transition: background-color var(--transition-fast);
+}
+
+.tool:hover {
+  background: var(--color-primary-wash);
+}
+
+.tool-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-primary-ink);
+}
+
+.tool-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tool-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.tool-hint {
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
+}
+
+.tool-chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-gray-400);
+}
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(26, 28, 29, 0.4);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100vw);
+  height: 100%;
+  background: var(--color-gray-50);
+  box-shadow: -12px 0 32px -12px rgba(26, 28, 29, 0.3);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.drawer-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.drawer-btn {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-gray-500);
+}
+
+.drawer-btn:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-gray-900);
+}
+
+.drawer-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.tool-list--drawer {
+  margin: 0;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid var(--color-line);
   border-radius: 12px;
-  padding: 1.5rem;
-  min-height: 300px;
 }
 
-/* Animaciones */
-.slide-fade-enter-active {
-  transition: all 0.3s ease;
+.drawer-enter-active,
+.drawer-leave-active {
+  transition: background-color 220ms ease-out;
 }
 
-.slide-fade-leave-active {
-  transition: all 0.2s ease;
+.drawer-enter-active .drawer,
+.drawer-leave-active .drawer {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.slide-fade-enter-from {
-  transform: translateY(-20px);
-  opacity: 0;
+.drawer-enter-from,
+.drawer-leave-to {
+  background-color: rgba(26, 28, 29, 0);
 }
 
-.slide-fade-leave-to {
-  transform: translateY(-10px);
-  opacity: 0;
+.drawer-enter-from .drawer,
+.drawer-leave-to .drawer {
+  transform: translateX(100%);
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-@media (max-width: 768px) {
-  .features-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  
-  .panel-header h2 {
-    font-size: 1.25rem;
+@media (prefers-reduced-motion: reduce) {
+  .drawer-enter-active .drawer,
+  .drawer-leave-active .drawer {
+    transition: none;
   }
 }
 </style>
