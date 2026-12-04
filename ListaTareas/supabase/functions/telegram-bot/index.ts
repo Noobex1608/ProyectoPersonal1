@@ -2,8 +2,12 @@
  * Webhook del bot de Telegram de Apunta.
  *
  * - /start CODIGO y /link CODIGO vinculan la cuenta con un código temporal.
- * - Un mensaje de texto o un audio (nota de voz o archivo) se convierte en tarea;
- *   los audios se transcriben antes con Groq Whisper.
+ * - Un mensaje de texto o un audio (nota de voz o archivo) se convierte en una o varias
+ *   tareas, con su categoría si encaja; los audios se transcriben antes con Groq Whisper.
+ * - Una foto (pizarra, programa de la asignatura, calendario) se lee con Gemini y sus
+ *   entregas se convierten en tareas.
+ * - Las preguntas («¿qué tengo el jueves?», «¿cuánto me queda de Cálculo?») se responden
+ *   con la lista de tareas que encajan.
  * - Cada tarea creada llega con botones para corregir título, fecha y prioridad, o deshacerla.
  * - /hoy y /semana listan lo pendiente con un botón para marcar cada tarea como hecha.
  *
@@ -11,7 +15,7 @@
  * así que esta función SIEMPRE responde 200 a una petición autenticada: los
  * fallos se le cuentan al usuario por el chat y se registran en los logs.
  *
- * Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, GROQ_API_KEY,
+ * Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, GROQ_API_KEY, GEMINI_API_KEY,
  * APP_TIMEZONE (opcional, por defecto UTC), APP_URL (opcional).
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -19,6 +23,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const TELEGRAM_BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? ''
 const TELEGRAM_WEBHOOK_SECRET = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? ''
 const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY') ?? ''
+const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const APP_TIMEZONE = Deno.env.get('APP_TIMEZONE') ?? 'UTC'
@@ -28,11 +33,17 @@ const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
 // Groq retiró los modelos Llama 3.x en agosto de 2026.
 const GROQ_CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 const WHISPER_MODEL = 'whisper-large-v3'
+const GEMINI_MODEL = 'gemini-2.5-flash'
 
 // Telegram corta el webhook si tarda demasiado; los audios largos no compensan
 const MAX_AUDIO_SECONDS = 120
 const MAX_TEXT_CHARS = 1000
 const MAX_LIST_ITEMS = 15
+const MAX_TASKS_PER_MESSAGE = 10
+// Gemini acepta la imagen en línea hasta ~20 MB; las fotos de Telegram pesan mucho menos
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+const TODO_SELECT = 'id, user_id, title, description, due_date, priority, status, category_id, category:categories(name)'
 
 // Enlace oculto en el mensaje de «escribe el nuevo título»: al responderlo, Telegram
 // devuelve ese mensaje con sus enlaces y de ahí se saca qué tarea se está editando.
@@ -53,6 +64,19 @@ interface TelegramAudio {
   mime_type?: string
 }
 
+interface TelegramPhotoSize {
+  file_id: string
+  width: number
+  height: number
+  file_size?: number
+}
+
+interface TelegramDocument {
+  file_id: string
+  mime_type?: string
+  file_size?: number
+}
+
 interface TelegramEntity {
   type: string
   url?: string
@@ -66,7 +90,11 @@ interface TelegramMessage {
   entities?: TelegramEntity[]
   voice?: TelegramAudio
   audio?: TelegramAudio
+  photo?: TelegramPhotoSize[]
+  document?: TelegramDocument
+  caption?: string
   reply_to_message?: TelegramMessage
+  reply_markup?: { inline_keyboard?: InlineKeyboard }
 }
 
 interface TelegramCallbackQuery {
@@ -82,12 +110,30 @@ interface TelegramUpdate {
   callback_query?: TelegramCallbackQuery
 }
 
-interface TaskData {
-  is_task: boolean
+interface ExtractedTask {
   title: string
   description: string | null
   due_day: string | null
   priority: Priority
+  category_id: string | null
+}
+
+interface ExtractedQuestion {
+  from: string | null
+  to: string | null
+  category_id: string | null
+  search: string | null
+  label: string | null
+}
+
+type Extraction =
+  | { intent: 'tasks'; tasks: ExtractedTask[] }
+  | { intent: 'question'; question: ExtractedQuestion }
+  | { intent: 'other' }
+
+interface CategoryRef {
+  id: string
+  name: string
 }
 
 interface TodoRow {
@@ -98,6 +144,8 @@ interface TodoRow {
   due_date: string | null
   priority: Priority
   status: string
+  category_id: string | null
+  category?: { name: string } | null
 }
 
 type InlineKeyboard = { text: string; callback_data: string }[][]
@@ -205,11 +253,16 @@ async function handleMessage(message: TelegramMessage) {
     await sendTelegramMessage(chatId, [
       '📖 <b>Ayuda</b>',
       '',
-      '<b>Crear una tarea</b>',
+      '<b>Crear tareas</b>',
       'Escríbeme o mándame una nota de voz 🎤, por ejemplo:',
       '• «Entregar el informe de física el viernes»',
-      '• «Examen de cálculo mañana, es urgente»',
+      '• «Examen de cálculo mañana y exposición de historia el martes»',
+      '📷 O mándame una foto de la pizarra o del programa de la asignatura.',
       'Si algo no sale bien, corrígelo con los botones que aparecen debajo.',
+      '',
+      '<b>Preguntar</b>',
+      '• «¿Qué tengo el jueves?»',
+      '• «¿Cuánto me queda de Cálculo?»',
       '',
       '<b>Ver lo pendiente</b>',
       '/hoy: lo que vence hoy y lo atrasado',
@@ -256,68 +309,118 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  const photo = pickPhoto(message)
   const audio = message.voice ?? message.audio
-  if (!audio && !text) {
-    await sendTelegramMessage(chatId, '✍️ Escríbeme la tarea o mándame una nota de voz, por ejemplo: «Entregar el informe de física el viernes».')
+  if (!photo && !audio && !text) {
+    await sendTelegramMessage(chatId, '✍️ Escríbeme la tarea, mándame una nota de voz o una foto de la pizarra o del programa de la asignatura.')
     return
   }
 
-  let source: string
+  const categories = await listCategories(profileId)
+  let extraction: Extraction
   let progressId: number | null
 
-  if (audio) {
-    if (audio.duration > MAX_AUDIO_SECONDS) {
-      await sendTelegramMessage(chatId, `⏱️ El audio es muy largo. Envía uno de menos de ${MAX_AUDIO_SECONDS / 60} minutos.`)
+  if (photo) {
+    if (!GEMINI_API_KEY) {
+      await sendTelegramMessage(chatId, '📷 Todavía no puedo leer fotos. Escríbeme la tarea o mándame una nota de voz.')
       return
     }
-    progressId = await sendTelegramMessage(chatId, '⏳ Escuchando tu audio…')
-    const audioFile = await downloadTelegramFile(audio.file_id)
-    source = (await transcribeWithGroq(audioFile, audio.mime_type)).trim()
-    if (!source) {
-      await editOrSend(chatId, progressId, '🤔 No entendí nada en el audio. ¿Puedes repetirlo hablando un poco más claro?')
+    if (photo.size !== undefined && photo.size > MAX_PHOTO_BYTES) {
+      await sendTelegramMessage(chatId, '📷 La imagen pesa demasiado. Envíala como foto (no como archivo) o recórtala.')
       return
     }
-    await editOrSend(chatId, progressId, `⏳ Creando la tarea…\n\n<i>«${escapeHtml(source)}»</i>`)
+    progressId = await sendTelegramMessage(chatId, '⏳ Leyendo la foto…')
+    const image = await downloadTelegramFile(photo.fileId)
+    extraction = await extractFromImage(image, photo.mimeType, message.caption?.trim() ?? '', categories)
   } else {
-    if (text.length > MAX_TEXT_CHARS) {
-      await sendTelegramMessage(chatId, '✂️ Ese mensaje es muy largo. Escribe la tarea en unas pocas frases.')
-      return
+    let source: string
+    if (audio) {
+      if (audio.duration > MAX_AUDIO_SECONDS) {
+        await sendTelegramMessage(chatId, `⏱️ El audio es muy largo. Envía uno de menos de ${MAX_AUDIO_SECONDS / 60} minutos.`)
+        return
+      }
+      progressId = await sendTelegramMessage(chatId, '⏳ Escuchando tu audio…')
+      const audioFile = await downloadTelegramFile(audio.file_id)
+      source = (await transcribeWithGroq(audioFile, audio.mime_type)).trim()
+      if (!source) {
+        await editOrSend(chatId, progressId, '🤔 No entendí nada en el audio. ¿Puedes repetirlo hablando un poco más claro?')
+        return
+      }
+      await editOrSend(chatId, progressId, `⏳ Pensando…\n\n<i>«${escapeHtml(source)}»</i>`)
+    } else {
+      if (text.length > MAX_TEXT_CHARS) {
+        await sendTelegramMessage(chatId, '✂️ Ese mensaje es muy largo. Escríbelo en unas pocas frases.')
+        return
+      }
+      source = text
+      progressId = await sendTelegramMessage(chatId, '⏳ Pensando…')
     }
-    source = text
-    progressId = await sendTelegramMessage(chatId, '⏳ Creando la tarea…')
+    extraction = await extractFromText(source, categories)
   }
 
-  const taskData = await extractTaskInfo(source)
-
-  if (!taskData.is_task) {
-    await editOrSend(chatId, progressId, [
-      '🤔 No parece una tarea, así que no he creado nada.',
-      '',
-      'Prueba con algo como «Entregar el informe de física el viernes», o usa /hoy para ver lo pendiente.'
-    ].join('\n'))
+  if (extraction.intent === 'question') {
+    const view = await renderQuestion(profileId, extraction.question, categories)
+    await editOrSend(chatId, progressId, view.text, view.markup)
     return
   }
 
-  const { data: created, error: taskError } = await supabase
-    .from('todos')
-    .insert({
-      user_id: profileId,
-      title: taskData.title,
-      description: taskData.description,
-      due_date: taskData.due_day ? endOfLocalDayIso(taskData.due_day) : null,
-      priority: taskData.priority,
-      status: 'pending'
-    })
-    .select('id, user_id, title, description, due_date, priority, status')
-    .single()
-
-  if (taskError || !created) {
-    console.error('Error creando tarea:', taskError)
-    await editOrSend(chatId, progressId, '😕 No pude guardar la tarea. Inténtalo de nuevo en un momento.')
+  if (extraction.intent === 'other' || extraction.tasks.length === 0) {
+    await editOrSend(chatId, progressId, photo
+      ? '🤔 No encontré tareas ni fechas de entrega en la foto. Prueba con una imagen más nítida o escríbeme la tarea.'
+      : [
+          '🤔 No parece una tarea, así que no he creado nada.',
+          '',
+          'Prueba con «Entregar el informe de física el viernes», pregúntame «¿qué tengo el jueves?» o usa /hoy.'
+        ].join('\n'))
     return
   }
 
-  await editOrSend(chatId, progressId, taskCardText(created as TodoRow, 'created'), mainKeyboard(created.id))
+  const created = await createTasks(profileId, extraction.tasks)
+  if (created.length === 0) {
+    await editOrSend(chatId, progressId, '😕 No pude guardar las tareas. Inténtalo de nuevo en un momento.')
+    return
+  }
+
+  if (created.length === 1) {
+    await editOrSend(chatId, progressId, taskCardText(created[0], 'created'), mainKeyboard(created[0].id))
+  } else {
+    await editOrSend(chatId, progressId, batchText(created), batchKeyboard(created))
+  }
+}
+
+// Foto de Telegram (la mayor que no pase del límite) o imagen enviada como archivo
+function pickPhoto(message: TelegramMessage): { fileId: string; mimeType: string; size?: number } | null {
+  if (message.photo?.length) {
+    const sizes = [...message.photo].sort((a, b) => b.width * b.height - a.width * a.height)
+    const best = sizes.find(p => (p.file_size ?? 0) <= MAX_PHOTO_BYTES) ?? sizes[sizes.length - 1]
+    return { fileId: best.file_id, mimeType: 'image/jpeg', size: best.file_size }
+  }
+  const doc = message.document
+  if (doc?.mime_type && /^image\/(jpeg|png|webp|heic|heif)$/.test(doc.mime_type)) {
+    return { fileId: doc.file_id, mimeType: doc.mime_type, size: doc.file_size }
+  }
+  return null
+}
+
+function batchText(tasks: TodoRow[]): string {
+  const lines = [`✅ <b>He creado ${tasks.length} tareas</b>`, '']
+  tasks.forEach((task, index) => {
+    const parts = [escapeHtml(truncate(task.title, 70))]
+    parts.push(task.due_date ? formatDay(localDay(new Date(task.due_date))) : 'sin fecha')
+    if (task.priority === 'urgent' || task.priority === 'high') parts.push(PRIORITY_LABEL[task.priority])
+    if (task.category?.name) parts.push(escapeHtml(task.category.name))
+    lines.push(`${index + 1}. ${parts.join(' · ')}`)
+  })
+  lines.push('', 'Pulsa un número para corregir esa tarea.')
+  return lines.join('\n')
+}
+
+function batchKeyboard(tasks: TodoRow[]): { inline_keyboard: InlineKeyboard } {
+  const buttons = tasks.map((task, index) => ({ text: `✏️ ${index + 1}`, callback_data: `op:${task.id}` }))
+  const rows: InlineKeyboard = []
+  for (let i = 0; i < buttons.length; i += 5) rows.push(buttons.slice(i, i + 5))
+  rows.push([{ text: '↩️ Deshacer todas', callback_data: 'ua' }])
+  return { inline_keyboard: rows }
 }
 
 // ── Botones ──────────────────────────────────────────────────────────────
@@ -333,7 +436,7 @@ async function handleCallback(query: TelegramCallbackQuery) {
     const profileId = await findProfileId(query.from.id)
     if (!profileId) return await answerCallback(query.id, 'Vincula tu cuenta primero desde tu Perfil en Apunta.', true)
 
-    // Marcar como hecha desde /hoy o /semana: dn:<h|w>:<id>
+    // Marcar como hecha desde una lista: dn:<h|w|q>:<id>
     if (action === 'dn') {
       const [scope, id] = args
       const task = await loadOwnedTask(id, profileId)
@@ -345,9 +448,23 @@ async function handleCallback(query: TelegramCallbackQuery) {
           .eq('id', id)
         if (error) throw error
       }
-      const view = await renderTaskList(profileId, scope === 'w' ? 'w' : 'h')
+      // Las respuestas a preguntas se rehacen con las tareas que quedaban en el mensaje
+      const view = scope === 'q'
+        ? await rerenderQuestion(profileId, query.message!)
+        : await renderTaskList(profileId, scope === 'w' ? 'w' : 'h')
       await editMessage(chatId, messageId, view.text, view.markup)
       return await answerCallback(query.id, `✅ Hecha: ${truncate(task.title, 60)}`)
+    }
+
+    // Deshacer un lote: los IDs salen de los propios botones del mensaje
+    if (action === 'ua') {
+      const ids = idsFromKeyboard(query.message!, 'op')
+      if (ids.length) {
+        const { error } = await supabase.from('todos').delete().in('id', ids).eq('user_id', profileId)
+        if (error) throw error
+      }
+      await editMessage(chatId, messageId, `🗑️ He eliminado ${ids.length === 1 ? 'la tarea' : `las ${ids.length} tareas`}.`)
+      return await answerCallback(query.id, 'Tareas eliminadas')
     }
 
     const id = args[0]
@@ -358,6 +475,10 @@ async function handleCallback(query: TelegramCallbackQuery) {
     }
 
     switch (action) {
+      case 'op': // abrir una tarea de un lote para corregirla
+        await sendTelegramMessage(chatId, taskCardText(task, 'open'), mainKeyboard(id))
+        return await answerCallback(query.id)
+
       case 'ed': // elegir fecha
         await editMessage(chatId, messageId, taskCardText(task, 'pick-date'), dateKeyboard(id))
         return await answerCallback(query.id)
@@ -479,9 +600,10 @@ function priorityKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
   }
 }
 
-function taskCardText(task: TodoRow, state: 'created' | 'updated' | 'pick-date' | 'pick-priority'): string {
+function taskCardText(task: TodoRow, state: 'created' | 'open' | 'updated' | 'pick-date' | 'pick-priority'): string {
   const heading = {
     created: '✅ <b>Tarea creada</b>',
+    open: '📝 <b>Tarea</b>',
     updated: '✏️ <b>Tarea actualizada</b>',
     'pick-date': '📅 <b>¿Para cuándo es?</b>',
     'pick-priority': '⚡ <b>¿Qué prioridad tiene?</b>'
@@ -491,19 +613,22 @@ function taskCardText(task: TodoRow, state: 'created' | 'updated' | 'pick-date' 
   if (task.description) lines.push(`📄 ${escapeHtml(truncate(task.description, 300))}`)
   lines.push(task.due_date ? `📅 ${capitalize(formatDay(localDay(new Date(task.due_date))))}` : '📅 Sin fecha')
   lines.push(`⚡ Prioridad: ${PRIORITY_LABEL[task.priority] ?? task.priority}`)
+  if (task.category?.name) lines.push(`🏷️ ${escapeHtml(task.category.name)}`)
   if (state === 'created') lines.push('', '¿Algo no cuadra? Corrígelo con los botones.')
   return lines.join('\n')
 }
 
-// ── /hoy y /semana ───────────────────────────────────────────────────────
+// ── Listas: /hoy, /semana y respuestas a preguntas ──────────────────────
 
-async function renderTaskList(profileId: string, scope: 'h' | 'w'): Promise<{ text: string; markup?: { inline_keyboard: InlineKeyboard } }> {
+type ListView = { text: string; markup?: { inline_keyboard: InlineKeyboard } }
+
+async function renderTaskList(profileId: string, scope: 'h' | 'w'): Promise<ListView> {
   const today = localDay(new Date())
   const lastDay = addDays(today, scope === 'h' ? 0 : 7)
 
   const { data, error } = await supabase
     .from('todos')
-    .select('id, user_id, title, description, due_date, priority, status')
+    .select(TODO_SELECT)
     .eq('user_id', profileId)
     .in('status', ['pending', 'in_progress'])
     .not('due_date', 'is', null)
@@ -512,31 +637,75 @@ async function renderTaskList(profileId: string, scope: 'h' | 'w'): Promise<{ te
     .limit(MAX_LIST_ITEMS + 1)
 
   if (error) throw error
-  const tasks = (data ?? []) as TodoRow[]
   const title = scope === 'h'
     ? `📋 <b>Para hoy</b> · ${formatDay(today)}`
     : '🗓️ <b>Próximos 7 días</b>'
+  const empty = scope === 'h'
+    ? '🎉 No tienes nada para hoy ni atrasado.\nUsa /semana para ver lo que viene.'
+    : '🎉 No tienes entregas en los próximos 7 días.'
+  return renderList(title, (data ?? []) as unknown as TodoRow[], scope, empty)
+}
 
-  if (tasks.length === 0) {
-    return {
-      text: scope === 'h'
-        ? `${title}\n\n🎉 No tienes nada para hoy ni atrasado.\nUsa /semana para ver lo que viene.`
-        : `${title}\n\n🎉 No tienes entregas en los próximos 7 días.`
-    }
-  }
+async function renderQuestion(profileId: string, question: ExtractedQuestion, categories: CategoryRef[]): Promise<ListView> {
+  let request = supabase
+    .from('todos')
+    .select(TODO_SELECT)
+    .eq('user_id', profileId)
+    .in('status', ['pending', 'in_progress'])
+  if (question.from) request = request.gte('due_date', startOfLocalDayIso(question.from))
+  if (question.to) request = request.lte('due_date', endOfLocalDayIso(question.to))
+  if (question.category_id) request = request.eq('category_id', question.category_id)
+  if (question.search) request = request.ilike('title', `%${question.search.replace(/[%_]/g, '')}%`)
 
+  const { data, error } = await request
+    .order('due_date', { ascending: true, nullsFirst: false })
+    .limit(MAX_LIST_ITEMS + 1)
+  if (error) throw error
+
+  const label = question.label
+    ?? categories.find(c => c.id === question.category_id)?.name
+    ?? 'Lo que tienes pendiente'
+  const title = `🔎 <b>${escapeHtml(capitalize(label))}</b>`
+  return renderList(title, (data ?? []) as unknown as TodoRow[], 'q', '🎉 No tienes nada pendiente que encaje.')
+}
+
+// Tras marcar una tarea de una respuesta, se repinta con las que seguían en el mensaje
+async function rerenderQuestion(profileId: string, message: TelegramMessage): Promise<ListView> {
+  const ids = idsFromKeyboard(message, 'dn')
+  const heading = (message.text ?? '').split('\n')[0].replace(/^🔎\s*/, '') || 'Tu pregunta'
+  const title = `🔎 <b>${escapeHtml(heading)}</b>`
+  if (!ids.length) return { text: `${title}\n\n🎉 Ya no te queda nada de esta lista.` }
+  const { data, error } = await supabase
+    .from('todos')
+    .select(TODO_SELECT)
+    .in('id', ids)
+    .eq('user_id', profileId)
+    .in('status', ['pending', 'in_progress'])
+    .order('due_date', { ascending: true, nullsFirst: false })
+  if (error) throw error
+  return renderList(title, (data ?? []) as unknown as TodoRow[], 'q', '🎉 Ya no te queda nada de esta lista.')
+}
+
+function renderList(title: string, tasks: TodoRow[], scope: 'h' | 'w' | 'q', emptyText: string): ListView {
+  if (tasks.length === 0) return { text: `${title}\n\n${emptyText}` }
+
+  const today = localDay(new Date())
   const shown = tasks.slice(0, MAX_LIST_ITEMS)
   const lines = [title]
   let currentGroup = ''
   shown.forEach((task, index) => {
-    const day = localDay(new Date(task.due_date!))
-    const diff = dayDiff(day, today)
-    const group = diff < 0 ? 'Atrasadas' : diff === 0 ? 'Hoy' : diff === 1 ? 'Mañana' : capitalize(formatDay(day))
+    let group = 'Sin fecha'
+    let late = ''
+    if (task.due_date) {
+      const day = localDay(new Date(task.due_date))
+      const diff = dayDiff(day, today)
+      group = diff < 0 ? 'Atrasadas' : diff === 0 ? 'Hoy' : diff === 1 ? 'Mañana' : capitalize(formatDay(day))
+      if (diff < 0) late = ` · ${-diff === 1 ? 'ayer' : `hace ${-diff} días`}`
+    }
     if (group !== currentGroup) {
       lines.push('', `<b>${group}</b>`)
       currentGroup = group
     }
-    const late = diff < 0 ? ` · ${-diff === 1 ? 'ayer' : `hace ${-diff} días`}` : ''
     const flag = task.priority === 'urgent' ? ' ⚠️' : ''
     const doing = task.status === 'in_progress' ? ' · en curso' : ''
     lines.push(`${index + 1}. ${escapeHtml(truncate(task.title, 70))}${flag}${late}${doing}`)
@@ -547,8 +716,19 @@ async function renderTaskList(profileId: string, scope: 'h' | 'w'): Promise<{ te
   const buttons = shown.map((task, index) => ({ text: `✅ ${index + 1}`, callback_data: `dn:${scope}:${task.id}` }))
   const rows: InlineKeyboard = []
   for (let i = 0; i < buttons.length; i += 5) rows.push(buttons.slice(i, i + 5))
-
   return { text: lines.join('\n'), markup: { inline_keyboard: rows } }
+}
+
+function idsFromKeyboard(message: TelegramMessage, action: string): string[] {
+  const ids: string[] = []
+  for (const row of message.reply_markup?.inline_keyboard ?? []) {
+    for (const button of row) {
+      const parts = button.callback_data?.split(':') ?? []
+      const id = parts[parts.length - 1]
+      if (parts[0] === action && /^[0-9a-f-]{36}$/i.test(id)) ids.push(id)
+    }
+  }
+  return ids
 }
 
 // ── Datos ────────────────────────────────────────────────────────────────
@@ -563,11 +743,11 @@ async function loadOwnedTask(id: string | undefined, profileId: string): Promise
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null
   const { data } = await supabase
     .from('todos')
-    .select('id, user_id, title, description, due_date, priority, status')
+    .select(TODO_SELECT)
     .eq('id', id)
     .eq('user_id', profileId)
     .maybeSingle()
-  return (data as TodoRow) ?? null
+  return (data as unknown as TodoRow) ?? null
 }
 
 async function updateTask(id: string, changes: Partial<Pick<TodoRow, 'title' | 'due_date' | 'priority'>>): Promise<TodoRow> {
@@ -575,10 +755,38 @@ async function updateTask(id: string, changes: Partial<Pick<TodoRow, 'title' | '
     .from('todos')
     .update(changes)
     .eq('id', id)
-    .select('id, user_id, title, description, due_date, priority, status')
+    .select(TODO_SELECT)
     .single()
   if (error || !data) throw error ?? new Error('La tarea no se actualizó')
-  return data as TodoRow
+  return data as unknown as TodoRow
+}
+
+async function listCategories(profileId: string): Promise<CategoryRef[]> {
+  const { data } = await supabase.from('categories').select('id, name').eq('user_id', profileId).order('name')
+  return (data ?? []) as CategoryRef[]
+}
+
+async function createTasks(profileId: string, tasks: ExtractedTask[]): Promise<TodoRow[]> {
+  const { data, error } = await supabase
+    .from('todos')
+    .insert(tasks.map(task => ({
+      user_id: profileId,
+      title: task.title,
+      description: task.description,
+      due_date: task.due_day ? endOfLocalDayIso(task.due_day) : null,
+      priority: task.priority,
+      category_id: task.category_id,
+      status: 'pending'
+    })))
+    .select(TODO_SELECT)
+  if (error) {
+    console.error('Error creando tareas:', error)
+    return []
+  }
+  // El insert no garantiza el orden de vuelta: se ordenan como las dijo el usuario
+  const rows = (data ?? []) as unknown as TodoRow[]
+  const order = (row: TodoRow) => tasks.findIndex(task => task.title === row.title)
+  return [...rows].sort((a, b) => order(a) - order(b))
 }
 
 // ── Vincular cuenta ──────────────────────────────────────────────────────
@@ -669,43 +877,73 @@ async function transcribeWithGroq(audio: Blob, mimeType = 'audio/ogg'): Promise<
   return data.text ?? ''
 }
 
-// Si el modelo falla o responde algo inválido, la tarea se crea igual con el texto
-async function extractTaskInfo(source: string): Promise<TaskData> {
-  const fallback: TaskData = {
-    is_task: true,
-    title: truncate(source.split(/[.,;]/)[0].trim() || source, 80),
-    description: source.length > 100 ? source : null,
-    due_day: null,
-    priority: 'medium'
-  }
+// ── Entender el mensaje ──────────────────────────────────────────────────
 
-  // El modelo calcula mal fechas relativas: se le da el calendario ya resuelto
-  const calendar = nextDaysCalendar(14)
-  const messages = [
-    {
-      role: 'system',
-      content: 'Conviertes mensajes de estudiantes (escritos o notas de voz transcritas) en una tarea. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.'
-    },
-    {
-      role: 'user',
-      content: `Calendario (hoy es la primera línea):
-${calendar}
+function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQuestions: boolean): string {
+  const categoryList = categories.length ? categories.map(c => `- ${c.name}`).join('\n') : '(ninguna)'
+  const questionShape = allowQuestions
+    ? `,
+  "question": {
+    "from": "YYYY-MM-DD o null",
+    "to": "YYYY-MM-DD o null",
+    "category": "nombre EXACTO de una categoría de la lista, o null",
+    "search": "palabra clave del título si pregunta por algo concreto, o null",
+    "label": "resumen corto de lo que pregunta, p. ej. «el jueves 10 de diciembre» o «Cálculo»"
+  }`
+    : ''
+  const questionRule = allowQuestions
+    ? `
+- intent "question" si pregunta qué tiene pendiente: "¿qué tengo el jueves?" (from = to = ese día), "¿qué tengo esta semana?" (from = hoy, to = hoy + 6), "¿qué tengo atrasado?" (from null, to = ayer), "¿cuánto me queda de Cálculo?" (category, sin fechas).`
+    : ''
 
-Mensaje: """${source}"""
+  return `Calendario (hoy es la primera línea):
+${nextDaysCalendar(21)}
+
+Categorías del estudiante:
+${categoryList}
+
+${sourceBlock}
 
 Devuelve este JSON:
 {
-  "is_task": true o false,
-  "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
-  "description": "detalles útiles que no caben en el título, o null",
-  "due_date": "YYYY-MM-DD tomado del calendario si se menciona un día, o null",
-  "priority": "low | medium | high | urgent"
+  "intent": "tasks"${allowQuestions ? ' | "question"' : ''} | "other",
+  "tasks": [
+    {
+      "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
+      "description": "detalles útiles que no caben en el título, o null",
+      "due_date": "YYYY-MM-DD tomado del calendario si se menciona un día, o null",
+      "priority": "low | medium | high | urgent",
+      "category": "nombre EXACTO de una categoría de la lista si encaja claramente, o null"
+    }
+  ]${questionShape}
 }
 
-is_task es false solo si el mensaje no pide hacer nada: un saludo, un agradecimiento, una pregunta sobre el bot o texto sin sentido. Ante la duda, true.
-Reglas para la fecha: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes", "para el viernes") es la PRÓXIMA aparición de ese día en el calendario, nunca hoy; "el 12" es el próximo día 12.
-Reglas para la prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
-    }
+Reglas:
+- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}
+- intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
+- Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
+- Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
+}
+
+async function extractFromText(source: string, categories: CategoryRef[]): Promise<Extraction> {
+  // Si el modelo falla o responde algo inválido, la tarea se crea igual con el texto
+  const fallback: Extraction = {
+    intent: 'tasks',
+    tasks: [{
+      title: truncate(source.split(/[.,;]/)[0].trim() || source, 80),
+      description: source.length > 100 ? source : null,
+      due_day: null,
+      priority: 'medium',
+      category_id: null
+    }]
+  }
+
+  const messages = [
+    {
+      role: 'system',
+      content: 'Ayudas a estudiantes a apuntar tareas desde mensajes escritos o notas de voz transcritas. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.'
+    },
+    { role: 'user', content: extractionPrompt(`Mensaje: """${source}"""`, categories, true) }
   ]
 
   for (const model of GROQ_CHAT_MODELS) {
@@ -722,7 +960,7 @@ Reglas para la prioridad: urgent si lo dice o vence hoy o mañana; high si es un
           temperature: 0.2,
           // gpt-oss razona antes de responder: el razonamiento también gasta tokens
           reasoning_effort: 'low',
-          max_completion_tokens: 1500
+          max_completion_tokens: 2500
         })
       })
 
@@ -737,28 +975,103 @@ Reglas para la prioridad: urgent si lo dice o vence hoy o mañana; high si es un
         console.error(`Groq ${model} no devolvió JSON válido`)
         continue
       }
-      return normalizeTask(parsed, fallback)
+      return normalizeExtraction(parsed, categories, true) ?? fallback
     } catch (error) {
-      console.error(`Error extrayendo la tarea con ${model}:`, error)
+      console.error(`Error entendiendo el mensaje con ${model}:`, error)
     }
   }
 
   return fallback
 }
 
+async function extractFromImage(image: Blob, mimeType: string, caption: string, categories: CategoryRef[]): Promise<Extraction> {
+  const sourceBlock = [
+    'Imagen adjunta: una foto que ha enviado el estudiante (pizarra, programa de la asignatura, calendario, enunciado…).',
+    'Saca de ella las entregas, exámenes y actividades con fecha. Ignora lo que no sea una tarea.',
+    caption ? `Nota del estudiante sobre la foto: """${caption}"""` : ''
+  ].filter(Boolean).join('\n')
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+    body: JSON.stringify({
+      contents: [{
+        role: 'user',
+        parts: [
+          { inline_data: { mime_type: mimeType, data: await blobToBase64(image) } },
+          { text: extractionPrompt(sourceBlock, categories, false) }
+        ]
+      }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+    })
+  })
+
+  if (!response.ok) {
+    throw new Error(`Gemini respondió ${response.status}: ${await response.text()}`)
+  }
+  const data = await response.json()
+  const content = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+  const parsed = parseJsonObject(content)
+  return (parsed && normalizeExtraction(parsed, categories, false)) ?? { intent: 'other' }
+}
+
 // El modelo puede inventar campos o formatos: solo pasa lo que la tabla acepta
-function normalizeTask(raw: Record<string, unknown>, fallback: TaskData): TaskData {
-  const title = typeof raw.title === 'string' && raw.title.trim() ? truncate(raw.title.trim(), 100) : fallback.title
-  const description =
-    typeof raw.description === 'string' && raw.description.trim() && raw.description.trim().toLowerCase() !== 'null'
-      ? raw.description.trim()
-      : null
-  const dueDay =
-    typeof raw.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.due_date) && !isNaN(Date.parse(raw.due_date))
-      ? raw.due_date
-      : null
-  const priority = PRIORITIES.includes(raw.priority as Priority) ? (raw.priority as Priority) : 'medium'
-  return { is_task: raw.is_task !== false, title, description, due_day: dueDay, priority }
+function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryRef[], allowQuestions: boolean): Extraction | null {
+  const categoryId = (value: unknown) => {
+    if (typeof value !== 'string') return null
+    const name = value.trim().toLowerCase()
+    return categories.find(c => c.name.trim().toLowerCase() === name)?.id ?? null
+  }
+  const day = (value: unknown) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) ? value : null
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'null' ? value.trim() : null
+
+  if (raw.intent === 'other') return { intent: 'other' }
+
+  if (raw.intent === 'question' && allowQuestions) {
+    const q = (raw.question && typeof raw.question === 'object' ? raw.question : {}) as Record<string, unknown>
+    const search = text(q.search)
+    const label = text(q.label)
+    return {
+      intent: 'question',
+      question: {
+        from: day(q.from),
+        to: day(q.to),
+        category_id: categoryId(q.category),
+        search: search ? truncate(search, 40) : null,
+        label: label ? truncate(label, 60) : null
+      }
+    }
+  }
+
+  if (!Array.isArray(raw.tasks)) return null
+  const seen = new Set<string>()
+  const tasks: ExtractedTask[] = []
+  for (const item of raw.tasks.slice(0, MAX_TASKS_PER_MESSAGE)) {
+    if (!item || typeof item !== 'object') continue
+    const t = item as Record<string, unknown>
+    const title = text(t.title)
+    if (!title || seen.has(title.toLowerCase())) continue
+    seen.add(title.toLowerCase())
+    tasks.push({
+      title: truncate(title, 100),
+      description: text(t.description),
+      due_day: day(t.due_date),
+      priority: PRIORITIES.includes(t.priority as Priority) ? (t.priority as Priority) : 'medium',
+      category_id: categoryId(t.category)
+    })
+  }
+  return tasks.length ? { intent: 'tasks', tasks } : { intent: 'other' }
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
 }
 
 // ── Telegram ─────────────────────────────────────────────────────────────
@@ -875,6 +1188,10 @@ function tzOffsetMs(at: Date): number {
 function endOfLocalDayIso(day: string): string {
   const guess = Date.parse(`${day}T23:59:00Z`)
   return new Date(guess - tzOffsetMs(new Date(guess))).toISOString()
+}
+
+function startOfLocalDayIso(day: string): string {
+  return new Date(Date.parse(endOfLocalDayIso(addDays(day, -1))) + 60000).toISOString()
 }
 
 const weekdayFmt = new Intl.DateTimeFormat('es', { timeZone: 'UTC', weekday: 'long' })
