@@ -54,7 +54,7 @@
                 :disabled="saving"
                 @click="createPreset(preset)"
               >
-                <span class="preset-tile" :style="tileStyle(preset.color)" aria-hidden="true">{{ preset.icon }}</span>
+                <span class="preset-tile" :style="tileStyle(preset.color)" aria-hidden="true"><CategoryIcon :icon="preset.icon" /></span>
                 {{ preset.name }}
               </button>
             </div>
@@ -75,7 +75,7 @@
                   @click="openInTasks(item.category.id)"
                 >
                   <span class="cat-tile" :style="tileStyle(item.category.color)" aria-hidden="true">
-                    {{ item.category.icon || initial(item.category.name) }}
+                    <CategoryIcon :icon="item.category.icon" :name="item.category.name" />
                   </span>
 
                   <span class="cat-body">
@@ -182,6 +182,7 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { PlusIcon, PencilSquareIcon, TrashIcon, TagIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 import NavBar from '../components/NavBar.vue'
+import CategoryIcon from '../components/CategoryIcon.vue'
 import CategoryComposer, { type CategoryForm, DEFAULT_COLOR } from '../components/CategoryComposer.vue'
 import { useCategoriesStore } from '../stores/categories'
 import { useTodosStore } from '../stores/todos'
@@ -199,9 +200,9 @@ interface Row {
 }
 
 const PRESETS = [
-  { name: 'Universidad', icon: '📚', color: '#3D7EA6' },
-  { name: 'Trabajo', icon: '💼', color: '#F09D51' },
-  { name: 'Personal', icon: '🏠', color: '#6BA368' }
+  { name: 'Universidad', icon: 'academic-cap', color: '#3D7EA6' },
+  { name: 'Trabajo', icon: 'briefcase', color: '#F09D51' },
+  { name: 'Personal', icon: 'home', color: '#6BA368' }
 ]
 
 const router = useRouter()
@@ -315,10 +316,6 @@ const nameError = computed(() => {
   )
   return clash ? 'Ya tienes una categoría con ese nombre' : ''
 })
-
-function initial(name: string) {
-  return name.trim().charAt(0).toUpperCase()
-}
 
 onMounted(async () => {
   narrowQuery.addEventListener('change', onNarrowChange)

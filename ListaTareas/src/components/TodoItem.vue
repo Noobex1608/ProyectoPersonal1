@@ -17,7 +17,7 @@
         
         <div class="todo-meta">
           <span v-if="todo.category" class="category-badge" :style="{ backgroundColor: todo.category.color }">
-            <span v-if="todo.category.icon">{{ todo.category.icon }}</span>
+            <CategoryIcon v-if="todo.category.icon" :icon="todo.category.icon" class="category-badge-icon" />
             {{ todo.category.name }}
           </span>
           
@@ -60,6 +60,7 @@ import { computed } from 'vue'
 import type { TodoWithRelations } from '../interfaces'
 import { useDate } from '../composables/useDate'
 import { PencilIcon, TrashIcon, CalendarIcon } from '@heroicons/vue/24/outline'
+import CategoryIcon from './CategoryIcon.vue'
 
 interface Props {
   todo: TodoWithRelations
@@ -169,6 +170,11 @@ const subtasksProgress = computed(() => {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.category-badge .category-badge-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .category-badge {

@@ -15,7 +15,7 @@
 
     <!-- Vista previa: cómo se verá en la lista y en cada tarea -->
     <div class="preview" aria-hidden="true">
-      <span class="preview-tile" :style="tileStyle(form.color)">{{ form.icon || initialLetter }}</span>
+      <span class="preview-tile" :style="tileStyle(form.color)"><CategoryIcon :icon="form.icon" :name="form.name" /></span>
       <span class="preview-body">
         <span class="preview-name" :class="{ 'is-placeholder': !trimmedName }">{{ trimmedName || 'Nombre de la categoría' }}</span>
         <span class="preview-task">
@@ -80,10 +80,10 @@
           <span class="visually-hidden">Sin icono</span>
           <span class="icon-initial" aria-hidden="true">{{ initialLetter }}</span>
         </label>
-        <label v-for="emoji in EMOJIS" :key="emoji.value" class="icon-option" :title="emoji.name">
-          <input v-model="form.icon" type="radio" :name="`${nameId}-icon`" :value="emoji.value" class="visually-hidden" />
-          <span class="visually-hidden">{{ emoji.name }}</span>
-          <span aria-hidden="true">{{ emoji.value }}</span>
+        <label v-for="option in CATEGORY_ICONS" :key="option.key" class="icon-option" :title="option.name">
+          <input v-model="form.icon" type="radio" :name="`${nameId}-icon`" :value="option.key" class="visually-hidden" />
+          <span class="visually-hidden">{{ option.name }}</span>
+          <component :is="option.component" class="icon-glyph" aria-hidden="true" />
         </label>
       </div>
     </fieldset>
@@ -116,6 +116,8 @@ export const DEFAULT_COLOR = '#F06543'
 import { computed, ref, useId } from 'vue'
 import { CheckIcon, EyeDropperIcon, PlusIcon, XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import { CATEGORY_SWATCHES, tileStyle } from '../utils/categoryColor'
+import { CATEGORY_ICONS } from '../utils/categoryIcons'
+import CategoryIcon from './CategoryIcon.vue'
 
 const props = defineProps<{
   mode: 'create' | 'edit'
@@ -127,24 +129,6 @@ const props = defineProps<{
 
 defineEmits<{ submit: []; cancel: [] }>()
 
-// Los emojis son contenido que elige el usuario, no iconos de la interfaz
-const EMOJIS = [
-  { value: '📚', name: 'Libros' },
-  { value: '✏️', name: 'Lápiz' },
-  { value: '🧮', name: 'Ábaco' },
-  { value: '🧪', name: 'Laboratorio' },
-  { value: '🌍', name: 'Mundo' },
-  { value: '🗣️', name: 'Idiomas' },
-  { value: '💻', name: 'Ordenador' },
-  { value: '🎨', name: 'Arte' },
-  { value: '🎵', name: 'Música' },
-  { value: '💼', name: 'Trabajo' },
-  { value: '🏠', name: 'Casa' },
-  { value: '💪', name: 'Deporte' },
-  { value: '❤️', name: 'Salud' },
-  { value: '🛒', name: 'Compras' },
-  { value: '🎯', name: 'Objetivos' }
-]
 
 const uid = useId()
 const titleId = `${uid}-title`
@@ -453,6 +437,16 @@ defineExpose({ focusName })
 .icon-option:has(input:focus-visible) {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
+}
+
+.icon-glyph {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-gray-700);
+}
+
+.icon-option:has(input:checked) .icon-glyph {
+  color: var(--color-primary-ink);
 }
 
 .icon-initial {

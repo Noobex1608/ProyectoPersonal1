@@ -52,7 +52,7 @@
             <select id="category" v-model="formData.category_id">
               <option :value="null">Sin categoría</option>
               <option v-for="category in categories" :key="category.id" :value="category.id">
-                {{ category.icon }} {{ category.name }}
+                {{ legacyEmoji(category.icon) ? `${category.icon} ` : '' }}{{ category.name }}
               </option>
             </select>
           </div>
@@ -179,6 +179,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useCategoriesStore } from '../stores/categories'
+import { legacyEmoji } from '../utils/categoryIcons'
 import { useTagsStore } from '../stores/tags'
 import { useSmartPriority } from '../composables/useSmartPriority'
 import { useTaskExpander } from '../composables/useTaskExpander'
