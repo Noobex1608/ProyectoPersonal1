@@ -564,7 +564,7 @@ function formatTime(date: Date): string {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border: none;
   cursor: pointer;
   display: flex;
@@ -597,8 +597,8 @@ function formatTime(date: Date): string {
 }
 
 .chat-header {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   padding: 1.25rem;
   display: flex;
   justify-content: space-between;
@@ -624,7 +624,7 @@ function formatTime(date: Date): string {
 
 .chat-header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
@@ -640,7 +640,7 @@ function formatTime(date: Date): string {
 .status-dot {
   width: 8px;
   height: 8px;
-  background: #4ade80;
+  background: var(--color-success);
   border-radius: 50%;
   animation: pulse 2s ease-in-out infinite;
 }
@@ -676,7 +676,7 @@ function formatTime(date: Date): string {
   flex: 1;
   overflow-y: auto;
   padding: 1.5rem;
-  background: #f9fafb;
+  background: var(--color-gray-50);
 }
 
 .message {
@@ -707,7 +707,7 @@ function formatTime(date: Date): string {
 .avatar {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -719,7 +719,7 @@ function formatTime(date: Date): string {
 .bubble {
   max-width: 75%;
   padding: 0.875rem 1.125rem;
-  border-radius: 18px;
+  border-radius: 16px;
   position: relative;
 }
 
@@ -730,8 +730,8 @@ function formatTime(date: Date): string {
 }
 
 .message.user .bubble {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border-bottom-right-radius: 4px;
   margin-left: auto;
 }
@@ -744,7 +744,7 @@ function formatTime(date: Date): string {
 
 .timestamp {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   margin-top: 0.5rem;
   opacity: 0.6;
 }
@@ -758,7 +758,7 @@ function formatTime(date: Date): string {
 .bubble.typing span {
   width: 8px;
   height: 8px;
-  background: #F06543;
+  background: var(--color-primary);
   border-radius: 50%;
   animation: bounce 1.4s ease-in-out infinite;
 }
@@ -782,7 +782,7 @@ function formatTime(date: Date): string {
 
 .quick-actions {
   padding: 1rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -791,24 +791,24 @@ function formatTime(date: Date): string {
 
 .suggestion-btn {
   padding: 0.5rem 1rem;
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
-  border-radius: 20px;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
   font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.2s;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .suggestion-btn:hover {
-  background: #e5e7eb;
-  border-color: #d1d5db;
+  background: var(--color-line);
+  border-color: var(--color-gray-300);
 }
 
 .action-buttons {
   padding: 1rem;
   background: white;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .button-grid {
@@ -819,14 +819,14 @@ function formatTime(date: Date): string {
 
 .action-btn {
   padding: 1rem;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-line);
   border-radius: 12px;
   background: white;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  color: #374151;
+  color: var(--color-gray-700);
   text-align: left;
   display: flex;
   align-items: center;
@@ -834,8 +834,8 @@ function formatTime(date: Date): string {
 }
 
 .action-btn:hover:not(:disabled) {
-  border-color: #F06543;
-  background: #fcb3a6;
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(240, 101, 67, 0.15);
 }
@@ -846,7 +846,7 @@ function formatTime(date: Date): string {
 }
 
 .action-btn.primary {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   color: rgb(255, 255, 255);
   border-color: transparent;
 }
@@ -857,39 +857,39 @@ function formatTime(date: Date): string {
 }
 
 .action-btn.priority-low {
-  border-color: #10b981;
+  border-color: var(--color-success);
 }
 
 .action-btn.priority-low:hover:not(:disabled) {
-  border-color: #10b981;
-  background: #f0fdf4;
+  border-color: var(--color-success);
+  background: var(--color-success-wash);
 }
 
 .action-btn.priority-medium {
-  border-color: #F09D51;
+  border-color: var(--color-sandy);
 }
 
 .action-btn.priority-medium:hover:not(:disabled) {
-  border-color: #F09D51;
-  background: #fffbeb;
+  border-color: var(--color-sandy);
+  background: var(--color-amber-wash);
 }
 
 .action-btn.priority-high {
-  border-color: #F06543;
+  border-color: var(--color-primary);
 }
 
 .action-btn.priority-high:hover:not(:disabled) {
-  border-color: #F06543;
-  background: #fff7ed;
+  border-color: var(--color-primary);
+  background: var(--color-primary-wash);
 }
 
 .action-btn.priority-urgent {
-  border-color: #ef4444;
+  border-color: var(--color-error);
 }
 
 .action-btn.priority-urgent:hover:not(:disabled) {
-  border-color: #ef4444;
-  background: #fef2f2;
+  border-color: var(--color-error);
+  background: var(--color-error-wash);
 }
 
 .chat-input {
@@ -897,32 +897,32 @@ function formatTime(date: Date): string {
   gap: 0.75rem;
   padding: 1rem;
   background: white;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .chat-input input {
   flex: 1;
   padding: 0.75rem 1rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 24px;
-  font-size: 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  font-size: 0.875rem;
   transition: border-color 0.2s;
 }
 
 .chat-input input:focus {
   outline: none;
-  border-color: #F06543;
+  border-color: var(--color-primary);
 }
 
 .chat-input input:disabled {
-  background: #f9fafb;
+  background: var(--color-gray-50);
   cursor: not-allowed;
 }
 
 .send-button {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border: none;
   border-radius: 50%;
   display: flex;

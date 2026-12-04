@@ -10,7 +10,7 @@
    /newbot
    ```
 3. **Seguir instrucciones**:
-   - Nombre del bot: `Mi Lista de Tareas Bot`
+   - Nombre del bot: `Apunta Bot`
    - Username: `tuapp_tasks_bot` (debe terminar en `_bot`)
 4. **Guardar el Token** que te da (ejemplo: `123456789:ABCdefGHIjklMNOpqrsTUVwxyz`)
 5. **Configurar comandos**:

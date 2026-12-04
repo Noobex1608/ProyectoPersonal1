@@ -300,7 +300,7 @@ function closeForm() {
 <style scoped>
 .todos-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--color-gray-50);
 }
 
 .container {
@@ -319,7 +319,7 @@ function closeForm() {
 .todos-header h1 {
   margin: 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .header-actions {
@@ -333,9 +333,9 @@ function closeForm() {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background: var(--color-error-wash);
+  color: var(--color-error-deep);
+  border: 1px solid var(--color-error-tint);
   border-radius: 6px;
   font-weight: 500;
   cursor: pointer;
@@ -343,8 +343,8 @@ function closeForm() {
 }
 
 .btn-delete-completed:hover {
-  background: #fee2e2;
-  border-color: #f87171;
+  background: var(--color-error-wash);
+  border-color: var(--color-error-tint);
 }
 
 .btn-delete-completed .btn-icon {
@@ -357,7 +357,7 @@ function closeForm() {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: #3b82f6;
+  background: var(--color-primary-strong);
   color: white;
   border: none;
   border-radius: 6px;
@@ -377,9 +377,9 @@ function closeForm() {
 
 .btn-secondary {
   padding: 0.75rem 1.5rem;
-  background: #f3f4f6;
-  color: #374151;
-  border: 1px solid #d1d5db;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-weight: 500;
   cursor: pointer;
@@ -387,7 +387,7 @@ function closeForm() {
 }
 
 .btn-secondary:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .filters {
@@ -407,8 +407,8 @@ function closeForm() {
 
 .filter-btn {
   padding: 0.5rem 1rem;
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-500);
   border: none;
   border-radius: 6px;
   font-weight: 500;
@@ -417,11 +417,11 @@ function closeForm() {
 }
 
 .filter-btn:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .filter-btn.active {
-  background: var(--color-primary);
+  background: var(--color-primary-strong);
   color: white;
 }
 
@@ -443,7 +443,7 @@ function closeForm() {
 .search-box input {
   width: 100%;
   padding: 0.75rem 0.75rem 0.75rem 2.5rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 1rem;
 }
@@ -468,8 +468,8 @@ function closeForm() {
 }
 
 .empty-state p {
-  font-size: 1.2rem;
-  color: #6b7280;
+  font-size: 1.25rem;
+  color: var(--color-gray-500);
   margin-bottom: 1.5rem;
 }
 
@@ -557,7 +557,7 @@ function closeForm() {
 
 .modal-header {
   padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .modal-header h3 {
@@ -582,7 +582,7 @@ function closeForm() {
 
 .modal-footer {
   padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
@@ -590,7 +590,7 @@ function closeForm() {
 
 .btn-cancel {
   padding: 0.625rem 1.25rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   background: white;
   color: var(--color-gray-700);
@@ -618,7 +618,7 @@ function closeForm() {
 }
 
 .btn-delete:hover {
-  background: #dc2626;
+  background: var(--color-error-deep);
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 </style>

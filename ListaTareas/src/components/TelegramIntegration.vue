@@ -242,15 +242,15 @@ async function unlinkTelegramAccount() {
 
 .integration-card {
   background: white;
-  border-radius: 1rem;
-  border: 2px solid #e5e7eb;
+  border-radius: 16px;
+  border: 2px solid var(--color-line);
   overflow: hidden;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
 }
 
 .card-header {
-  background: linear-gradient(135deg, #0088cc 0%, #00aced 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   padding: 2rem;
   display: flex;
   align-items: center;
@@ -261,7 +261,7 @@ async function unlinkTelegramAccount() {
   width: 4rem;
   height: 4rem;
   background: rgba(255, 255, 255, 0.2);
-  border-radius: 1rem;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -282,7 +282,7 @@ async function unlinkTelegramAccount() {
 .header-content p {
   margin: 0;
   opacity: 0.9;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .link-section,
@@ -291,16 +291,16 @@ async function unlinkTelegramAccount() {
 }
 
 .info-box {
-  background: #eff6ff;
-  border: 2px solid #dbeafe;
-  border-radius: 0.75rem;
+  background: var(--color-primary-wash);
+  border: 2px solid var(--color-primary-wash);
+  border-radius: 12px;
   padding: 1.5rem;
   margin-bottom: 1.5rem;
 }
 
 .info-box p {
   margin: 0 0 0.75rem 0;
-  color: #1e40af;
+  color: var(--color-primary-ink);
 }
 
 .info-box p:last-child {
@@ -309,16 +309,16 @@ async function unlinkTelegramAccount() {
 
 .info-small {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 code {
-  background: rgba(0, 136, 204, 0.1);
+  background: var(--color-gray-100);
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  font-family: 'Courier New', monospace;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
-  color: #0088cc;
+  color: var(--color-primary);
 }
 
 .link-btn,
@@ -330,7 +330,7 @@ code {
   gap: 0.75rem;
   padding: 1rem 1.5rem;
   border: none;
-  border-radius: 0.75rem;
+  border-radius: 12px;
   font-weight: 600;
   font-size: 1rem;
   cursor: pointer;
@@ -338,24 +338,24 @@ code {
 }
 
 .link-btn {
-  background: #0088cc;
+  background: var(--color-primary-strong);
   color: white;
 }
 
 .link-btn:hover {
-  background: #0077b3;
+  background: var(--color-primary-ink);
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(0, 136, 204, 0.3);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.3);
 }
 
 .unlink-btn {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--color-error-wash);
+  color: var(--color-error-deep);
   margin-top: 1.5rem;
 }
 
 .unlink-btn:hover {
-  background: #fecaca;
+  background: var(--color-error-tint);
 }
 
 .icon {
@@ -366,13 +366,13 @@ code {
 .steps {
   margin-top: 2rem;
   padding: 1.5rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
+  background: var(--color-gray-50);
+  border-radius: 12px;
 }
 
 .steps h4 {
   margin: 0 0 1rem 0;
-  color: #374151;
+  color: var(--color-gray-700);
   font-size: 1rem;
 }
 
@@ -383,7 +383,7 @@ code {
 
 .steps li {
   margin-bottom: 0.75rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   line-height: 1.6;
 }
 
@@ -392,9 +392,9 @@ code {
 }
 
 .success-box {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-  border: 2px solid #6ee7b7;
-  border-radius: 0.75rem;
+  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-tint) 100%);
+  border: 2px solid var(--color-success-tint);
+  border-radius: 12px;
   padding: 2rem;
   text-align: center;
   margin-bottom: 2rem;
@@ -403,30 +403,30 @@ code {
 .success-icon {
   width: 4rem;
   height: 4rem;
-  color: #059669;
+  color: var(--color-success-strong);
   margin: 0 auto 1rem;
 }
 
 .success-box h4 {
   margin: 0 0 0.5rem 0;
-  color: #047857;
+  color: var(--color-success-strong);
   font-size: 1.25rem;
 }
 
 .success-box p {
   margin: 0;
-  color: #065f46;
+  color: var(--color-success-ink);
 }
 
 .usage-info {
-  background: #f9fafb;
+  background: var(--color-gray-50);
   padding: 1.5rem;
-  border-radius: 0.75rem;
+  border-radius: 12px;
 }
 
 .usage-info h4 {
   margin: 0 0 1rem 0;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .usage-info ul {
@@ -436,19 +436,19 @@ code {
 
 .usage-info li {
   margin-bottom: 0.75rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   line-height: 1.6;
 }
 
 .examples {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
-  border-top: 2px solid #e5e7eb;
+  border-top: 2px solid var(--color-line);
 }
 
 .examples p {
   margin: 0 0 0.75rem 0;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .example-list {
@@ -457,6 +457,6 @@ code {
 
 .example-list li {
   font-style: italic;
-  color: #0088cc;
+  color: var(--color-primary);
 }
 </style>

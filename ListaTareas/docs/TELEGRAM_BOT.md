@@ -1,4 +1,4 @@
-# Bot de Telegram para Lista de Tareas
+# Bot de Telegram para Apunta
 
 Este bot permite crear tareas mediante mensajes de voz en Telegram.
 

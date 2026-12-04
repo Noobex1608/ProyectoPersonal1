@@ -117,6 +117,22 @@ Borra `VITE_GEMINI_API_KEY` y `VITE_GROQ_API_KEY` si siguen ahí: ahora viven en
 En **Authentication → URL Configuration**, pon como *Site URL* la URL de Vercel y añade
 `http://localhost:5173` a las *Redirect URLs* para desarrollo.
 
+### Correos de cuenta
+
+Las plantillas están en `supabase/templates/`. Para aplicarlas, en **Authentication → Emails → Templates**:
+
+| Plantilla de Supabase | Asunto | Archivo |
+|---|---|---|
+| Confirm signup | `Confirma tu cuenta en Apunta` | `confirmacion.html` |
+| Reset password | `Crea una contraseña nueva en Apunta` | `recuperar-contrasena.html` |
+
+Pega el HTML completo en el cuerpo de cada una. El saludo usa el nombre que el usuario escribió al
+registrarse (`{{ .Data.full_name }}`) y, si no hay, saluda sin nombre.
+
+El servidor de correo que trae Supabase solo envía unos pocos correos por hora y solo a
+direcciones del equipo del proyecto. Para usuarios reales hay que configurar un SMTP propio en
+**Authentication → Emails → SMTP Settings** (por ejemplo Resend o Brevo, que tienen plan gratuito).
+
 ## Nota: pausa por inactividad
 
 En el plan gratuito, Supabase pausa los proyectos tras un periodo sin actividad. Si no usas la app

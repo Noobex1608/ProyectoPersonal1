@@ -32,15 +32,15 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
 .spinner {
   width: 50px;
   height: 50px;
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 4px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-bottom: 1rem;
@@ -51,7 +51,7 @@ onMounted(() => {
 }
 
 .loading-screen p {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 500;
 }
 </style>

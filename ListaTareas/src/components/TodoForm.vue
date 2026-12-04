@@ -430,20 +430,20 @@ async function addTagByName(tagName: string) {
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .form-header h2 {
   margin: 0;
   font-size: 1.5rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .btn-close {
   background: none;
   border: none;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--color-gray-500);
   padding: 0.5rem;
   line-height: 1;
   display: flex;
@@ -457,7 +457,7 @@ async function addTagByName(tagName: string) {
 }
 
 .btn-close:hover {
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 form {
@@ -472,7 +472,7 @@ form {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .form-group input[type="text"],
@@ -481,7 +481,7 @@ form {
 .form-group select {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 1rem;
   font-family: inherit;
@@ -492,7 +492,7 @@ form {
 .form-group textarea:focus,
 .form-group select:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--color-primary);
 }
 
 .form-row {
@@ -502,7 +502,7 @@ form {
 }
 
 .tags-input {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   padding: 0.5rem;
 }
@@ -519,8 +519,8 @@ form {
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.75rem;
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
   border-radius: 9999px;
   font-size: 0.875rem;
 }
@@ -531,7 +531,7 @@ form {
   padding: 0;
   margin-left: 0.25rem;
   cursor: pointer;
-  color: #1e40af;
+  color: var(--color-primary-ink);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -560,7 +560,7 @@ form {
   justify-content: flex-end;
   margin-top: 2rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .btn {
@@ -579,30 +579,30 @@ form {
 }
 
 .btn-primary {
-  background: #3b82f6;
+  background: var(--color-primary-strong);
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2563eb;
+  background: var(--color-primary-ink);
 }
 
 .btn-secondary {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
 }
 
 .btn-secondary:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .saving-warning {
   margin-top: 1rem;
   padding: 0.75rem;
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
+  background: var(--color-amber-wash);
+  border: 1px solid var(--color-amber);
   border-radius: 6px;
-  color: #92400e;
+  color: var(--color-amber-ink);
   font-weight: 500;
   text-align: center;
   animation: pulse 2s ease-in-out infinite;
@@ -630,8 +630,8 @@ form {
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
   border-radius: 6px;
   font-size: 0.875rem;
@@ -680,8 +680,8 @@ form {
 .spinner-small {
   width: 12px;
   height: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -693,8 +693,8 @@ form {
 .ai-suggestion {
   margin-top: 0.5rem;
   padding: 0.75rem;
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-  border-left: 3px solid #f59e0b;
+  background: var(--color-amber-wash);
+  border: 1px solid var(--color-amber-tint);
   border-radius: 6px;
   font-size: 0.875rem;
 }
@@ -705,12 +705,12 @@ form {
 }
 
 .suggestion-text {
-  color: #92400e;
+  color: var(--color-amber-ink);
   font-weight: 500;
 }
 
 .suggestion-confidence {
-  color: #78716c;
+  color: var(--color-gray-500);
   font-size: 0.75rem;
   margin-left: 0.5rem;
 }
@@ -718,8 +718,8 @@ form {
 .ai-suggestion-tags {
   margin-top: 0.75rem;
   padding: 0.75rem;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border-left: 3px solid #10b981;
+  background: var(--color-success-wash);
+  border: 1px solid var(--color-success-tint);
   border-radius: 6px;
   display: flex;
   flex-wrap: wrap;
@@ -730,23 +730,23 @@ form {
 .suggestion-label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #065f46;
+  color: var(--color-success-ink);
 }
 
 .suggested-tag-btn {
   padding: 0.375rem 0.75rem;
   background: white;
-  color: #059669;
-  border: 1px solid #10b981;
-  border-radius: 50px;
-  font-size: 0.8125rem;
+  color: var(--color-success-strong);
+  border: 1px solid var(--color-success);
+  border-radius: 9999px;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .suggested-tag-btn:hover {
-  background: #10b981;
+  background: var(--color-success-strong);
   color: white;
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(16, 185, 129, 0.2);

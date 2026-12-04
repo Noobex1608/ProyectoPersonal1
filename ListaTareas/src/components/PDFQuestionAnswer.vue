@@ -137,9 +137,9 @@ function selectHistoryItem(item: HistoryItem) {
 .pdf-qa-section {
   margin-top: 2rem;
   padding: 1.5rem;
-  background: #F9FAFB;
-  border-radius: 0.75rem;
-  border: 2px solid #E5E7EB;
+  background: var(--color-gray-50);
+  border-radius: 12px;
+  border: 2px solid var(--color-line);
 }
 
 .qa-header {
@@ -149,13 +149,13 @@ function selectHistoryItem(item: HistoryItem) {
 .section-title {
   font-size: 1.125rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin: 0 0 0.5rem 0;
 }
 
 .section-description {
-  color: #6B7280;
-  font-size: 0.925rem;
+  color: var(--color-gray-500);
+  font-size: 0.875rem;
   margin: 0;
 }
 
@@ -168,20 +168,20 @@ function selectHistoryItem(item: HistoryItem) {
 .qa-input {
   flex: 1;
   padding: 0.875rem 1rem;
-  border: 2px solid #E5E7EB;
-  border-radius: 0.5rem;
+  border: 2px solid var(--color-line);
+  border-radius: 8px;
   font-size: 1rem;
   transition: all 0.2s;
 }
 
 .qa-input:focus {
   outline: none;
-  border-color: #F06543;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1);
 }
 
 .qa-input:disabled {
-  background: #F3F4F6;
+  background: var(--color-surface-muted);
   cursor: not-allowed;
 }
 
@@ -190,10 +190,10 @@ function selectHistoryItem(item: HistoryItem) {
   align-items: center;
   gap: 0.5rem;
   padding: 0.875rem 1.5rem;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -218,8 +218,8 @@ function selectHistoryItem(item: HistoryItem) {
 .spinner-sm {
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -231,8 +231,8 @@ function selectHistoryItem(item: HistoryItem) {
 .qa-answer {
   padding: 1.5rem;
   background: white;
-  border-radius: 0.75rem;
-  border-left: 4px solid #10B981;
+  border-radius: 12px;
+  border: 1px solid var(--color-success-tint);
   margin-bottom: 1rem;
 }
 
@@ -246,18 +246,18 @@ function selectHistoryItem(item: HistoryItem) {
 .answer-icon {
   width: 1.5rem;
   height: 1.5rem;
-  color: #10B981;
+  color: var(--color-success);
 }
 
 .answer-header h5 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #1F2937;
+  color: var(--color-gray-900);
 }
 
 .answer-content {
-  color: #374151;
+  color: var(--color-gray-700);
   line-height: 1.7;
 }
 
@@ -266,7 +266,7 @@ function selectHistoryItem(item: HistoryItem) {
 }
 
 .answer-content :deep(strong) {
-  color: #F06543;
+  color: var(--color-primary-ink);
   font-weight: 600;
 }
 
@@ -275,36 +275,36 @@ function selectHistoryItem(item: HistoryItem) {
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  background: #FEF2F2;
-  border: 2px solid #FCA5A5;
-  border-radius: 0.5rem;
+  background: var(--color-error-wash);
+  border: 2px solid var(--color-error-tint);
+  border-radius: 8px;
   margin-bottom: 1rem;
 }
 
 .error-icon {
   width: 1.25rem;
   height: 1.25rem;
-  color: #DC2626;
+  color: var(--color-error-deep);
   flex-shrink: 0;
 }
 
 .qa-error p {
   margin: 0;
-  color: #7F1D1D;
-  font-size: 0.925rem;
+  color: var(--color-error-ink);
+  font-size: 0.875rem;
 }
 
 .qa-history {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
-  border-top: 2px solid #E5E7EB;
+  border-top: 2px solid var(--color-line);
 }
 
 .qa-history h5 {
   margin: 0 0 1rem 0;
-  font-size: 0.925rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: #6B7280;
+  color: var(--color-gray-500);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -312,20 +312,20 @@ function selectHistoryItem(item: HistoryItem) {
 .history-item {
   padding: 0.75rem 1rem;
   background: white;
-  border: 1px solid #E5E7EB;
-  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
   margin-bottom: 0.5rem;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .history-item:hover {
-  border-color: #F06543;
+  border-color: var(--color-primary);
   box-shadow: 0 2px 8px rgba(240, 101, 67, 0.1);
 }
 
 .history-question {
-  color: #374151;
-  font-size: 0.925rem;
+  color: var(--color-gray-700);
+  font-size: 0.875rem;
 }
 </style>

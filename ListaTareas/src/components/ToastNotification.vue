@@ -59,22 +59,22 @@ function getIcon(type: string) {
 }
 
 .toast-success {
-  background: #10b981;
+  background: var(--color-success-strong);
   color: white;
 }
 
 .toast-error {
-  background: #ef4444;
+  background: var(--color-error);
   color: white;
 }
 
 .toast-warning {
-  background: #f59e0b;
+  background: var(--color-amber);
   color: white;
 }
 
 .toast-info {
-  background: #3b82f6;
+  background: var(--color-onyx);
   color: white;
 }
 
@@ -85,7 +85,7 @@ function getIcon(type: string) {
 
 .toast-message {
   flex: 1;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .toast-close {

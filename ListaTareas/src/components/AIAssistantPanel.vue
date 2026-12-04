@@ -101,7 +101,7 @@ const toggleExpanded = () => {
 
 <style scoped>
 .ai-assistant-panel {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border-radius: 16px;
   box-shadow: 0 10px 30px rgba(240, 101, 67, 0.3);
   overflow: hidden;
@@ -218,30 +218,30 @@ const toggleExpanded = () => {
 }
 
 .feature-icon.productivity {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
 }
 
 .feature-icon.subtasks {
-  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
 }
 
 .feature-icon.summary {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
 }
 
 .feature-icon.conflicts {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
 }
 
 .feature-card h3 {
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1rem;
   font-weight: 600;
   margin: 0 0 0.25rem;
 }
 
 .feature-card p {
-  color: #6c757d;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
   margin: 0;
 }

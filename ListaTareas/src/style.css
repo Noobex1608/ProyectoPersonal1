@@ -18,6 +18,30 @@
   /* Colores funcionales */
   --color-primary: #F06543;
   --color-primary-dark: #d94e2e;
+  /* Variantes legibles del tomate: relleno con texto blanco (5,1:1) y texto sobre claro (6,4:1) */
+  --color-primary-strong: #c2421f;
+  --color-primary-ink: #a83a1c;
+  --color-primary-wash: #fdece8;
+  --color-primary-tint: #f9bfae;
+  --color-sandy-tint: #fad6b4;
+
+  /* Estados: base, fuerte (relleno con texto blanco), tinta (texto), fondo suave y borde suave */
+  --color-success-strong: #047857;
+  --color-success-ink: #065f46;
+  --color-success-wash: #f0fdf4;
+  --color-success-tint: #a7f3d0;
+  --color-error-deep: #dc2626;
+  --color-error-ink: #991b1b;
+  --color-error-wash: #fee2e2;
+  --color-error-tint: #fecaca;
+  --color-amber: #f59e0b;
+  --color-amber-ink: #92400e;
+  --color-amber-wash: #fef3c7;
+  --color-amber-tint: #fde68a;
+
+  /* Superficies y líneas */
+  --color-line: #e5e7eb;
+  --color-surface-muted: #f3f4f6;
   --color-success: #10b981;
   --color-warning: #F09D51;
   --color-error: #ef4444;
@@ -92,7 +116,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 h1 { font-size: 2.25rem; }
-h2 { font-size: 1.875rem; }
+h2 { font-size: 2rem; }
 h3 { font-size: 1.5rem; }
 h4 { font-size: 1.25rem; }
 h5 { font-size: 1.125rem; }
@@ -103,13 +127,25 @@ p {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   text-decoration: none;
   transition: color var(--transition-fast);
 }
 
 a:hover {
-  color: var(--color-primary-dark);
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+::selection {
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* Form Elements */
@@ -142,7 +178,7 @@ button:disabled {
     font-size: 14px;
   }
   
-  h1 { font-size: 1.875rem; }
+  h1 { font-size: 2rem; }
   h2 { font-size: 1.5rem; }
   h3 { font-size: 1.25rem; }
 }

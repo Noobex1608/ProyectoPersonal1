@@ -109,7 +109,7 @@ onMounted(() => {
     startOnLoad: false,
     theme: 'base',
     securityLevel: 'strict',
-    fontFamily: 'Inter, system-ui, sans-serif',
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     themeVariables: {
       // Colores principales (nodos root y principales)
       primaryColor: '#fed7aa',           // Orange-200 (fondo claro)
@@ -135,7 +135,7 @@ onMounted(() => {
       
       // Tipografía
       fontSize: '16px',
-      fontFamily: 'Inter, system-ui, sans-serif'
+      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
     }
   })
   if (props.mermaidCode) {
@@ -301,8 +301,8 @@ async function copyToClipboard() {
 <style scoped>
 .mindmap-viewer {
   background: white;
-  border-radius: 1rem;
-  border: 2px solid #e5e7eb;
+  border-radius: 16px;
+  border: 2px solid var(--color-line);
   overflow: hidden;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
 }
@@ -312,8 +312,8 @@ async function copyToClipboard() {
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
 .header-left {
@@ -336,7 +336,7 @@ async function copyToClipboard() {
 .close-btn {
   background: rgba(255, 255, 255, 0.2);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   padding: 0.5rem;
   cursor: pointer;
   transition: all 0.2s;
@@ -367,8 +367,8 @@ async function copyToClipboard() {
 .spinner-large {
   width: 3rem;
   height: 3rem;
-  border: 4px solid rgba(102, 126, 234, 0.2);
-  border-top-color: #667eea;
+  border: 4px solid rgba(240, 101, 67, 0.2);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   margin-bottom: 1rem;
@@ -379,24 +379,24 @@ async function copyToClipboard() {
 }
 
 .loading-state p {
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-weight: 500;
 }
 
 .error-icon-large {
   width: 4rem;
   height: 4rem;
-  color: #ef4444;
+  color: var(--color-error);
   margin-bottom: 1rem;
 }
 
 .error-state h4 {
-  color: #991b1b;
+  color: var(--color-error-ink);
   margin: 0 0 0.5rem 0;
 }
 
 .error-state p {
-  color: #7f1d1d;
+  color: var(--color-error-ink);
   margin-bottom: 1.5rem;
 }
 
@@ -405,17 +405,17 @@ async function copyToClipboard() {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: #ef4444;
+  background: var(--color-error);
   color: white;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .retry-btn:hover {
-  background: #dc2626;
+  background: var(--color-error-deep);
   transform: translateY(-2px);
 }
 
@@ -432,13 +432,13 @@ async function copyToClipboard() {
 .zoom-hint {
   text-align: center;
   padding: 0.75rem 1rem;
-  background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
-  color: #9a3412;
+  background: linear-gradient(135deg, var(--color-primary-tint) 0%, var(--color-primary-tint) 100%);
+  color: var(--color-primary-ink);
   font-size: 0.875rem;
   font-weight: 600;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   margin-bottom: 1rem;
-  box-shadow: 0 2px 4px rgba(249, 115, 22, 0.2);
+  box-shadow: 0 2px 4px rgba(240, 157, 81, 0.2);
   animation: slideDown 0.3s ease-out;
 }
 
@@ -460,8 +460,8 @@ async function copyToClipboard() {
   justify-content: center;
   align-items: center;
   min-height: 400px;
-  background: #f9fafb;
-  border-radius: 0.75rem;
+  background: var(--color-gray-50);
+  border-radius: 12px;
   padding: 2rem;
   margin-bottom: 1.5rem;
 }
@@ -469,7 +469,7 @@ async function copyToClipboard() {
 .mindmap-image {
   max-width: 100%;
   height: auto;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
@@ -489,15 +489,15 @@ async function copyToClipboard() {
 }
 
 .image-badge {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
 }
 
 .service-badge.badge-groq {
-  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  background: linear-gradient(135deg, var(--color-sandy) 0%, var(--color-primary-strong) 100%);
 }
 
 .service-badge.badge-ollama {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-strong) 100%);
 }
 
 @keyframes slideInRight {
@@ -518,19 +518,19 @@ async function copyToClipboard() {
   justify-content: center;
   align-items: center;
   min-height: 400px;
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
-  border-radius: 0.75rem;
+  background: linear-gradient(135deg, var(--color-primary-wash) 0%, var(--color-primary-wash) 100%);
+  border-radius: 12px;
   padding: 2rem;
   margin-bottom: 1.5rem;
   overflow: auto;
   animation: fadeInScale 0.5s ease-out;
-  border: 2px solid #fed7aa;
+  border: 2px solid var(--color-primary-tint);
 }
 
 .mermaid-container :deep(svg) {
   max-width: 100%;
   height: auto;
-  filter: drop-shadow(0 4px 6px rgba(249, 115, 22, 0.1));
+  filter: drop-shadow(0 4px 6px rgba(240, 157, 81, 0.1));
 }
 
 /* Hover effect en nodos */
@@ -572,31 +572,31 @@ async function copyToClipboard() {
   gap: 0.5rem;
   padding: 0.875rem 1.5rem;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .action-btn.primary {
-  background: #667eea;
+  background: var(--color-primary-strong);
   color: white;
 }
 
 .action-btn.primary:hover {
-  background: #5568d3;
+  background: var(--color-primary-strong);
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.3);
 }
 
 .action-btn.secondary {
   background: white;
-  color: #667eea;
-  border: 2px solid #667eea;
+  color: var(--color-primary-ink);
+  border: 2px solid var(--color-primary);
 }
 
 .action-btn.secondary:hover {
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
 }
 
 @media (max-width: 768px) {

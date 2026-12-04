@@ -337,7 +337,7 @@ function formatFileSize(bytes: number): string {
 
 .uploader-card {
   background: white;
-  border-radius: 1rem;
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -347,8 +347,8 @@ function formatFileSize(bytes: number): string {
 
 /* Drop Zone */
 .drop-zone {
-  border: 3px dashed #d1d5db;
-  border-radius: 1rem;
+  border: 3px dashed var(--color-gray-300);
+  border-radius: 16px;
   padding: 3rem 2rem;
   text-align: center;
   transition: all 0.3s;
@@ -357,19 +357,19 @@ function formatFileSize(bytes: number): string {
 }
 
 .drop-zone:hover {
-  border-color: #667eea;
-  background: #f9fafb;
+  border-color: var(--color-primary);
+  background: var(--color-gray-50);
 }
 
 .drop-zone.dragging {
-  border-color: #667eea;
-  background: #eef2ff;
+  border-color: var(--color-primary);
+  background: var(--color-primary-wash);
   transform: scale(1.02);
 }
 
 .drop-zone.has-file {
-  border-color: #10b981;
-  background: #f0fdf4;
+  border-color: var(--color-success);
+  background: var(--color-success-wash);
 }
 
 .file-input {
@@ -386,41 +386,41 @@ function formatFileSize(bytes: number): string {
 .upload-icon {
   width: 4rem;
   height: 4rem;
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 .drop-zone-content h3 {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .drop-zone-content p {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .browse-button {
   padding: 0.75rem 1.5rem;
-  background: #667eea;
+  background: var(--color-primary-strong);
   color: white;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .browse-button:hover {
-  background: #5568d3;
+  background: var(--color-primary-strong);
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.3);
 }
 
 .file-info {
   font-size: 0.875rem;
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 /* File Preview */
@@ -433,7 +433,7 @@ function formatFileSize(bytes: number): string {
 .file-icon {
   width: 3rem;
   height: 3rem;
-  color: #10b981;
+  color: var(--color-success);
   flex-shrink: 0;
 }
 
@@ -446,13 +446,13 @@ function formatFileSize(bytes: number): string {
   margin: 0 0 0.25rem 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--color-gray-900);
 }
 
 .file-details p {
   margin: 0;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .remove-button {
@@ -461,17 +461,17 @@ function formatFileSize(bytes: number): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fee2e2;
+  background: var(--color-error-wash);
   border: none;
-  border-radius: 0.5rem;
-  color: #dc2626;
+  border-radius: 8px;
+  color: var(--color-error-deep);
   cursor: pointer;
   transition: all 0.2s;
   flex-shrink: 0;
 }
 
 .remove-button:hover {
-  background: #fecaca;
+  background: var(--color-error-tint);
   transform: scale(1.1);
 }
 
@@ -484,9 +484,9 @@ function formatFileSize(bytes: number): string {
 .extraction-progress {
   margin-top: 1.5rem;
   padding: 1.5rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
+  background: var(--color-gray-50);
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
 }
 
 .progress-content {
@@ -499,8 +499,8 @@ function formatFileSize(bytes: number): string {
 .spinner {
   width: 2rem;
   height: 2rem;
-  border: 3px solid #e5e7eb;
-  border-top-color: #667eea;
+  border: 3px solid var(--color-line);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -512,26 +512,26 @@ function formatFileSize(bytes: number): string {
 .progress-title {
   margin: 0;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .progress-subtitle {
   margin: 0.25rem 0 0 0;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .progress-bar {
   width: 100%;
   height: 0.5rem;
-  background: #e5e7eb;
+  background: var(--color-line);
   border-radius: 9999px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   transition: width 0.3s;
 }
 
@@ -542,10 +542,10 @@ function formatFileSize(bytes: number): string {
   gap: 0.75rem;
   margin-top: 1rem;
   padding: 1rem;
-  background: #fee2e2;
-  border: 1px solid #fecaca;
-  border-radius: 0.5rem;
-  color: #dc2626;
+  background: var(--color-error-wash);
+  border: 1px solid var(--color-error-tint);
+  border-radius: 8px;
+  color: var(--color-error-deep);
 }
 
 .error-icon {
@@ -568,10 +568,10 @@ function formatFileSize(bytes: number): string {
   gap: 0.5rem;
   margin-top: 1.5rem;
   padding: 1rem 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   font-size: 1rem;
   cursor: pointer;
@@ -580,7 +580,7 @@ function formatFileSize(bytes: number): string {
 
 .analyze-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.4);
 }
 
 .analyze-button:disabled {
@@ -596,8 +596,8 @@ function formatFileSize(bytes: number): string {
 .spinner-sm {
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
@@ -605,7 +605,7 @@ function formatFileSize(bytes: number): string {
 /* Text Preview */
 .text-preview {
   margin-top: 2rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
   padding-top: 2rem;
 }
 
@@ -620,7 +620,7 @@ function formatFileSize(bytes: number): string {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .close-preview {
@@ -630,29 +630,29 @@ function formatFileSize(bytes: number): string {
   width: 2rem;
   height: 2rem;
   background: transparent;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.375rem;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .close-preview:hover {
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
 }
 
 .icon-sm {
   width: 1rem;
   height: 1rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .preview-content {
   padding: 1rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
+  background: var(--color-gray-50);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
   font-size: 0.875rem;
-  color: #4b5563;
+  color: var(--color-gray-600);
   max-height: 300px;
   overflow-y: auto;
   white-space: pre-wrap;

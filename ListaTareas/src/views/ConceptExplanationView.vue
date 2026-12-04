@@ -218,7 +218,7 @@ function goBack() {
 <style scoped>
 .concept-explanation-view {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  background: linear-gradient(135deg, var(--color-primary-wash) 0%, var(--color-primary-wash) 100%);
   padding: 20px;
 }
 
@@ -236,19 +236,19 @@ function goBack() {
   gap: 8px;
   padding: 12px 20px;
   background: white;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-line);
   border-radius: 12px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
   transition: all 0.2s;
 }
 
 .back-button:hover {
-  background: #f9fafb;
-  border-color: #06b6d4;
-  color: #06b6d4;
+  background: var(--color-gray-50);
+  border-color: var(--color-primary);
+  color: var(--color-primary-ink);
 }
 
 .back-button .icon {
@@ -257,9 +257,9 @@ function goBack() {
 }
 
 .page-title {
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 700;
-  color: #0891b2;
+  color: var(--color-primary-ink);
   margin: 0;
 }
 
@@ -278,7 +278,7 @@ function goBack() {
 
 .selector-card {
   background: white;
-  border-radius: 20px;
+  border-radius: 16px;
   padding: 60px;
   text-align: center;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
@@ -289,20 +289,20 @@ function goBack() {
 .selector-icon {
   width: 64px;
   height: 64px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
   margin: 0 auto 20px;
 }
 
 .selector-card h2 {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0 0 12px;
 }
 
 .selector-description {
-  font-size: 16px;
-  color: #6b7280;
+  font-size: 1rem;
+  color: var(--color-gray-500);
   margin: 0 0 30px;
   line-height: 1.6;
 }
@@ -310,8 +310,8 @@ function goBack() {
 .task-select {
   width: 100%;
   padding: 14px 18px;
-  font-size: 15px;
-  border: 2px solid #e5e7eb;
+  font-size: 1rem;
+  border: 2px solid var(--color-line);
   border-radius: 12px;
   background: white;
   cursor: pointer;
@@ -320,7 +320,7 @@ function goBack() {
 
 .task-select:focus {
   outline: none;
-  border-color: #06b6d4;
+  border-color: var(--color-primary);
 }
 
 /* Main Content */
@@ -344,7 +344,7 @@ function goBack() {
 }
 
 .task-icon {
-  font-size: 48px;
+  font-size: 3rem;
   flex-shrink: 0;
 }
 
@@ -353,15 +353,15 @@ function goBack() {
 }
 
 .task-title {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0 0 8px;
 }
 
 .task-description {
-  font-size: 15px;
-  color: #6b7280;
+  font-size: 1rem;
+  color: var(--color-gray-500);
   margin: 0;
   line-height: 1.6;
 }
@@ -371,18 +371,18 @@ function goBack() {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
   transition: background 0.2s;
 }
 
 .change-task-button:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .change-task-button .icon {
@@ -412,8 +412,8 @@ function goBack() {
 .spinner {
   width: 50px;
   height: 50px;
-  border: 4px solid #e5e7eb;
-  border-top-color: #06b6d4;
+  border: 4px solid var(--color-line);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -423,8 +423,8 @@ function goBack() {
 }
 
 .loading-state p {
-  font-size: 16px;
-  color: #6b7280;
+  font-size: 1rem;
+  color: var(--color-gray-500);
   margin: 0;
 }
 
@@ -442,19 +442,19 @@ function goBack() {
 .error-icon {
   width: 64px;
   height: 64px;
-  color: #ef4444;
+  color: var(--color-error);
 }
 
 .error-state h3 {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0;
 }
 
 .error-state p {
-  font-size: 15px;
-  color: #6b7280;
+  font-size: 1rem;
+  color: var(--color-gray-500);
   margin: 0;
   max-width: 500px;
 }
@@ -464,18 +464,18 @@ function goBack() {
   align-items: center;
   gap: 8px;
   padding: 12px 24px;
-  background: #06b6d4;
+  background: var(--color-primary-strong);
   border: none;
   border-radius: 12px;
   color: white;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.2s;
 }
 
 .retry-button:hover {
-  background: #0891b2;
+  background: var(--color-primary-ink);
 }
 
 .retry-button .icon {
@@ -495,26 +495,26 @@ function goBack() {
   align-items: center;
   gap: 12px;
   padding-bottom: 20px;
-  border-bottom: 2px solid #e5e7eb;
+  border-bottom: 2px solid var(--color-line);
 }
 
 .header-icon {
   width: 32px;
   height: 32px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .explanation-header h3 {
-  font-size: 22px;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0;
 }
 
 .explanation-body {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.8;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .explanation-body :deep(p) {
@@ -529,7 +529,7 @@ function goBack() {
   display: flex;
   gap: 12px;
   padding-top: 20px;
-  border-top: 2px solid #e5e7eb;
+  border-top: 2px solid var(--color-line);
 }
 
 .action-button {
@@ -539,19 +539,19 @@ function goBack() {
   padding: 12px 20px;
   border: none;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .action-button.secondary {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
 }
 
 .action-button.secondary:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .action-button .icon {
@@ -573,19 +573,19 @@ function goBack() {
 .empty-icon {
   width: 80px;
   height: 80px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .empty-state h3 {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0;
 }
 
 .empty-state p {
-  font-size: 16px;
-  color: #6b7280;
+  font-size: 1rem;
+  color: var(--color-gray-500);
   margin: 0;
   max-width: 500px;
 }
@@ -595,20 +595,20 @@ function goBack() {
   align-items: center;
   gap: 10px;
   padding: 16px 32px;
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border: none;
-  border-radius: 14px;
-  color: white;
-  font-size: 16px;
+  border-radius: 12px;
+  color: var(--color-gray-900);
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 20px rgba(6, 182, 212, 0.3);
+  box-shadow: 0 4px 20px rgba(240, 101, 67, 0.3);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .request-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 25px rgba(6, 182, 212, 0.4);
+  box-shadow: 0 6px 25px rgba(240, 101, 67, 0.4);
 }
 
 .request-button .icon {
@@ -625,9 +625,9 @@ function goBack() {
 }
 
 .quick-actions h4 {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
   margin: 0 0 20px;
 }
 
@@ -642,21 +642,21 @@ function goBack() {
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  background: #f9fafb;
-  border: 2px solid #e5e7eb;
+  background: var(--color-gray-50);
+  border: 2px solid var(--color-line);
   border-radius: 12px;
   text-decoration: none;
-  color: #374151;
-  font-size: 15px;
+  color: var(--color-gray-700);
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .quick-action-card:hover {
-  background: #f3f4f6;
-  border-color: #06b6d4;
-  color: #06b6d4;
+  background: var(--color-surface-muted);
+  border-color: var(--color-primary);
+  color: var(--color-primary-ink);
 }
 
 .action-icon {
@@ -677,7 +677,7 @@ function goBack() {
   }
 
   .page-title {
-    font-size: 24px;
+    font-size: 1.5rem;
   }
 
   .selector-card {

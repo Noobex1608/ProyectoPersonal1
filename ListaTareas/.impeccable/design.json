@@ -1,0 +1,456 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T14:00:00Z",
+  "title": "Design System: Apunta",
+  "extensions": {
+    "colorMeta": {
+      "tomato": {
+        "role": "primary",
+        "displayName": "Tomato",
+        "canonical": "#F06543",
+        "tonalRamp": [
+          "#4a1a0f",
+          "#7a2a17",
+          "#b03c21",
+          "#d94e2e",
+          "#F06543",
+          "#f48b70",
+          "#f9bfae",
+          "#fdece8"
+        ]
+      },
+      "tomato-deep": {
+        "role": "primary",
+        "displayName": "Deep Tomato",
+        "canonical": "#d94e2e"
+      },
+      "tomato-wash": {
+        "role": "primary",
+        "displayName": "Tomato Wash",
+        "canonical": "#fdece8"
+      },
+      "sandy": {
+        "role": "secondary",
+        "displayName": "Sandy Orange",
+        "canonical": "#F09D51",
+        "tonalRamp": [
+          "#4a2c10",
+          "#7a4818",
+          "#b06a24",
+          "#d9843a",
+          "#F09D51",
+          "#f5b97f",
+          "#fad6b4",
+          "#fdf0e3"
+        ]
+      },
+      "onyx": {
+        "role": "neutral",
+        "displayName": "Onyx",
+        "canonical": "#313638"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1c1d",
+        "tonalRamp": [
+          "#1a1c1d",
+          "#313638",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#d1d5db",
+          "#f9fafb"
+        ]
+      },
+      "slate-strong": {
+        "role": "neutral",
+        "displayName": "Slate Strong",
+        "canonical": "#374151"
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#6b7280"
+      },
+      "slate-soft": {
+        "role": "neutral",
+        "displayName": "Slate Soft",
+        "canonical": "#9ca3af"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff"
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#f9fafb"
+      },
+      "cloud-line": {
+        "role": "neutral",
+        "displayName": "Cloud Line",
+        "canonical": "#e5e7eb"
+      },
+      "field-line": {
+        "role": "neutral",
+        "displayName": "Field Line",
+        "canonical": "#d1d5db"
+      },
+      "alabaster": {
+        "role": "neutral",
+        "displayName": "Alabaster",
+        "canonical": "#E0DFD5"
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "#10b981",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#065f46",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#a7f3d0",
+          "#f0fdf4"
+        ]
+      },
+      "amber": {
+        "role": "status",
+        "displayName": "Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#92400e",
+          "#d97706",
+          "#f59e0b",
+          "#fcd34d",
+          "#fde68a",
+          "#fef3c7"
+        ]
+      },
+      "amber-wash": {
+        "role": "status",
+        "displayName": "Amber Wash",
+        "canonical": "#fef3c7"
+      },
+      "error": {
+        "role": "status",
+        "displayName": "Error",
+        "canonical": "#ef4444",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#991b1b",
+          "#dc2626",
+          "#ef4444",
+          "#fca5a5",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      },
+      "error-deep": {
+        "role": "status",
+        "displayName": "Deep Error",
+        "canonical": "#dc2626"
+      },
+      "error-wash": {
+        "role": "status",
+        "displayName": "Error Wash",
+        "canonical": "#fee2e2"
+      },
+      "tomato-strong": {
+        "role": "primary",
+        "displayName": "Strong Tomato",
+        "canonical": "#c2421f"
+      },
+      "tomato-ink": {
+        "role": "primary",
+        "displayName": "Tomato Ink",
+        "canonical": "#a83a1c"
+      },
+      "tomato-tint": {
+        "role": "primary",
+        "displayName": "Tomato Tint",
+        "canonical": "#f9bfae"
+      },
+      "sandy-tint": {
+        "role": "secondary",
+        "displayName": "Sandy Tint",
+        "canonical": "#fad6b4"
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "Muted Surface",
+        "canonical": "#f3f4f6"
+      },
+      "success-strong": {
+        "role": "status",
+        "displayName": "Strong Success",
+        "canonical": "#047857"
+      },
+      "success-ink": {
+        "role": "status",
+        "displayName": "Success Ink",
+        "canonical": "#065f46"
+      },
+      "success-wash": {
+        "role": "status",
+        "displayName": "Success Wash",
+        "canonical": "#f0fdf4"
+      },
+      "success-tint": {
+        "role": "status",
+        "displayName": "Success Tint",
+        "canonical": "#a7f3d0"
+      },
+      "amber-ink": {
+        "role": "status",
+        "displayName": "Amber Ink",
+        "canonical": "#92400e"
+      },
+      "amber-tint": {
+        "role": "status",
+        "displayName": "Amber Tint",
+        "canonical": "#fde68a"
+      },
+      "error-ink": {
+        "role": "status",
+        "displayName": "Error Ink",
+        "canonical": "#991b1b"
+      },
+      "error-tint": {
+        "role": "status",
+        "displayName": "Error Tint",
+        "canonical": "#fecaca"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles such as the dashboard greeting."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and modal titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and panel titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions, explanations and AI answers."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Labels, buttons, chips, navigation and metadata."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Badges, counters and fine print."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Emphasized intros and subsection titles."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "Numbers on dashboard and summary cards."
+      },
+      "score": {
+        "displayName": "Score",
+        "purpose": "Exam score and large emoji icons."
+      }
+    },
+    "shadows": [
+      {
+        "name": "rest",
+        "value": "0 1px 3px rgba(0, 0, 0, 0.1)",
+        "purpose": "Cards and panels at rest."
+      },
+      {
+        "name": "lift",
+        "value": "0 4px 6px rgba(0, 0, 0, 0.15)",
+        "purpose": "Task card on hover, with translateY(-2px)."
+      },
+      {
+        "name": "nav",
+        "value": "0 2px 4px rgba(0, 0, 0, 0.1)",
+        "purpose": "Top navigation bar."
+      },
+      {
+        "name": "overlay",
+        "value": "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
+        "purpose": "Modals and the auth card."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(240, 101, 67, 0.1)",
+        "purpose": "Focus ring on inputs and buttons."
+      },
+      {
+        "name": "accent-glow",
+        "value": "0 4px 12px rgba(240, 101, 67, 0.3)",
+        "purpose": "Hover glow under prominent tomato actions."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-fast",
+        "value": "150ms ease-in-out",
+        "purpose": "Link color and small state changes."
+      },
+      {
+        "name": "transition-base",
+        "value": "200ms ease-in-out",
+        "purpose": "Buttons, cards, nav links and borders."
+      },
+      {
+        "name": "hover-lift",
+        "value": "translateY(-2px)",
+        "purpose": "Card lift on hover, paired with the lift shadow."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a form or area.",
+      "html": "<button class=\"ds-btn-primary\">Crear tarea</button>",
+      "css": ".ds-btn-primary { background: var(--color-primary-strong, #c2421f); color: #ffffff; padding: 0.75rem 1.5rem; border: none; border-radius: 6px; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background 200ms ease-in-out, box-shadow 200ms ease-in-out; } .ds-btn-primary:hover { background: var(--color-primary-ink, #a83a1c); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.35); } .ds-btn-primary:active { background: #b03c21; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Sign out and destructive confirmations.",
+      "html": "<button class=\"ds-btn-danger\">Cerrar sesión</button>",
+      "css": ".ds-btn-danger { background: #ef4444; color: #ffffff; padding: 0.625rem 1rem; border: none; border-radius: 8px; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background 200ms ease-in-out; } .ds-btn-danger:hover { background: #dc2626; } .ds-btn-danger:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labeled text field used in forms and auth screens.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Título de la tarea</span><input class=\"ds-input\" placeholder=\"Entregar ensayo de historia\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 0.5rem; } .ds-field-label { color: #374151; font-size: 0.875rem; font-weight: 500; } .ds-input { background: #ffffff; color: #1a1c1d; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1rem; transition: border-color 200ms ease-in-out, box-shadow 200ms ease-in-out; } .ds-input::placeholder { color: #9ca3af; } .ds-input:hover { border-color: #9ca3af; } .ds-input:focus-visible { outline: none; border-color: #F06543; box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1); }"
+    },
+    {
+      "name": "Navigation Links",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "Top bar links with icon; active link in tomato on tomato wash.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link ds-nav-link--active\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z\"/></svg>Dashboard</a><a class=\"ds-nav-link\" href=\"#\">Tareas</a><a class=\"ds-nav-link\" href=\"#\">Modo estudio</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 0.25rem; background: #ffffff; padding: 0.75rem 1rem; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); } .ds-nav-link { display: inline-flex; align-items: center; gap: 0.5rem; color: #6b7280; padding: 0.625rem 0.875rem; border-radius: 8px; font-size: 0.875rem; font-weight: 500; text-decoration: none; transition: all 200ms ease-in-out; } .ds-nav-link:hover, .ds-nav-link--active { color: #a83a1c; background: #fdece8; } .ds-nav-link:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.35); }"
+    },
+    {
+      "name": "Task Card",
+      "kind": "card",
+      "refersTo": "card-task",
+      "description": "Signature task item: priority shown by a colored chip; urgent tasks get a full thin red border.",
+      "html": "<article class=\"ds-task ds-task--urgent\"><h3 class=\"ds-task-title\">Entregar práctica de física</h3><p class=\"ds-task-desc\">Informe del laboratorio 3 con gráficas.</p><div class=\"ds-task-meta\"><span class=\"ds-chip ds-chip--urgent\">Urgente</span><span class=\"ds-chip ds-chip--soon\">Vence mañana</span></div></article>",
+      "css": ".ds-task { background: #ffffff; border-radius: 8px; padding: 1rem; border: 1px solid transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); transition: all 200ms ease-in-out; max-width: 28rem; } .ds-task:hover { box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15); transform: translateY(-2px); } .ds-task--urgent { border-color: #fca5a5; } .ds-task-title { margin: 0 0 0.25rem; color: #1a1c1d; font-size: 1rem; font-weight: 600; } .ds-task-desc { margin: 0 0 0.75rem; color: #6b7280; font-size: 0.875rem; } .ds-task-meta { display: flex; gap: 0.5rem; flex-wrap: wrap; } .ds-chip { padding: 0.25rem 0.75rem; border-radius: 9999px; background: #e5e7eb; color: #374151; font-size: 0.75rem; font-weight: 500; } .ds-chip--urgent { background: #fee2e2; color: #991b1b; font-weight: 600; } .ds-chip--soon { background: #fef3c7; color: #92400e; }"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip-due",
+      "description": "Due-date chips: neutral, due soon and overdue, always with text.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip-due\">12 dic</span><span class=\"ds-chip-due ds-chip-due--soon\">Vence en 2 días</span><span class=\"ds-chip-due ds-chip-due--overdue\">Vencida</span><span class=\"ds-chip-due ds-chip-due--tag\">#examen</span></div>",
+      "css": ".ds-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; } .ds-chip-due { padding: 0.25rem 0.75rem; border-radius: 9999px; background: #e5e7eb; color: #374151; font-size: 0.875rem; font-weight: 500; } .ds-chip-due--soon { background: #fef3c7; color: #92400e; } .ds-chip-due--overdue { background: #fee2e2; color: #dc2626; } .ds-chip-due--tag { background: #fdece8; color: #a83a1c; }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Section container on the dashboard and study tools.",
+      "html": "<section class=\"ds-panel\"><header class=\"ds-panel-head\"><h2>Resumen de hoy</h2></header><p>3 tareas pendientes · 1 urgente</p></section>",
+      "css": ".ds-panel { background: #ffffff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); max-width: 28rem; } .ds-panel-head { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 2px solid #e5e7eb; } .ds-panel-head h2 { margin: 0; color: #1a1c1d; font-size: 1.25rem; font-weight: 600; } .ds-panel p { margin: 0; color: #6b7280; font-size: 0.875rem; }"
+    },
+    {
+      "name": "Segmented Filter",
+      "kind": "custom",
+      "refersTo": "nav-link-active",
+      "description": "Time filter on the dashboard; active option is a paper chip with tomato text.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-btn\">Hoy</button><button class=\"ds-seg-btn ds-seg-btn--active\">Semana</button><button class=\"ds-seg-btn\">Mes</button></div>",
+      "css": ".ds-seg { display: inline-flex; background: #f3f4f6; padding: 0.25rem; border-radius: 8px; gap: 0.25rem; } .ds-seg-btn { padding: 0.5rem 1rem; border: none; background: transparent; color: #6b7280; border-radius: 6px; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: all 200ms ease-in-out; } .ds-seg-btn:hover { color: #374151; background: #e5e7eb; } .ds-seg-btn--active { background: #ffffff; color: #a83a1c; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); } .ds-seg-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.35); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El compañero de estudio",
+    "overview": "Apunta should feel like a friend who sits next to you and helps you prepare: warm, encouraging and never in the way. The interface is a quiet, light workspace (near-white surfaces on a soft mist background) where one warm voice, tomato orange, points at what matters: the next action, the active section, the thing you need to do now. Study tools speak with the same voice as the task list, so asking the AI for help feels like part of planning your week, not a jump into a separate product.\n\nDensity is moderate: generous padding inside soft cards, a single readable column on phones, and grids of cards on wider screens. Components are friendly and rounded, rest on a barely-there shadow and lift slightly when you point at them. Warmth comes from the palette and from small touches (a greeting, a sandy accent on icons), not from decoration.\n\nThe brand palette declared in `src/style.css` is the authority, including its legible tomato variants for text and filled buttons.",
+    "keyCharacteristics": [
+      "Light, calm surfaces; one warm accent (tomato) carries action and selection.",
+      "Sandy orange as a secondary warmth for icons, gradients and highlights.",
+      "Soft rounded shapes (6–12px) and pill-shaped chips.",
+      "Flat at rest, gentle lift on hover.",
+      "Status is always color plus text: due soon, overdue and priority are never color alone."
+    ],
+    "rules": [
+      {
+        "name": "The Tomato Manda Rule",
+        "body": "Tomato is the only interaction color. Active, selected and focused states use tomato (or its wash), never blue. If you reach for `#3b82f6`, use tomato instead.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Gradient Rule",
+        "body": "The only gradient is tomato → sandy at 135°. AI and study features use it too; purple, cyan and pink gradients are not part of the system. Text on the gradient is Ink, never white.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Pair Rule",
+        "body": "A status color always appears as text on its own wash (amber on amber wash, deep error on error wash) together with a word or icon, so it never relies on color alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "No decorative or serif fonts in the interface. Monospace only for code or literal values.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lift On Intent Rule",
+        "body": "Cards are flat-ish at rest (`0 1px 3px` at 10% black) and lift 2px with a slightly stronger shadow only on hover. Nothing floats without a reason.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the CSS variables from `src/style.css` (`--color-primary-*`, `--color-sandy`, the gray scale, `--color-line`, the `--color-success-*`, `--color-amber-*` and `--color-error-*` families, `--spacing-*`) instead of hardcoded hex values.",
+      "Do keep tomato for the one most important action or state on each surface.",
+      "Do pair every status color with text or an icon, and use its wash as the background.",
+      "Do keep cards on Paper over the Mist background, with 8–12px corners and the soft rest shadow.",
+      "Do use the tomato → sandy gradient (135°) for AI and study highlights, with Ink text.",
+      "Do use strong tomato for fills with white text and tomato ink for tomato-colored text; plain tomato fails text contrast."
+    ],
+    "donts": [
+      "Don't use blue (`#3b82f6`, `#eff6ff`) for active, selected or focus states.",
+      "Don't introduce purple, cyan or pink gradients (`#667eea`, `#764ba2`, `#06b6d4`, `#fa709a`).",
+      "Don't add a second typeface to the interface.",
+      "Don't make cards float at rest with large shadows; large shadows are for modals only.",
+      "Don't communicate priority or due status with color alone.",
+      "Don't put a colored bar on one side of a rounded container; use a full border, a tint or a labeled chip.",
+      "Don't use text glyphs or emoji as interface icons; use the Heroicons set already in the app (user-chosen category emoji are content, not icons)."
+    ]
+  }
+}

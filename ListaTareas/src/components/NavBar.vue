@@ -4,7 +4,7 @@
       <div class="nav-brand">
         <router-link to="/">
           <ClipboardDocumentListIcon class="logo-icon" />
-          <h1>Lista de Tareas</h1>
+          <h1>Apunta</h1>
         </router-link>
       </div>
 
@@ -115,7 +115,7 @@ async function handleSignOut() {
 .nav-brand h1 {
   margin: 0;
   font-size: 1.25rem;
-  color: #1f2937;
+  color: var(--color-gray-900);
   white-space: nowrap;
 }
 
@@ -146,23 +146,23 @@ async function handleSignOut() {
   align-items: center;
   gap: 0.5rem;
   text-decoration: none;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   transition: all 0.2s;
   padding: 0.625rem 0.875rem;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   white-space: nowrap;
 }
 
 .nav-link:hover {
-  color: #3b82f6;
-  background: #eff6ff;
+  color: var(--color-primary-ink);
+  background: var(--color-primary-wash);
 }
 
 .nav-link.router-link-active {
-  color: #3b82f6;
-  background: #eff6ff;
+  color: var(--color-primary-ink);
+  background: var(--color-primary-wash);
 }
 
 .nav-icon {
@@ -181,12 +181,12 @@ async function handleSignOut() {
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
-  background: #ef4444;
+  background: var(--color-error);
   color: white;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: background 0.2s;
   white-space: nowrap;
@@ -194,7 +194,7 @@ async function handleSignOut() {
 }
 
 .btn-signout:hover {
-  background: #dc2626;
+  background: var(--color-error-deep);
 }
 
 .btn-icon {
@@ -223,16 +223,16 @@ async function handleSignOut() {
 
   .nav-link {
     padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .nav-brand h1 {
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   .btn-signout {
     padding: 0.5rem 0.875rem;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 }
 

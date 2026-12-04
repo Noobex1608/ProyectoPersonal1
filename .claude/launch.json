@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "apunta-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "ListaTareas", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

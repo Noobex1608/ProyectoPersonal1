@@ -110,7 +110,7 @@ const subtasksProgress = computed(() => {
   margin-bottom: 0.75rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   transition: all 0.2s;
-  border-left: 4px solid;
+  border: 1px solid transparent;
 }
 
 .todo-item:hover {
@@ -122,10 +122,7 @@ const subtasksProgress = computed(() => {
   opacity: 0.7;
 }
 
-.todo-item.priority-low { border-left-color: #10b981; }
-.todo-item.priority-medium { border-left-color: #f59e0b; }
-.todo-item.priority-high { border-left-color: #ef4444; }
-.todo-item.priority-urgent { border-left-color: #dc2626; }
+.todo-item.priority-urgent { border-color: var(--color-error-tint); }
 
 .todo-header {
   display: flex;
@@ -150,20 +147,20 @@ const subtasksProgress = computed(() => {
 }
 
 .todo-title {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
   margin: 0 0 0.25rem 0;
-  color: #1f2937;
+  color: var(--color-gray-900);
 }
 
 .completed .todo-title {
   text-decoration: line-through;
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 .todo-description {
-  font-size: 0.9rem;
-  color: #6b7280;
+  font-size: 0.875rem;
+  color: var(--color-gray-500);
   margin: 0.25rem 0 0.5rem 0;
 }
 
@@ -192,8 +189,8 @@ const subtasksProgress = computed(() => {
   padding: 0.25rem 0.75rem;
   border-radius: 9999px;
   font-size: 0.75rem;
-  background: #e5e7eb;
-  color: #374151;
+  background: var(--color-line);
+  color: var(--color-gray-700);
 }
 
 .meta-icon {
@@ -202,22 +199,28 @@ const subtasksProgress = computed(() => {
 }
 
 .due-date.overdue {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--color-error-wash);
+  color: var(--color-error-deep);
 }
 
 .due-date.due-soon {
-  background: #fef3c7;
-  color: #f59e0b;
+  background: var(--color-amber-wash);
+  color: var(--color-amber);
 }
 
 .priority-badge {
   padding: 0.25rem 0.75rem;
   border-radius: 9999px;
   font-size: 0.75rem;
-  background: #f3f4f6;
-  color: #4b5563;
+  font-weight: 500;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-600);
 }
+
+.priority-low .priority-badge { background: var(--color-success-wash); color: var(--color-success-ink); }
+.priority-medium .priority-badge { background: var(--color-amber-wash); color: var(--color-amber-ink); }
+.priority-high .priority-badge { background: var(--color-error-wash); color: var(--color-error-ink); }
+.priority-urgent .priority-badge { background: var(--color-error-wash); color: var(--color-error-ink); font-weight: 600; }
 
 .tags {
   display: flex;
@@ -228,30 +231,30 @@ const subtasksProgress = computed(() => {
 
 .tag {
   padding: 0.25rem 0.5rem;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 0.75rem;
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
 .subtasks-progress {
   margin-top: 0.75rem;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .progress-bar {
   width: 100%;
   height: 6px;
-  background: #e5e7eb;
-  border-radius: 3px;
+  background: var(--color-line);
+  border-radius: 6px;
   margin-top: 0.25rem;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: #3b82f6;
+  background: var(--color-primary-strong);
   transition: width 0.3s;
 }
 
@@ -266,7 +269,7 @@ const subtasksProgress = computed(() => {
   border: none;
   padding: 0.5rem;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 6px;
   transition: background 0.2s;
   display: flex;
   align-items: center;
@@ -280,14 +283,14 @@ const subtasksProgress = computed(() => {
 }
 
 .btn-icon:hover {
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
 }
 
 .btn-danger:hover {
-  background: #fee2e2;
+  background: var(--color-error-wash);
 }
 
 .btn-danger .action-icon {
-  color: #ef4444;
+  color: var(--color-error);
 }
 </style>

@@ -642,7 +642,7 @@ function getScoreLabel(score: number): string {
 <style scoped>
 .study-mode-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--color-gray-50);
   
 }
 
@@ -658,7 +658,7 @@ function getScoreLabel(score: number): string {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 1rem;
+  border-radius: 16px;
   padding: 2rem;
   margin-bottom: 2rem;
   box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.15),
@@ -677,14 +677,14 @@ function getScoreLabel(score: number): string {
   background: rgba(241, 245, 249, 0.8);
   backdrop-filter: blur(10px);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
   z-index: 10;
 }
 
 .back-button:hover {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   transform: translateX(-2px);
   box-shadow: 0 4px 12px rgba(240, 101, 67, 0.3);
 }
@@ -696,7 +696,7 @@ function getScoreLabel(score: number): string {
 .back-icon {
   width: 1.25rem;
   height: 1.25rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   transition: color 0.2s;
 }
 
@@ -709,18 +709,18 @@ function getScoreLabel(score: number): string {
 .page-icon {
   width: 3rem;
   height: 3rem;
-  color: #F06543;
+  color: var(--color-primary);
 }
 
 .page-title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin: 0;
 }
 
 .page-subtitle {
-  color: #6b7280;
+  color: var(--color-gray-500);
   margin: 0.25rem 0 0 0;
 }
 
@@ -742,7 +742,7 @@ function getScoreLabel(score: number): string {
   position: sticky;
   top: 2rem;
   background: white;
-  border-radius: 1rem;
+  border-radius: 16px;
   padding: 1.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
   border: 1px solid rgba(240, 101, 67, 0.1);
@@ -751,19 +751,19 @@ function getScoreLabel(score: number): string {
 .sidebar-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin: 0 0 1.5rem 0;
   padding-bottom: 0.75rem;
-  border-bottom: 2px solid #f3f4f6;
+  border-bottom: 2px solid var(--color-surface-muted);
 }
 
 /* Widget Pomodoro en Sidebar */
 .pomodoro-card {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(135deg, #FFF1F1 0%, #FFFFFF 100%);
-  border: 2px solid #ef4444;
-  border-radius: 1rem;
+  background: linear-gradient(135deg, var(--color-error-wash) 0%, #FFFFFF 100%);
+  border: 2px solid var(--color-error);
+  border-radius: 16px;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
 }
@@ -774,8 +774,8 @@ function getScoreLabel(score: number): string {
 
 .pomodoro-title {
   font-weight: 700;
-  color: #ef4444;
-  font-size: 1.1rem;
+  color: var(--color-error);
+  font-size: 1.125rem;
 }
 
 .timer-display {
@@ -784,30 +784,30 @@ function getScoreLabel(score: number): string {
   align-items: center;
   padding: 1.5rem;
   background: white;
-  border-radius: 0.75rem;
+  border-radius: 12px;
   margin-bottom: 1rem;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .timer-display.break-time {
-  background: linear-gradient(135deg, #DCFCE7 0%, #F0FDF4 100%);
+  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-wash) 100%);
 }
 
 .time {
-  font-size: 2.5rem;
+  font-size: 2.25rem;
   font-weight: 700;
-  color: #ef4444;
+  color: var(--color-error);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
 .timer-display.break-time .time {
-  color: #10b981;
+  color: var(--color-success);
 }
 
 .session-label {
   margin-top: 0.5rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
   text-align: center;
   font-weight: 500;
@@ -821,10 +821,10 @@ function getScoreLabel(score: number): string {
 .pomodoro-btn {
   flex: 1;
   padding: 0.625rem;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   border: none;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.2s;
   text-transform: uppercase;
@@ -832,32 +832,32 @@ function getScoreLabel(score: number): string {
 }
 
 .pomodoro-btn.start {
-  background: #10b981;
+  background: var(--color-success-strong);
   color: white;
 }
 
 .pomodoro-btn.start:hover:not(:disabled) {
-  background: #059669;
+  background: var(--color-success-strong);
   transform: translateY(-1px);
 }
 
 .pomodoro-btn.pause {
-  background: #f59e0b;
+  background: var(--color-amber);
   color: white;
 }
 
 .pomodoro-btn.pause:hover:not(:disabled) {
-  background: #d97706;
+  background: var(--color-amber);
   transform: translateY(-1px);
 }
 
 .pomodoro-btn.reset {
-  background: #ef4444;
+  background: var(--color-error);
   color: white;
 }
 
 .pomodoro-btn.reset:hover:not(:disabled) {
-  background: #dc2626;
+  background: var(--color-error-deep);
   transform: translateY(-1px);
 }
 
@@ -869,13 +869,13 @@ function getScoreLabel(score: number): string {
 /* Placeholder para futuras herramientas */
 .future-tools {
   padding: 1rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
+  background: var(--color-gray-50);
+  border-radius: 12px;
   text-align: center;
 }
 
 .placeholder-text {
-  color: #9ca3af;
+  color: var(--color-gray-400);
   font-size: 0.875rem;
   margin: 0;
   font-style: italic;
@@ -896,7 +896,7 @@ function getScoreLabel(score: number): string {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 0.875rem;
+  border-radius: 12px;
   box-shadow: 0 4px 12px rgba(240, 101, 67, 0.12),
               0 2px 6px rgba(240, 157, 81, 0.08);
 }
@@ -909,10 +909,10 @@ function getScoreLabel(score: number): string {
   padding: 0.75rem 1.5rem;
   background: transparent;
   border: none;
-  border-radius: 0.625rem;
+  border-radius: 8px;
   font-weight: 600;
-  font-size: 0.9rem;
-  color: #6b7280;
+  font-size: 0.875rem;
+  color: var(--color-gray-500);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
@@ -920,13 +920,13 @@ function getScoreLabel(score: number): string {
 }
 
 .tab:hover:not(.active) {
-  color: #F06543;
+  color: var(--color-primary-ink);
   background: rgba(240, 101, 67, 0.05);
 }
 
 .tab.active {
   background: white;
-  color: #F06543;
+  color: var(--color-primary-ink);
   box-shadow: 0 2px 8px rgba(240, 101, 67, 0.15),
               0 4px 16px rgba(240, 157, 81, 0.1);
   transform: translateY(-1px);
@@ -948,7 +948,7 @@ function getScoreLabel(score: number): string {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 1rem;
+  border-radius: 16px;
   padding: 2rem;
   box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.15),
               0 8px 16px -8px rgba(240, 157, 81, 0.1);
@@ -959,9 +959,7 @@ function getScoreLabel(score: number): string {
 .study-card {
   max-width: 900px;
   margin: 0 auto;
-  border-top: 4px solid #F06543;
-  border-radius: 0.75rem;
-  padding-top: 0.5rem;
+  border-radius: 12px;
 }
 
 .card-header-content {
@@ -978,7 +976,7 @@ function getScoreLabel(score: number): string {
   flex-shrink: 0;
   width: 56px;
   height: 56px;
-  background: #FED7AA;
+  background: var(--color-primary-tint);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -988,7 +986,7 @@ function getScoreLabel(score: number): string {
 .birrete-icon {
   width: 32px;
   height: 32px;
-  color: #F06543;
+  color: var(--color-primary);
 }
 
 .text-content {
@@ -1000,12 +998,12 @@ function getScoreLabel(score: number): string {
 .card-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin: 0 0 0.5rem 0;
 }
 
 .card-description {
-  color: #6b7280;
+  color: var(--color-gray-500);
   margin-bottom: 2rem;
 }
 
@@ -1016,9 +1014,9 @@ function getScoreLabel(score: number): string {
 .input-label {
   display: block;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-gray-700);
   margin-bottom: 0.75rem;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .input-wrapper {
@@ -1033,7 +1031,7 @@ function getScoreLabel(score: number): string {
   transform: translateY(-50%);
   width: 1.5rem;
   height: 1.5rem;
-  color: #F06543;
+  color: var(--color-primary);
   pointer-events: none;
   z-index: 1;
 }
@@ -1041,16 +1039,16 @@ function getScoreLabel(score: number): string {
 .topic-input {
   width: 100%;
   padding: 1.25rem 1.25rem 1.25rem 3.5rem;
-  border: 2px solid #E2E8F0;
-  border-radius: 0.75rem;
-  font-size: 1.05rem;
+  border: 2px solid var(--color-line);
+  border-radius: 12px;
+  font-size: 1rem;
   transition: all 0.3s;
-  background: #F8FAFC;
+  background: var(--color-gray-50);
 }
 
 .topic-input:focus {
   outline: none;
-  border-color: #F06543;
+  border-color: var(--color-primary);
   background: white;
   box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1),
               0 4px 12px rgba(240, 101, 67, 0.15);
@@ -1063,12 +1061,12 @@ function getScoreLabel(score: number): string {
   justify-content: center;
   gap: 0.5rem;
   padding: 1.125rem 1.5rem;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
-  border-radius: 0.75rem;
+  border-radius: 12px;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.5),
@@ -1118,14 +1116,14 @@ function getScoreLabel(score: number): string {
 .suggestions-chips {
   margin-top: 2rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .chips-label {
   margin: 0 0 1rem 0;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .chips-container {
@@ -1139,20 +1137,20 @@ function getScoreLabel(score: number): string {
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1.125rem;
-  background: var(--chip-bg, #F1F5F9);
-  color: var(--chip-text, #475569);
+  background: var(--chip-bg, var(--color-gray-50));
+  color: var(--chip-text, var(--color-gray-600));
   border: 2px solid transparent;
   border-radius: 9999px;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 4px rgba(240, 101, 67, 0.08);
 }
 
 .chip:hover {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border-color: transparent;
   transform: translateY(-2px) scale(1.05);
   box-shadow: 0 8px 20px rgba(240, 101, 67, 0.4),
@@ -1160,14 +1158,14 @@ function getScoreLabel(score: number): string {
 }
 
 .chip-emoji {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
 }
 
 .spinner {
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
@@ -1180,9 +1178,9 @@ function getScoreLabel(score: number): string {
 .study-content {
   margin-top: 2rem;
   padding: 2rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
-  border: 2px solid #e5e7eb;
+  background: var(--color-gray-50);
+  border-radius: 12px;
+  border: 2px solid var(--color-line);
 }
 
 .content-header {
@@ -1195,7 +1193,7 @@ function getScoreLabel(score: number): string {
 .content-header h3 {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
 }
 
 .clear-button {
@@ -1204,16 +1202,16 @@ function getScoreLabel(score: number): string {
   gap: 0.25rem;
   padding: 0.5rem 1rem;
   background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
-  color: #6b7280;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-gray-500);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .clear-button:hover {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
 }
 
 .icon-sm {
@@ -1222,7 +1220,7 @@ function getScoreLabel(score: number): string {
 }
 
 .explanation-content {
-  color: #374151;
+  color: var(--color-gray-700);
   line-height: 1.8;
   margin-bottom: 1.5rem;
 }
@@ -1234,7 +1232,7 @@ function getScoreLabel(score: number): string {
 }
 
 .explanation-content :deep(strong) {
-  color: #F06543;
+  color: var(--color-primary-ink);
   font-weight: 600;
 }
 
@@ -1251,7 +1249,7 @@ function getScoreLabel(score: number): string {
 }
 
 .explanation-content :deep(.markdown-heading) {
-  color: #1f2937;
+  color: var(--color-gray-900);
   font-weight: 600;
   margin-top: 1.5rem;
   margin-bottom: 1rem;
@@ -1259,19 +1257,19 @@ function getScoreLabel(score: number): string {
 
 .explanation-content :deep(h2.markdown-heading) {
   font-size: 1.5rem;
-  color: #F06543;
-  border-bottom: 2px solid #F06543;
+  color: var(--color-primary-ink);
+  border-bottom: 2px solid var(--color-primary);
   padding-bottom: 0.5rem;
 }
 
 .explanation-content :deep(h3.markdown-heading) {
   font-size: 1.25rem;
-  color: #E9724D;
+  color: var(--color-primary);
 }
 
 .explanation-content :deep(h4.markdown-heading) {
-  font-size: 1.1rem;
-  color: #4b5563;
+  font-size: 1.125rem;
+  color: var(--color-gray-600);
 }
 
 .explanation-content :deep(br) {
@@ -1285,15 +1283,15 @@ function getScoreLabel(score: number): string {
 .examples-section {
   margin-top: 1.5rem;
   padding: 1.5rem;
-  background: linear-gradient(135deg, #FFF5F1 0%, #FFFAF7 100%);
-  border-left: 4px solid #F06543;
-  border-radius: 0.75rem;
+  background: var(--color-primary-wash);
+  border: 1px solid var(--color-primary-tint);
+  border-radius: 12px;
 }
 
 .section-title {
   margin: 0 0 1rem 0;
-  color: #F06543;
-  font-size: 1.1rem;
+  color: var(--color-primary-ink);
+  font-size: 1.125rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1312,7 +1310,7 @@ function getScoreLabel(score: number): string {
   position: relative;
   margin-bottom: 0.75rem;
   padding-left: 0.5rem;
-  color: #374151;
+  color: var(--color-gray-700);
   line-height: 1.6;
 }
 
@@ -1320,7 +1318,7 @@ function getScoreLabel(score: number): string {
   content: "✓";
   position: absolute;
   left: -1.25rem;
-  color: #10b981;
+  color: var(--color-success);
   font-weight: bold;
 }
 
@@ -1328,52 +1326,52 @@ function getScoreLabel(score: number): string {
   content: "→";
   position: absolute;
   left: -1.25rem;
-  color: #667eea;
+  color: var(--color-primary-ink);
   font-weight: bold;
 }
 
 .examples-section {
-  background: linear-gradient(135deg, #F0F4FF 0%, #F8FAFF 100%);
-  border-left-color: #667eea;
+  background: var(--color-primary-wash);
+  border-color: var(--color-primary-tint);
 }
 
 .examples-section .section-title {
-  color: #667eea;
+  color: var(--color-primary-ink);
 }
 
 /* Chips de tareas */
 .task-chip {
-  border: 2px solid #e5e7eb !important;
+  border: 2px solid var(--color-line) !important;
 }
 
 .task-chip.priority-urgent {
-  border-color: #ef4444 !important;
-  background: #FEE2E2 !important;
-  color: #991b1b !important;
+  border-color: var(--color-error) !important;
+  background: var(--color-error-wash) !important;
+  color: var(--color-error-ink) !important;
 }
 
 .task-chip.priority-high {
-  border-color: #f59e0b !important;
-  background: #FEF3C7 !important;
-  color: #92400e !important;
+  border-color: var(--color-amber) !important;
+  background: var(--color-amber-wash) !important;
+  color: var(--color-amber-ink) !important;
 }
 
 .task-chip.priority-medium {
-  border-color: #3b82f6 !important;
-  background: #DBEAFE !important;
-  color: #1e40af !important;
+  border-color: var(--color-primary) !important;
+  background: var(--color-primary-wash) !important;
+  color: var(--color-primary-ink) !important;
 }
 
 .task-chip.priority-low {
-  border-color: #6b7280 !important;
-  background: #F3F4F6 !important;
-  color: #374151 !important;
+  border-color: var(--color-gray-500) !important;
+  background: var(--color-surface-muted) !important;
+  color: var(--color-gray-700) !important;
 }
 
 .exam-actions {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
-  border-top: 2px solid #e5e7eb;
+  border-top: 2px solid var(--color-line);
 }
 
 .exam-button {
@@ -1383,17 +1381,17 @@ function getScoreLabel(score: number): string {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.875rem 1.5rem;
-  background: #10b981;
+  background: var(--color-success-strong);
   color: white;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .exam-button:hover:not(:disabled) {
-  background: #059669;
+  background: var(--color-success-strong);
   transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
 }
@@ -1413,9 +1411,9 @@ function getScoreLabel(score: number): string {
   align-items: flex-start;
   gap: 1rem;
   padding: 1.5rem;
-  background: #FEF2F2;
-  border: 2px solid #FCA5A5;
-  border-radius: 0.75rem;
+  background: var(--color-error-wash);
+  border: 2px solid var(--color-error-tint);
+  border-radius: 12px;
   margin-bottom: 2rem;
   position: relative;
 }
@@ -1423,7 +1421,7 @@ function getScoreLabel(score: number): string {
 .error-icon {
   width: 1.5rem;
   height: 1.5rem;
-  color: #DC2626;
+  color: var(--color-error-deep);
   flex-shrink: 0;
   margin-top: 0.125rem;
 }
@@ -1436,14 +1434,14 @@ function getScoreLabel(score: number): string {
   margin: 0 0 0.5rem 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #991B1B;
+  color: var(--color-error-ink);
 }
 
 .error-content p {
   margin: 0;
-  color: #7F1D1D;
+  color: var(--color-error-ink);
   line-height: 1.6;
-  font-size: 0.925rem;
+  font-size: 0.875rem;
 }
 
 .close-error {
@@ -1453,9 +1451,9 @@ function getScoreLabel(score: number): string {
   background: none;
   border: none;
   cursor: pointer;
-  color: #991B1B;
+  color: var(--color-error-ink);
   padding: 0.25rem;
-  border-radius: 0.25rem;
+  border-radius: 6px;
   transition: background 0.2s;
 }
 
@@ -1469,9 +1467,8 @@ function getScoreLabel(score: number): string {
 }
 
 .analysis-card {
-  border: 2px solid #e5e7eb;
-  border-top: 4px solid #F06543;
-  border-radius: 1rem;
+  border: 2px solid var(--color-line);
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -1480,8 +1477,8 @@ function getScoreLabel(score: number): string {
   align-items: center;
   gap: 1rem;
   padding: 1.5rem;
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
 .header-icon {
@@ -1502,7 +1499,7 @@ function getScoreLabel(score: number): string {
 .section-title {
   font-size: 1.125rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin-bottom: 1rem;
 }
 
@@ -1512,7 +1509,7 @@ function getScoreLabel(score: number): string {
 .explanation-section {
   margin-bottom: 2rem;
   padding-bottom: 2rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .explanation-section {
@@ -1520,7 +1517,7 @@ function getScoreLabel(score: number): string {
 }
 
 .summary-text {
-  color: #4b5563;
+  color: var(--color-gray-600);
   line-height: 1.8;
 }
 
@@ -1535,14 +1532,14 @@ function getScoreLabel(score: number): string {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #374151;
+  color: var(--color-gray-700);
   font-weight: 500;
 }
 
 .topic-icon {
   width: 1.25rem;
   height: 1.25rem;
-  color: #10b981;
+  color: var(--color-success);
   flex-shrink: 0;
 }
 
@@ -1554,26 +1551,26 @@ function getScoreLabel(score: number): string {
 
 .concept-card {
   padding: 1rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
+  background: var(--color-gray-50);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
 }
 
 .concept-card h5 {
   margin: 0 0 0.5rem 0;
-  color: #667eea;
+  color: var(--color-primary-ink);
   font-weight: 600;
 }
 
 .concept-card p {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
 .explanation-text {
-  color: #374151;
+  color: var(--color-gray-700);
   line-height: 1.8;
 }
 
@@ -1584,7 +1581,7 @@ function getScoreLabel(score: number): string {
 }
 
 .explanation-text :deep(strong) {
-  color: #F06543;
+  color: var(--color-primary-ink);
   font-weight: 600;
 }
 
@@ -1601,7 +1598,7 @@ function getScoreLabel(score: number): string {
 }
 
 .explanation-text :deep(.markdown-heading) {
-  color: #1f2937;
+  color: var(--color-gray-900);
   font-weight: 600;
   margin-top: 1.5rem;
   margin-bottom: 1rem;
@@ -1609,19 +1606,19 @@ function getScoreLabel(score: number): string {
 
 .explanation-text :deep(h2.markdown-heading) {
   font-size: 1.5rem;
-  color: #F06543;
-  border-bottom: 2px solid #F06543;
+  color: var(--color-primary-ink);
+  border-bottom: 2px solid var(--color-primary);
   padding-bottom: 0.5rem;
 }
 
 .explanation-text :deep(h3.markdown-heading) {
   font-size: 1.25rem;
-  color: #E9724D;
+  color: var(--color-primary);
 }
 
 .explanation-text :deep(h4.markdown-heading) {
-  font-size: 1.1rem;
-  color: #4b5563;
+  font-size: 1.125rem;
+  color: var(--color-gray-600);
 }
 
 .explanation-text :deep(br) {
@@ -1634,8 +1631,8 @@ function getScoreLabel(score: number): string {
   display: flex;
   gap: 1rem;
   padding: 1.5rem;
-  background: #f9fafb;
-  border-top: 1px solid #e5e7eb;
+  background: var(--color-gray-50);
+  border-top: 1px solid var(--color-line);
 }
 
 .action-button {
@@ -1646,32 +1643,32 @@ function getScoreLabel(score: number): string {
   gap: 0.5rem;
   padding: 0.875rem 1.5rem;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .action-button.primary {
-  background: #10b981;
+  background: var(--color-success-strong);
   color: white;
 }
 
 .action-button.primary:hover:not(:disabled) {
-  background: #059669;
+  background: var(--color-success-strong);
   transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
 }
 
 .action-button.secondary {
   background: white;
-  color: #6b7280;
-  border: 2px solid #e5e7eb;
+  color: var(--color-gray-500);
+  border: 2px solid var(--color-line);
 }
 
 .action-button.secondary:hover {
-  background: #f9fafb;
-  color: #374151;
+  background: var(--color-gray-50);
+  color: var(--color-gray-700);
 }
 
 .action-button:disabled {
@@ -1690,7 +1687,7 @@ function getScoreLabel(score: number): string {
   gap: 0.75rem;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--color-gray-900);
   margin-bottom: 1.5rem;
 }
 
@@ -1708,54 +1705,54 @@ function getScoreLabel(score: number): string {
 
 .history-card {
   padding: 1.5rem;
-  background: #f9fafb;
-  border: 2px solid #e5e7eb;
-  border-radius: 0.75rem;
+  background: var(--color-gray-50);
+  border: 2px solid var(--color-line);
+  border-radius: 12px;
   transition: all 0.2s;
 }
 
 .history-card:hover {
-  border-color: #F06543;
+  border-color: var(--color-primary);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .exam-info h4 {
   margin: 0 0 0.25rem 0;
-  color: #1f2937;
+  color: var(--color-gray-900);
   font-weight: 600;
 }
 
 .exam-date {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
 }
 
 .exam-score {
   margin: 1rem 0;
   padding: 1rem;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   text-align: center;
 }
 
 .exam-score.excellent {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--color-success-wash);
+  color: var(--color-success-ink);
 }
 
 .exam-score.good {
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
 .exam-score.regular {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-amber-wash);
+  color: var(--color-amber-ink);
 }
 
 .exam-score.poor {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--color-error-wash);
+  color: var(--color-error-ink);
 }
 
 .score-number {
@@ -1775,41 +1772,41 @@ function getScoreLabel(score: number): string {
   width: 100%;
   padding: 0.625rem;
   background: white;
-  border: 2px solid #e5e7eb;
-  border-radius: 0.5rem;
+  border: 2px solid var(--color-line);
+  border-radius: 8px;
   font-weight: 600;
-  color: #667eea;
+  color: var(--color-primary-ink);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .view-button:hover {
-  background: #667eea;
+  background: var(--color-primary-strong);
   color: white;
-  border-color: #667eea;
+  border-color: var(--color-primary);
 }
 
 /* Empty State */
 .empty-state {
   text-align: center;
   padding: 4rem 2rem;
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 .empty-icon {
   width: 4rem;
   height: 4rem;
   margin: 0 auto 1rem;
-  color: #d1d5db;
+  color: var(--color-gray-300);
 }
 
 .empty-state h3 {
-  color: #6b7280;
+  color: var(--color-gray-500);
   margin-bottom: 0.5rem;
 }
 
 .empty-state p {
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 /* Responsive */
@@ -1968,10 +1965,10 @@ function getScoreLabel(score: number): string {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.875rem 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -1979,9 +1976,9 @@ function getScoreLabel(score: number): string {
 }
 
 .mindmap-button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #5568d3 0%, #653a8a 100%);
+  background: linear-gradient(135deg, var(--color-primary-strong) 0%, var(--color-primary-ink) 100%);
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.4);
 }
 
 .mindmap-button:disabled {
@@ -1990,14 +1987,14 @@ function getScoreLabel(score: number): string {
 }
 
 .action-button.mindmap {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
 .action-button.mindmap:hover:not(:disabled) {
-  background: linear-gradient(135deg, #5568d3 0%, #653a8a 100%);
+  background: linear-gradient(135deg, var(--color-primary-strong) 0%, var(--color-primary-ink) 100%);
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.4);
 }
 
 .action-button.mindmap:disabled {

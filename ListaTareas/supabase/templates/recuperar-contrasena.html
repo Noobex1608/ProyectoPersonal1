@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Crea una contraseña nueva en Apunta</title>
+  <style>
+    @media only screen and (max-width: 560px) {
+      .sheet { border-radius: 12px !important; }
+      .sheet-pad { padding: 32px 24px !important; }
+      .btn-wrap { width: 100% !important; }
+      .btn-link { display: block !important; text-align: center !important; }
+      .greeting { font-size: 24px !important; line-height: 30px !important; }
+    }
+    a { color: #a83a1c; }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f9fafb;-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f9fafb;">
+    Usa este enlace para elegir una contraseña nueva.
+    &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;
+  </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f9fafb;">
+    <tr>
+      <td align="center" style="padding:40px 16px 24px;">
+
+        <!-- Marca -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 24px;">
+          <tr>
+            <td valign="middle" style="padding-right:10px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="24" style="width:24px;background-color:#F06543;border-radius:5px;">
+                <tr><td style="height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>
+                <tr><td style="padding:0 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="12"><tr><td style="height:2px;background-color:#ffffff;font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>
+                <tr><td style="height:4px;font-size:0;line-height:0;">&nbsp;</td></tr>
+                <tr><td style="padding:0 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="12"><tr><td style="height:2px;background-color:#ffffff;font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>
+                <tr><td style="height:4px;font-size:0;line-height:0;">&nbsp;</td></tr>
+                <tr><td style="padding:0 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="8"><tr><td style="height:2px;background-color:#ffffff;font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>
+                <tr><td style="height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>
+              </table>
+            </td>
+            <td valign="middle" style="font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:28px;font-weight:700;color:#1a1c1d;letter-spacing:-0.2px;">Apunta</td>
+          </tr>
+        </table>
+
+        <!-- Hoja -->
+        <table role="presentation" class="sheet" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;">
+          <tr>
+            <td class="sheet-pad" style="padding:40px;font-family:Arial,Helvetica,sans-serif;color:#1a1c1d;">
+
+              <h1 class="greeting" style="margin:0 0 12px;font-size:26px;line-height:32px;font-weight:700;color:#1a1c1d;">{{ if .Data.first_name }}Hola, {{ .Data.first_name }}:{{ else if .Data.full_name }}Hola, {{ .Data.full_name }}:{{ else }}Hola:{{ end }}</h1>
+              <p style="margin:0 0 28px;font-size:16px;line-height:24px;color:#374151;">
+                Alguien pidió cambiar la contraseña de tu cuenta de Apunta. Si fuiste tú, elige una nueva desde aquí.
+              </p>
+
+              <table role="presentation" class="btn-wrap" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px;">
+                <tr>
+                  <td align="center" style="border-radius:6px;background-color:#c2421f;">
+                    <a class="btn-link" href="{{ .ConfirmationURL }}" style="display:block;border-top:14px solid #c2421f;border-bottom:14px solid #c2421f;border-left:28px solid #c2421f;border-right:28px solid #c2421f;background-color:#c2421f;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:6px;">Crear contraseña nueva</a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Nota de seguridad -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fdece8;border-radius:12px;">
+                <tr>
+                  <td style="padding:20px 24px;font-size:15px;line-height:22px;color:#1a1c1d;">
+                    <strong style="color:#a83a1c;">¿No pediste el cambio?</strong><br>
+                    No tienes que hacer nada. Nadie puede cambiar tu contraseña sin abrir este enlace, así que no lo reenvíes.
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:28px 0 0;font-size:15px;line-height:22px;color:#374151;">Hasta pronto,<br><strong style="color:#1a1c1d;">Apunta</strong></p>
+
+              <!-- Enlace alternativo -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;border-top:1px solid #e5e7eb;">
+                <tr>
+                  <td style="padding-top:20px;font-size:13px;line-height:20px;color:#6b7280;">
+                    ¿El botón no funciona? Copia este enlace en tu navegador:<br>
+                    <a href="{{ .ConfirmationURL }}" style="color:#a83a1c;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+        </table>
+
+        <!-- Pie -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td style="padding:20px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#6b7280;text-align:center;">
+              Recibes este correo porque se pidió un cambio de contraseña para {{ .Email }}.<br>
+              Si no lo pediste tú, ignóralo: tu contraseña actual sigue funcionando.<br>
+              <a href="{{ .SiteURL }}" style="color:#6b7280;">{{ .SiteURL }}</a>
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

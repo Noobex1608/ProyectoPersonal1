@@ -68,7 +68,6 @@
 
       <!-- Mensaje motivacional -->
       <div class="motivational-card">
-        <div class="quote-icon">"</div>
         <p>{{ summary.motivationalMessage }}</p>
         <div class="motivational-footer">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -118,7 +117,7 @@ const formatDate = (dateString: string) => {
 
 .header h3 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1.25rem;
   font-weight: 600;
 }
@@ -127,8 +126,8 @@ const formatDate = (dateString: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
@@ -139,7 +138,7 @@ const formatDate = (dateString: string) => {
 
 .generate-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(79, 172, 254, 0.3);
+  box-shadow: 0 5px 15px rgba(240, 157, 81, 0.3);
 }
 
 .generate-btn:disabled {
@@ -155,8 +154,8 @@ const formatDate = (dateString: string) => {
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -170,10 +169,10 @@ const formatDate = (dateString: string) => {
   align-items: center;
   gap: 0.5rem;
   padding: 1rem;
-  background: #fee;
-  border: 1px solid #fcc;
+  background: var(--color-error-wash);
+  border: 1px solid var(--color-error-tint);
   border-radius: 8px;
-  color: #c33;
+  color: var(--color-error-deep);
   margin-bottom: 1.5rem;
 }
 
@@ -193,10 +192,10 @@ const formatDate = (dateString: string) => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   padding: 0.75rem 1.5rem;
-  border-radius: 50px;
+  border-radius: 9999px;
   font-weight: 600;
   align-self: flex-start;
 }
@@ -213,23 +212,23 @@ const formatDate = (dateString: string) => {
 }
 
 .stat-card {
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  background: #ffffff;
   border-radius: 12px;
   padding: 1.25rem;
   text-align: center;
-  border-left: 4px solid;
+  border: 1px solid var(--color-line);
 }
 
 .stat-card.completed {
-  border-left-color: #38ef7d;
+  border-color: var(--color-success-tint);
 }
 
 .stat-card.pending {
-  border-left-color: #4facfe;
+  border-color: var(--color-sandy-tint);
 }
 
 .stat-card.overdue {
-  border-left-color: #f5576c;
+  border-color: var(--color-error-tint);
 }
 
 .stat-icon {
@@ -238,26 +237,26 @@ const formatDate = (dateString: string) => {
 }
 
 .stat-value {
-  font-size: 1.75rem;
+  font-size: 2rem;
   font-weight: 700;
-  color: #313638;
+  color: var(--color-onyx);
   margin-bottom: 0.25rem;
 }
 
 .stat-label {
   font-size: 0.875rem;
-  color: #6c757d;
+  color: var(--color-gray-500);
 }
 
 .section-card {
-  background: #f8f9fa;
+  background: var(--color-gray-50);
   border-radius: 12px;
   padding: 1.5rem;
 }
 
 .section-card h4 {
   margin: 0 0 1rem;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -268,7 +267,7 @@ const formatDate = (dateString: string) => {
 }
 
 .section-card li {
-  color: #495057;
+  color: var(--color-gray-700);
   line-height: 1.8;
   margin-bottom: 0.5rem;
 }
@@ -278,31 +277,22 @@ const formatDate = (dateString: string) => {
 }
 
 .section-card.highlights {
-  border-left: 4px solid #ffd700;
+  border: 1px solid var(--color-amber-tint);
 }
 
 .section-card.recommendations {
-  border-left: 4px solid #4facfe;
+  border: 1px solid var(--color-sandy-tint);
 }
 
 .motivational-card {
-  background: linear-gradient(135deg, #F06543 0%, #F09D51 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border-radius: 16px;
   padding: 2rem;
-  color: white;
+  color: var(--color-gray-900);
   position: relative;
   overflow: hidden;
 }
 
-.quote-icon {
-  font-size: 4rem;
-  font-family: Georgia, serif;
-  opacity: 0.2;
-  position: absolute;
-  top: -10px;
-  left: 10px;
-  line-height: 1;
-}
 
 .motivational-card p {
   margin: 0 0 1rem;
@@ -330,14 +320,14 @@ const formatDate = (dateString: string) => {
 .empty-state {
   text-align: center;
   padding: 3rem 1rem;
-  color: #6c757d;
+  color: var(--color-gray-500);
 }
 
 .empty-state svg {
   width: 64px;
   height: 64px;
   margin: 0 auto 1rem;
-  color: #dee2e6;
+  color: var(--color-line);
 }
 
 .empty-state p {

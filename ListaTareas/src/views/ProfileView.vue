@@ -288,7 +288,7 @@ async function handleDeleteAccount() {
 <style scoped>
 .profile-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--color-gray-50);
 }
 
 .container {
@@ -304,7 +304,7 @@ async function handleDeleteAccount() {
 .header h1 {
   margin: 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .profile-card {
@@ -316,7 +316,7 @@ async function handleDeleteAccount() {
 
 .profile-section {
   padding: 2rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .profile-section:last-child {
@@ -326,7 +326,7 @@ async function handleDeleteAccount() {
 .profile-section h2 {
   margin: 0 0 1.5rem 0;
   font-size: 1.25rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .form-group {
@@ -337,31 +337,31 @@ async function handleDeleteAccount() {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .form-group input {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 1rem;
 }
 
 .form-group input:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--color-primary);
 }
 
 .form-group input:disabled {
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
   cursor: not-allowed;
 }
 
 .form-group small {
   display: block;
   margin-top: 0.25rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
 }
 
@@ -381,13 +381,13 @@ async function handleDeleteAccount() {
 .setting-info h3 {
   margin: 0 0 0.25rem 0;
   font-size: 1rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .setting-info p {
   margin: 0;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .toggle {
@@ -411,9 +411,9 @@ async function handleDeleteAccount() {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #cbd5e1;
+  background-color: var(--color-gray-300);
   transition: 0.4s;
-  border-radius: 34px;
+  border-radius: 9999px;
 }
 
 .slider:before {
@@ -429,7 +429,7 @@ async function handleDeleteAccount() {
 }
 
 input:checked + .slider {
-  background-color: #3b82f6;
+  background-color: var(--color-primary-strong);
 }
 
 input:checked + .slider:before {
@@ -444,7 +444,7 @@ input:checked + .slider:before {
 
 .btn-primary {
   padding: 0.75rem 1.5rem;
-  background: #3b82f6;
+  background: var(--color-primary-strong);
   color: white;
   border: none;
   border-radius: 6px;
@@ -454,7 +454,7 @@ input:checked + .slider:before {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2563eb;
+  background: var(--color-primary-ink);
 }
 
 .btn-primary:disabled {
@@ -463,21 +463,21 @@ input:checked + .slider:before {
 }
 
 .danger-zone {
-  background: #fef2f2;
+  background: var(--color-error-wash);
 }
 
 .danger-zone h2 {
-  color: #dc2626;
+  color: var(--color-error-deep);
 }
 
 .danger-zone p {
-  color: #6b7280;
+  color: var(--color-gray-500);
   margin-bottom: 1rem;
 }
 
 .btn-danger {
   padding: 0.75rem 1.5rem;
-  background: #dc2626;
+  background: var(--color-error-deep);
   color: white;
   border: none;
   border-radius: 6px;
@@ -487,7 +487,7 @@ input:checked + .slider:before {
 }
 
 .btn-danger:hover {
-  background: #b91c1c;
+  background: var(--color-error-ink);
 }
 
 @media (max-width: 640px) {
@@ -507,12 +507,12 @@ input:checked + .slider:before {
 
 /* Moodle Integration Styles */
 .moodle-section {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border: 1px solid #86efac;
+  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-wash) 100%);
+  border: 1px solid var(--color-success-tint);
 }
 
 .moodle-section h2 {
-  color: #16a34a;
+  color: var(--color-success-strong);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -530,11 +530,11 @@ input:checked + .slider:before {
 
 .info-box {
   background: #fff;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 8px;
   padding: 1rem;
   font-size: 0.875rem;
-  color: #4b5563;
+  color: var(--color-gray-600);
 }
 
 .info-box ol {
@@ -549,15 +549,15 @@ input:checked + .slider:before {
 .moodle-setup input[type="text"] {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 0.875rem;
 }
 
 .moodle-setup input[type="text"]:focus {
   outline: none;
-  border-color: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
+  border-color: var(--color-success-strong);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
 }
 
 .moodle-actions {
@@ -567,7 +567,7 @@ input:checked + .slider:before {
 
 .btn-success {
   padding: 0.75rem 1.5rem;
-  background: #16a34a;
+  background: var(--color-success-strong);
   color: white;
   border: none;
   border-radius: 6px;
@@ -577,7 +577,7 @@ input:checked + .slider:before {
 }
 
 .btn-success:hover:not(:disabled) {
-  background: #15803d;
+  background: var(--color-success-strong);
 }
 
 .btn-success:disabled {
@@ -587,7 +587,7 @@ input:checked + .slider:before {
 
 .btn-secondary {
   padding: 0.75rem 1.5rem;
-  background: #6b7280;
+  background: var(--color-gray-500);
   color: white;
   border: none;
   border-radius: 6px;
@@ -597,7 +597,7 @@ input:checked + .slider:before {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #4b5563;
+  background: var(--color-gray-600);
 }
 
 .btn-secondary:disabled {
@@ -618,13 +618,13 @@ input:checked + .slider:before {
   padding: 0.75rem 1rem;
   background: #fff;
   border-radius: 8px;
-  border: 1px solid #86efac;
+  border: 1px solid var(--color-success-tint);
 }
 
 .status-indicator {
   width: 12px;
   height: 12px;
-  background: #22c55e;
+  background: var(--color-success);
   border-radius: 50%;
   animation: pulse 2s infinite;
 }
@@ -640,7 +640,7 @@ input:checked + .slider:before {
 
 .connection-status span {
   font-weight: 500;
-  color: #16a34a;
+  color: var(--color-success-strong);
 }
 
 .sync-actions {
@@ -653,13 +653,13 @@ input:checked + .slider:before {
   background: #fff;
   border-radius: 8px;
   padding: 1rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
 }
 
 .sync-result h4 {
   margin: 0 0 0.75rem 0;
-  color: #1f2937;
-  font-size: 0.95rem;
+  color: var(--color-gray-900);
+  font-size: 1rem;
 }
 
 .sync-result ul {
@@ -676,15 +676,15 @@ input:checked + .slider:before {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--color-gray-700);
   padding: 0.5rem;
-  background: #f9fafb;
-  border-radius: 4px;
+  background: var(--color-gray-50);
+  border-radius: 6px;
 }
 
 .sync-result li::before {
   content: "✓";
-  color: #22c55e;
+  color: var(--color-success);
   font-weight: bold;
 }
 </style>

@@ -418,19 +418,19 @@ function getResourceIcon(type: string) {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 20px rgba(6, 182, 212, 0.4);
+  box-shadow: 0 4px 20px rgba(240, 101, 67, 0.4);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .tutor-button:hover {
   transform: scale(1.1);
-  box-shadow: 0 6px 25px rgba(6, 182, 212, 0.6);
+  box-shadow: 0 6px 25px rgba(240, 101, 67, 0.6);
 }
 
 .tutor-button .icon {
@@ -454,8 +454,8 @@ function getResourceIcon(type: string) {
 /* Header */
 .tutor-header {
   padding: 20px;
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -468,7 +468,7 @@ function getResourceIcon(type: string) {
 }
 
 .tutor-avatar {
-  font-size: 32px;
+  font-size: 2rem;
   width: 48px;
   height: 48px;
   display: flex;
@@ -480,13 +480,13 @@ function getResourceIcon(type: string) {
 
 .tutor-header h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
 .status {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   opacity: 0.9;
   display: flex;
   align-items: center;
@@ -497,7 +497,7 @@ function getResourceIcon(type: string) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4ade80;
+  background: var(--color-success);
   animation: pulse 2s infinite;
 }
 
@@ -536,45 +536,45 @@ function getResourceIcon(type: string) {
 /* Selector de tarea */
 .task-selector {
   padding: 20px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .selector-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
   margin-bottom: 8px;
 }
 
 .label-icon {
   width: 18px;
   height: 18px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .task-select {
   width: 100%;
   padding: 10px 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-line);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   transition: border-color 0.2s;
   cursor: pointer;
 }
 
 .task-select:focus {
   outline: none;
-  border-color: #06b6d4;
+  border-color: var(--color-primary);
 }
 
 /* Tarea seleccionada */
 .selected-task {
   padding: 16px 20px;
-  background: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  background: var(--color-gray-50);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .task-header {
@@ -586,9 +586,9 @@ function getResourceIcon(type: string) {
 
 .task-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .change-task-btn {
@@ -597,23 +597,23 @@ function getResourceIcon(type: string) {
   gap: 4px;
   padding: 6px 12px;
   background: white;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
-  font-size: 12px;
-  color: #6b7280;
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .change-task-btn:hover {
-  border-color: #06b6d4;
-  color: #06b6d4;
+  border-color: var(--color-primary);
+  color: var(--color-primary-ink);
 }
 
 .task-description {
   margin: 0;
-  font-size: 13px;
-  color: #6b7280;
+  font-size: 0.875rem;
+  color: var(--color-gray-500);
   line-height: 1.5;
 }
 
@@ -633,7 +633,7 @@ function getResourceIcon(type: string) {
   align-items: center;
   padding: 16px;
   background: white;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-line);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s;
@@ -641,9 +641,9 @@ function getResourceIcon(type: string) {
 }
 
 .action-card:hover:not(:disabled) {
-  border-color: #06b6d4;
+  border-color: var(--color-primary);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.2);
+  box-shadow: 0 4px 12px rgba(240, 101, 67, 0.2);
 }
 
 .action-card:disabled {
@@ -652,37 +652,37 @@ function getResourceIcon(type: string) {
 }
 
 .action-card.active {
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  border-color: #06b6d4;
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  border-color: var(--color-primary);
+  color: var(--color-gray-900);
 }
 
 .card-icon {
   width: 32px;
   height: 32px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
   margin-bottom: 8px;
 }
 
 .action-card.active .card-icon {
-  color: white;
+  color: var(--color-gray-900);
 }
 
 .card-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   margin-bottom: 4px;
   display: block;
 }
 
 .card-desc {
-  font-size: 11px;
-  color: #6b7280;
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
   display: block;
 }
 
 .action-card.active .card-desc {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--color-onyx);
 }
 
 /* Área de contenido */
@@ -690,7 +690,7 @@ function getResourceIcon(type: string) {
   padding: 20px;
   max-height: 400px;
   overflow-y: auto;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .content-header {
@@ -703,14 +703,14 @@ function getResourceIcon(type: string) {
 .content-icon {
   width: 24px;
   height: 24px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .content-header h4 {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .content-body {
@@ -720,9 +720,9 @@ function getResourceIcon(type: string) {
 /* Explicación */
 .explanation-text {
   margin: 0 0 16px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .audio-btn {
@@ -730,11 +730,11 @@ function getResourceIcon(type: string) {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
   border: none;
   border-radius: 8px;
-  color: white;
-  font-size: 14px;
+  color: var(--color-gray-900);
+  font-size: 0.875rem;
   cursor: pointer;
   transition: transform 0.2s;
 }
@@ -761,17 +761,17 @@ function getResourceIcon(type: string) {
   align-items: start;
   padding: 12px;
   margin-bottom: 8px;
-  background: #f9fafb;
+  background: var(--color-gray-50);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .tip-icon {
   width: 20px;
   height: 20px;
-  color: #10b981;
+  color: var(--color-success);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -779,7 +779,7 @@ function getResourceIcon(type: string) {
 /* Recursos */
 .resource-card {
   padding: 16px;
-  background: #f9fafb;
+  background: var(--color-gray-50);
   border-radius: 12px;
   margin-bottom: 12px;
 }
@@ -794,7 +794,7 @@ function getResourceIcon(type: string) {
 .resource-icon {
   width: 24px;
   height: 24px;
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .resource-info {
@@ -803,21 +803,21 @@ function getResourceIcon(type: string) {
 
 .resource-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .resource-type {
-  font-size: 12px;
-  color: #6b7280;
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
   text-transform: uppercase;
 }
 
 .resource-description {
   margin: 0 0 12px;
-  font-size: 13px;
-  color: #374151;
+  font-size: 0.875rem;
+  color: var(--color-gray-700);
   line-height: 1.5;
 }
 
@@ -827,17 +827,17 @@ function getResourceIcon(type: string) {
   gap: 6px;
   padding: 8px 12px;
   background: white;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
-  font-size: 13px;
-  color: #06b6d4;
+  font-size: 0.875rem;
+  color: var(--color-primary-ink);
   text-decoration: none;
   transition: all 0.2s;
 }
 
 .resource-link:hover {
-  border-color: #06b6d4;
-  background: #06b6d4;
+  border-color: var(--color-primary);
+  background: var(--color-primary-strong);
   color: white;
 }
 
@@ -879,18 +879,18 @@ function getResourceIcon(type: string) {
 }
 
 .flashcard-front {
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
 }
 
 .flashcard-back {
   background: white;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-line);
   transform: rotateY(180deg);
 }
 
 .card-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   opacity: 0.8;
@@ -898,13 +898,13 @@ function getResourceIcon(type: string) {
 }
 
 .flashcard-back .card-label {
-  color: #06b6d4;
+  color: var(--color-primary-ink);
 }
 
 .card-text {
   flex: 1;
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
   display: flex;
   align-items: center;
@@ -913,11 +913,11 @@ function getResourceIcon(type: string) {
 }
 
 .flashcard-back .card-text {
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .card-hint {
-  font-size: 12px;
+  font-size: 0.75rem;
   opacity: 0.8;
   text-align: center;
 }
@@ -925,45 +925,45 @@ function getResourceIcon(type: string) {
 .difficulty-badge {
   padding: 4px 12px;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   text-align: center;
 }
 
 .difficulty-easy {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--color-success-wash);
+  color: var(--color-success-ink);
 }
 
 .difficulty-medium {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-amber-wash);
+  color: var(--color-amber-ink);
 }
 
 .difficulty-hard {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--color-error-wash);
+  color: var(--color-error-ink);
 }
 
 /* Plan de estudio */
 .study-plan {
   padding: 16px;
-  background: #f9fafb;
+  background: var(--color-gray-50);
   border-radius: 12px;
 }
 
 .plan-title {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .plan-description {
   margin: 0 0 12px;
-  font-size: 14px;
-  color: #374151;
+  font-size: 0.875rem;
+  color: var(--color-gray-700);
   line-height: 1.5;
 }
 
@@ -974,8 +974,8 @@ function getResourceIcon(type: string) {
   padding: 6px 12px;
   background: white;
   border-radius: 6px;
-  font-size: 13px;
-  color: #06b6d4;
+  font-size: 0.875rem;
+  color: var(--color-primary-ink);
   font-weight: 500;
   margin-bottom: 16px;
 }
@@ -994,7 +994,7 @@ function getResourceIcon(type: string) {
   margin-bottom: 8px;
   background: white;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -1004,16 +1004,16 @@ function getResourceIcon(type: string) {
   justify-content: center;
   width: 24px;
   height: 24px;
-  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .step-text {
-  color: #374151;
+  color: var(--color-gray-700);
   flex: 1;
 }
 
@@ -1025,17 +1025,17 @@ function getResourceIcon(type: string) {
   gap: 6px;
   width: 100%;
   padding: 10px;
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
   border: none;
   border-radius: 8px;
-  color: #6b7280;
-  font-size: 14px;
+  color: var(--color-gray-500);
+  font-size: 0.875rem;
   cursor: pointer;
   transition: background 0.2s;
 }
 
 .close-content-btn:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .icon-sm {
@@ -1049,10 +1049,10 @@ function getResourceIcon(type: string) {
   align-items: center;
   gap: 10px;
   padding: 12px 20px;
-  background: #fee2e2;
-  border-top: 1px solid #fecaca;
-  color: #991b1b;
-  font-size: 13px;
+  background: var(--color-error-wash);
+  border-top: 1px solid var(--color-error-tint);
+  color: var(--color-error-ink);
+  font-size: 0.875rem;
 }
 
 .error-icon {
@@ -1097,18 +1097,18 @@ function getResourceIcon(type: string) {
 
 .content-area::-webkit-scrollbar-track,
 .action-grid::-webkit-scrollbar-track {
-  background: #f3f4f6;
-  border-radius: 10px;
+  background: var(--color-surface-muted);
+  border-radius: 8px;
 }
 
 .content-area::-webkit-scrollbar-thumb,
 .action-grid::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 10px;
+  background: var(--color-gray-300);
+  border-radius: 8px;
 }
 
 .content-area::-webkit-scrollbar-thumb:hover,
 .action-grid::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: var(--color-gray-400);
 }
 </style>

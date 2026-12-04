@@ -4,7 +4,7 @@
       <div class="signup-header">
         <div class="logo">
           <ClipboardDocumentListIcon class="logo-icon" />
-          <h1>Lista de Tareas</h1>
+          <h1>Apunta</h1>
         </div>
         <p>Crea tu cuenta</p>
       </div>
@@ -164,12 +164,12 @@ async function handleSignup() {
 .signup-header h1 {
   margin: 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .signup-header p {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .form-group {
@@ -180,13 +180,13 @@ async function handleSignup() {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .form-group input {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 1rem;
   transition: border-color 0.2s;
@@ -194,17 +194,17 @@ async function handleSignup() {
 
 .form-group input:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--color-primary);
 }
 
 .form-group input:disabled {
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
   cursor: not-allowed;
 }
 
 .error-message {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--color-error-wash);
+  color: var(--color-error-deep);
   padding: 0.75rem;
   border-radius: 6px;
   margin-bottom: 1rem;
@@ -214,7 +214,7 @@ async function handleSignup() {
 .btn-primary {
   width: 100%;
   padding: 0.75rem;
-  background: var(--color-primary);
+  background: var(--color-primary-strong);
   color: white;
   border: none;
   border-radius: 6px;
@@ -225,7 +225,7 @@ async function handleSignup() {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-dark);
+  background: var(--color-primary-ink);
 }
 
 .btn-primary:disabled {
@@ -236,11 +236,11 @@ async function handleSignup() {
 .signup-footer {
   margin-top: 1.5rem;
   text-align: center;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .signup-footer a {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   text-decoration: none;
   font-weight: 500;
 }

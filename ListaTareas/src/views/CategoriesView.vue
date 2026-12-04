@@ -125,7 +125,7 @@ const selectedCategory = ref<Category | null>(null)
 const formData = ref({
   name: '',
   icon: '',
-  color: '#3B82F6'
+  color: '#F06543'
 })
 
 const categories = computed(() => categoriesStore.categories)
@@ -144,7 +144,7 @@ function openCreateForm() {
   formData.value = {
     name: '',
     icon: '',
-    color: '#3B82F6'
+    color: '#F06543'
   }
   showForm.value = true
 }
@@ -210,7 +210,7 @@ function closeForm() {
 <style scoped>
 .categories-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--color-gray-50);
 }
 
 .container {
@@ -229,7 +229,7 @@ function closeForm() {
 .header h1 {
   margin: 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .btn-primary {
@@ -237,7 +237,7 @@ function closeForm() {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: #3b82f6;
+  background: var(--color-primary-strong);
   color: white;
   border: none;
   border-radius: 6px;
@@ -262,9 +262,9 @@ function closeForm() {
 
 .btn-secondary {
   padding: 0.75rem 1.5rem;
-  background: #f3f4f6;
-  color: #374151;
-  border: 1px solid #d1d5db;
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-weight: 500;
   cursor: pointer;
@@ -272,7 +272,7 @@ function closeForm() {
 }
 
 .btn-secondary:hover {
-  background: #e5e7eb;
+  background: var(--color-line);
 }
 
 .loading, .empty-state {
@@ -284,8 +284,8 @@ function closeForm() {
 }
 
 .empty-state p {
-  font-size: 1.2rem;
-  color: #6b7280;
+  font-size: 1.25rem;
+  color: var(--color-gray-500);
   margin-bottom: 1.5rem;
 }
 
@@ -334,7 +334,7 @@ function closeForm() {
 
 .category-actions {
   display: flex;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 .btn-edit, .btn-delete {
@@ -357,17 +357,17 @@ function closeForm() {
 }
 
 .btn-edit {
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid var(--color-line);
 }
 
 .btn-edit:hover {
-  background: #eff6ff;
-  color: #3b82f6;
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
 .btn-delete:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--color-error-wash);
+  color: var(--color-error-deep);
 }
 
 .modal-overlay {
@@ -397,7 +397,7 @@ function closeForm() {
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .modal-header h2 {
@@ -409,7 +409,7 @@ function closeForm() {
   background: none;
   border: none;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--color-gray-500);
   padding: 0.5rem;
   display: flex;
   align-items: center;
@@ -422,7 +422,7 @@ function closeForm() {
 }
 
 .btn-close:hover {
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 form {
@@ -437,13 +437,13 @@ form {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 
 .form-group input {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-gray-300);
   border-radius: 6px;
   font-size: 1rem;
 }
@@ -468,8 +468,8 @@ form {
 }
 
 .color-picker span {
-  color: #6b7280;
-  font-family: monospace;
+  color: var(--color-gray-500);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .form-actions {
@@ -478,7 +478,7 @@ form {
   justify-content: flex-end;
   margin-top: 2rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--color-line);
 }
 
 @media (max-width: 640px) {

@@ -97,7 +97,7 @@ const generateSubtasks = async () => {
 
 .header h3 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1.25rem;
   font-weight: 600;
 }
@@ -112,7 +112,7 @@ const generateSubtasks = async () => {
 .task-input {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 2px solid #e9ecef;
+  border: 2px solid var(--color-surface-muted);
   border-radius: 8px;
   font-size: 1rem;
   transition: all 0.3s ease;
@@ -120,14 +120,14 @@ const generateSubtasks = async () => {
 
 .task-input:focus {
   outline: none;
-  border-color: #F06543;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1);
 }
 
 .task-textarea {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 2px solid #e9ecef;
+  border: 2px solid var(--color-surface-muted);
   border-radius: 8px;
   font-size: 0.875rem;
   font-family: inherit;
@@ -137,7 +137,7 @@ const generateSubtasks = async () => {
 
 .task-textarea:focus {
   outline: none;
-  border-color: #F06543;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1);
 }
 
@@ -146,8 +146,8 @@ const generateSubtasks = async () => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
@@ -158,7 +158,7 @@ const generateSubtasks = async () => {
 
 .generate-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(245, 87, 108, 0.3);
+  box-shadow: 0 5px 15px rgba(240, 101, 67, 0.3);
 }
 
 .generate-btn:disabled {
@@ -174,8 +174,8 @@ const generateSubtasks = async () => {
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -189,10 +189,10 @@ const generateSubtasks = async () => {
   align-items: center;
   gap: 0.5rem;
   padding: 1rem;
-  background: #fee;
-  border: 1px solid #fcc;
+  background: var(--color-error-wash);
+  border: 1px solid var(--color-error-tint);
   border-radius: 8px;
-  color: #c33;
+  color: var(--color-error-deep);
   margin-bottom: 1.5rem;
 }
 
@@ -215,7 +215,7 @@ const generateSubtasks = async () => {
 
 .list-header h4 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -225,8 +225,8 @@ const generateSubtasks = async () => {
   align-items: center;
   gap: 0.5rem;
   background: transparent;
-  color: #6c757d;
-  border: 1px solid #dee2e6;
+  color: var(--color-gray-500);
+  border: 1px solid var(--color-line);
   padding: 0.5rem 1rem;
   border-radius: 6px;
   font-size: 0.875rem;
@@ -235,8 +235,8 @@ const generateSubtasks = async () => {
 }
 
 .clear-btn:hover {
-  background: #f8f9fa;
-  color: #495057;
+  background: var(--color-gray-50);
+  color: var(--color-gray-700);
 }
 
 .clear-btn svg {
@@ -251,10 +251,10 @@ const generateSubtasks = async () => {
 }
 
 .subtask-card {
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  background: var(--color-gray-50);
   border-radius: 12px;
   padding: 1.25rem;
-  border-left: 4px solid #f093fb;
+  border: 1px solid var(--color-sandy-tint);
   transition: all 0.3s ease;
 }
 
@@ -273,8 +273,8 @@ const generateSubtasks = async () => {
 .subtask-number {
   width: 28px;
   height: 28px;
-  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -286,14 +286,14 @@ const generateSubtasks = async () => {
 
 .subtask-header h5 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1rem;
   font-weight: 600;
 }
 
 .subtask-description {
   margin: 0 0 0.75rem;
-  color: #495057;
+  color: var(--color-gray-700);
   line-height: 1.6;
   font-size: 0.875rem;
   padding-left: 2.5rem;
@@ -303,7 +303,7 @@ const generateSubtasks = async () => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #6c757d;
+  color: var(--color-gray-500);
   font-size: 0.875rem;
   padding-left: 2.5rem;
 }
@@ -316,14 +316,14 @@ const generateSubtasks = async () => {
 .empty-state {
   text-align: center;
   padding: 3rem 1rem;
-  color: #6c757d;
+  color: var(--color-gray-500);
 }
 
 .empty-state svg {
   width: 64px;
   height: 64px;
   margin: 0 auto 1rem;
-  color: #dee2e6;
+  color: var(--color-line);
 }
 
 .empty-state p {

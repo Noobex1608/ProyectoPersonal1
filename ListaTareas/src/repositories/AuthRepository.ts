@@ -38,7 +38,9 @@ export class AuthRepository {
       password,
       options: {
         data: {
-          full_name: fullName
+          full_name: fullName,
+          // Nombre de pila para saludar en los correos de cuenta
+          first_name: fullName?.trim().split(/\s+/)[0] || undefined
         }
       }
     })

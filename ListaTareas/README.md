@@ -1,4 +1,6 @@
-# 📝 Lista de Tareas - Aplicación Web
+# Apunta
+
+Gestor de tareas para estudiantes con herramientas de estudio asistidas por IA.
 
 Una aplicación moderna de gestión de tareas construida con Vue 3, TypeScript, Pinia y Supabase.
 

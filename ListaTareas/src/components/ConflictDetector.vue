@@ -131,7 +131,7 @@ const getPriorityLabel = (priority: string) => {
 
 .header h3 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1.25rem;
   font-weight: 600;
 }
@@ -140,8 +140,8 @@ const getPriorityLabel = (priority: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
@@ -152,7 +152,7 @@ const getPriorityLabel = (priority: string) => {
 
 .detect-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(250, 112, 154, 0.3);
+  box-shadow: 0 5px 15px rgba(240, 101, 67, 0.3);
 }
 
 .detect-btn:disabled {
@@ -168,8 +168,8 @@ const getPriorityLabel = (priority: string) => {
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -183,10 +183,10 @@ const getPriorityLabel = (priority: string) => {
   align-items: center;
   gap: 0.5rem;
   padding: 1rem;
-  background: #fee;
-  border: 1px solid #fcc;
+  background: var(--color-error-wash);
+  border: 1px solid var(--color-error-tint);
   border-radius: 8px;
-  color: #c33;
+  color: var(--color-error-deep);
   margin-bottom: 1.5rem;
 }
 
@@ -206,21 +206,21 @@ const getPriorityLabel = (priority: string) => {
   gap: 0.75rem;
   margin-bottom: 1.5rem;
   padding: 1rem;
-  background: linear-gradient(135deg, #ffe8e8 0%, #fff5e8 100%);
+  background: linear-gradient(135deg, var(--color-error-wash) 0%, var(--color-amber-wash) 100%);
   border-radius: 12px;
-  border-left: 4px solid #fa709a;
+  border: 1px solid var(--color-primary-tint);
 }
 
 .conflicts-header svg {
   width: 24px;
   height: 24px;
-  color: #fa709a;
+  color: var(--color-primary-ink);
   flex-shrink: 0;
 }
 
 .conflicts-header h4 {
   margin: 0;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -232,10 +232,10 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .conflict-card {
-  background: #f8f9fa;
+  background: var(--color-gray-50);
   border-radius: 12px;
   padding: 1.5rem;
-  border: 2px solid #fa709a;
+  border: 2px solid var(--color-primary);
 }
 
 .conflict-header {
@@ -249,10 +249,10 @@ const getPriorityLabel = (priority: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  color: var(--color-gray-900);
   padding: 0.5rem 1rem;
-  border-radius: 50px;
+  border-radius: 9999px;
   font-weight: 600;
   font-size: 0.875rem;
 }
@@ -264,9 +264,9 @@ const getPriorityLabel = (priority: string) => {
 
 .task-count {
   background: white;
-  color: #6c757d;
+  color: var(--color-gray-500);
   padding: 0.5rem 1rem;
-  border-radius: 50px;
+  border-radius: 9999px;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -285,23 +285,23 @@ const getPriorityLabel = (priority: string) => {
   background: white;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  border-left: 4px solid;
+  border: 1px solid var(--color-line);
 }
 
 .task-item.priority-urgent {
-  border-left-color: #e74c3c;
+  border-color: var(--color-error-tint);
 }
 
 .task-item.priority-high {
-  border-left-color: #F06543;
+  border-color: var(--color-primary-tint);
 }
 
 .task-item.priority-medium {
-  border-left-color: #3498db;
+  border-color: var(--color-amber-tint);
 }
 
 .task-item.priority-low {
-  border-left-color: #95a5a6;
+  border-color: var(--color-line);
 }
 
 .priority-dot {
@@ -312,35 +312,35 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .priority-urgent .priority-dot {
-  background: #e74c3c;
+  background: var(--color-error);
 }
 
 .priority-high .priority-dot {
-  background: #F06543;
+  background: var(--color-primary);
 }
 
 .priority-medium .priority-dot {
-  background: #3498db;
+  background: var(--color-primary);
 }
 
 .priority-low .priority-dot {
-  background: #95a5a6;
+  background: var(--color-gray-400);
 }
 
 .task-title {
   flex: 1;
-  color: #313638;
+  color: var(--color-onyx);
   font-weight: 500;
 }
 
 .priority-label {
-  color: #6c757d;
+  color: var(--color-gray-500);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   padding: 0.25rem 0.5rem;
-  background: #e9ecef;
-  border-radius: 4px;
+  background: var(--color-surface-muted);
+  border-radius: 6px;
 }
 
 .conflict-reason,
@@ -351,7 +351,7 @@ const getPriorityLabel = (priority: string) => {
 .conflict-reason h5,
 .conflict-suggestion h5 {
   margin: 0 0 0.5rem;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -359,62 +359,62 @@ const getPriorityLabel = (priority: string) => {
 .conflict-reason p,
 .conflict-suggestion p {
   margin: 0;
-  color: #495057;
+  color: var(--color-gray-700);
   line-height: 1.6;
   font-size: 0.875rem;
 }
 
 .conflict-reason {
   padding: 1rem;
-  background: rgba(250, 112, 154, 0.1);
+  background: rgba(240, 101, 67, 0.1);
   border-radius: 8px;
 }
 
 .conflict-suggestion {
   padding: 1rem;
-  background: rgba(79, 172, 254, 0.1);
+  background: rgba(240, 157, 81, 0.1);
   border-radius: 8px;
 }
 
 .no-conflicts {
   text-align: center;
   padding: 3rem 1rem;
-  background: linear-gradient(135deg, #e8f8f5 0%, #d5f4e6 100%);
+  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-wash) 100%);
   border-radius: 16px;
-  border: 2px solid #38ef7d;
+  border: 2px solid var(--color-success);
 }
 
 .no-conflicts svg {
   width: 64px;
   height: 64px;
   margin: 0 auto 1rem;
-  color: #38ef7d;
+  color: var(--color-success);
 }
 
 .no-conflicts h4 {
   margin: 0 0 0.5rem;
-  color: #313638;
+  color: var(--color-onyx);
   font-size: 1.5rem;
   font-weight: 700;
 }
 
 .no-conflicts p {
   margin: 0;
-  color: #495057;
+  color: var(--color-gray-700);
   font-size: 1rem;
 }
 
 .empty-state {
   text-align: center;
   padding: 3rem 1rem;
-  color: #6c757d;
+  color: var(--color-gray-500);
 }
 
 .empty-state svg {
   width: 64px;
   height: 64px;
   margin: 0 auto 1rem;
-  color: #dee2e6;
+  color: var(--color-line);
 }
 
 .empty-state p {

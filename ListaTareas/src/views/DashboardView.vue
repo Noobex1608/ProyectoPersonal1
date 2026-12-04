@@ -387,7 +387,7 @@ function closeForm() {
 <style scoped>
 .dashboard-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--color-gray-50);
 }
 
 .container {
@@ -403,13 +403,13 @@ function closeForm() {
 .dashboard-header h1 {
   margin: 0 0 0.5rem 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .dashboard-header p {
   margin: 0;
-  font-size: 1.1rem;
-  color: #6b7280;
+  font-size: 1.125rem;
+  color: var(--color-gray-500);
 }
 
 .greeting {
@@ -439,7 +439,7 @@ function closeForm() {
   align-items: center;
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
-  border-bottom: 2px solid #e5e7eb;
+  border-bottom: 2px solid var(--color-line);
   flex-wrap: wrap;
   gap: 1rem;
 }
@@ -447,7 +447,7 @@ function closeForm() {
 .filter-header h2 {
   margin: 0;
   font-size: 1.5rem;
-  color: #111827;
+  color: var(--color-gray-900);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -462,7 +462,7 @@ function closeForm() {
 .time-filter {
   display: flex;
   gap: 0.5rem;
-  background: #f3f4f6;
+  background: var(--color-surface-muted);
   padding: 0.25rem;
   border-radius: 8px;
 }
@@ -474,8 +474,8 @@ function closeForm() {
   padding: 0.5rem 1rem;
   border: none;
   background: transparent;
-  color: #6b7280;
-  font-size: 0.9rem;
+  color: var(--color-gray-500);
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   border-radius: 6px;
@@ -483,13 +483,13 @@ function closeForm() {
 }
 
 .filter-btn:hover {
-  color: #374151;
-  background: #e5e7eb;
+  color: var(--color-gray-700);
+  background: var(--color-line);
 }
 
 .filter-btn.active {
   background: white;
-  color: #3b82f6;
+  color: var(--color-primary-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
@@ -502,13 +502,13 @@ function closeForm() {
   padding: 0 0.4rem;
   font-size: 0.75rem;
   font-weight: 600;
-  background: #e5e7eb;
-  border-radius: 999px;
+  background: var(--color-line);
+  border-radius: 9999px;
 }
 
 .filter-btn.active .filter-count {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
 .stats-grid {
@@ -547,13 +547,13 @@ function closeForm() {
 .stat-content h3 {
   margin: 0 0 0.25rem 0;
   font-size: 2rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .stat-content p {
   margin: 0;
-  color: #6b7280;
-  font-size: 0.95rem;
+  color: var(--color-gray-500);
+  font-size: 1rem;
 }
 
 .content-grid {
@@ -575,17 +575,17 @@ function closeForm() {
   align-items: center;
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
-  border-bottom: 2px solid #e5e7eb;
+  border-bottom: 2px solid var(--color-line);
 }
 
 .section-header h2 {
   margin: 0;
   font-size: 1.5rem;
-  color: #111827;
+  color: var(--color-gray-900);
 }
 
 .link {
-  color: #3b82f6;
+  color: var(--color-primary-ink);
   text-decoration: none;
   font-weight: 500;
 }
@@ -603,7 +603,7 @@ function closeForm() {
 .loading, .empty-state {
   text-align: center;
   padding: 2rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 
 .empty-state {
@@ -621,7 +621,7 @@ function closeForm() {
 }
 
 .empty-state p {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
 }
 
 @media (max-width: 1024px) {
@@ -653,7 +653,7 @@ function closeForm() {
     flex: 1;
     justify-content: center;
     padding: 0.5rem 0.5rem;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
   }
 }
 </style>
