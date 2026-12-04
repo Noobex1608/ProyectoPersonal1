@@ -173,7 +173,7 @@
             <ExclamationCircleIcon class="error-icon" />
             <div class="error-content">
               <h4>Error al analizar el PDF</h4>
-              <p v-html="errorPDF.replace(/\\n/g, '<br>')"></p>
+              <p style="white-space: pre-line">{{ errorPDF }}</p>
             </div>
             <button @click="errorPDF = null" class="close-error">
               <XMarkIcon class="icon-sm" />
@@ -364,6 +364,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { escapeHtml } from '../utils/html'
 import { 
   AcademicCapIcon, 
   ChatBubbleLeftRightIcon,
@@ -566,7 +567,7 @@ function formatContent(content: string): string {
   // Limpiar SOLO caracteres de control problemáticos (preservar caracteres normales)
   // Eliminar: \u0000-\u0008, \u000B, \u000C, \u000E-\u001F, \u007F
   // Preservar: \u0009 (tab), \u000A (line feed), \u000D (carriage return)
-  let text = content
+  let text = escapeHtml(content)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim()
   

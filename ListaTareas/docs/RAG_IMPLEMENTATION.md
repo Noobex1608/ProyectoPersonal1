@@ -180,8 +180,12 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ### 3. Configurar API Key
 
-```env
-VITE_GEMINI_API_KEY=tu_api_key_aqui
+La clave de Gemini **no** va en el `.env` del frontend (Vite la incluiría en el bundle público).
+Se guarda como secret de Supabase y la usa la Edge Function `ai-proxy`:
+
+```bash
+supabase secrets set GEMINI_API_KEY=tu_api_key_aqui GROQ_API_KEY=tu_groq_api_key
+supabase functions deploy ai-proxy
 ```
 
 ### 4. Instalar Dependencias

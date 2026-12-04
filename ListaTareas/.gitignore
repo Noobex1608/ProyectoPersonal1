@@ -1,65 +1,38 @@
-# Logs.env
-
-logs# Logs
-
-*.loglogs
-
-npm-debug.log**.log
-
-yarn-debug.log*npm-debug.log*
-
-yarn-error.log*yarn-debug.log*
-
-pnpm-debug.log*yarn-error.log*
-
-lerna-debug.log*pnpm-debug.log*
-
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 lerna-debug.log*
 
 # Dependencies
-supabase
-.vscode 
 node_modules
 
-distdist
-dist
-dist-ssrdist-ssr
-
-*.local
-
-# Editor directories and files
-
-.vscode/*# Editor directories and files
-
-!.vscode/extensions.json.vscode/*
-
-.idea!.vscode/extensions.json
-
-.DS_Store.idea
-
-*.suo.DS_Store
-
-*.ntvs**.suo
-
-*.njsproj*.ntvs*
-
-*.sln*.njsproj
-
-*.sw?*.sln
-
-*.sw?
-
-# Environment variables
-.env
-.env.local
-.env.production
-.env.*.local
-
 # Build outputs
-*.local
+dist
+dist-ssr
 .cache
 .temp
 .tmp
+
+# Environment variables (nunca subir claves)
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
 # Testing
 coverage
@@ -67,5 +40,9 @@ coverage
 # OS files
 Thumbs.db
 
-# Supabase
+# Supabase: se versionan functions/ y migrations/, no el estado local del CLI
 .supabase/
+supabase/.branches
+supabase/.temp
+supabase/.env
+supabase/functions/**/.env

@@ -172,6 +172,7 @@
 
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
+import { escapeHtml } from '../utils/html'
 import { useTodosStore } from '../stores/todos'
 import { ChatBubbleLeftRightIcon, XMarkIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
 import type { TodoInsert } from '../interfaces'
@@ -543,7 +544,7 @@ function getStatusText(status: string): string {
 
 function formatMessage(content: string): string {
   // Convertir saltos de línea a <br>
-  return content.replace(/\n/g, '<br>')
+  return escapeHtml(content).replace(/\n/g, '<br>')
 }
 
 function formatTime(date: Date): string {

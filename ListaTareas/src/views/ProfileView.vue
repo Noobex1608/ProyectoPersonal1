@@ -48,7 +48,7 @@
             <div class="setting-item">
               <div class="setting-info">
                 <h3>Habilitar notificaciones</h3>
-                <p>Recibe recordatorios por correo electrónico</p>
+                <p>Recibe por Telegram un aviso cuando una tarea urgente esté por vencer (requiere vincular Telegram)</p>
               </div>
               <label class="toggle">
                 <input 

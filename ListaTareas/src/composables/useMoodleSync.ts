@@ -110,7 +110,7 @@ export function useMoodleSync() {
     
     try {
       // Llamar a la Edge Function para obtener el calendario (evita CORS)
-      const { data, error } = await supabase.functions.invoke('smooth-action', {
+      const { data, error } = await supabase.functions.invoke('sync-moodle', {
         body: { icalUrl: moodleUrl.value }
       })
       

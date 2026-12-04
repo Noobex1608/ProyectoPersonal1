@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import os
 import requests
 import pdfplumber
@@ -10,21 +10,29 @@ from typing import Optional
 app = FastAPI()
 
 # --- Configuración de CORS ---
+# Orígenes permitidos separados por comas, p. ej.:
+#   ALLOWED_ORIGINS="https://mi-app.vercel.app,http://localhost:5173"
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
-class MapRequest(BaseModel):
-    topic: str
-    detail_level: str = "medium"
+# Límites para evitar abuso del servicio
+MAX_PDF_BYTES = int(os.getenv("MAX_PDF_MB", "20")) * 1024 * 1024
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "300"))
 
-# URL de Ollama (puede estar en otro contenedor o en host)
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+class MapRequest(BaseModel):
+    topic: str = Field(..., min_length=1, max_length=2000)
+    detail_level: str = "medium"
 
 # URL de Ollama (puede estar en otro contenedor o en host)
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434")
@@ -222,12 +230,24 @@ async def extract_pdf_text(file: UploadFile = File(...)):
     """
     try:
         # Leer el contenido del archivo
-        contents = await file.read()
-        
+        # Leer como máximo MAX_PDF_BYTES + 1 para detectar archivos demasiado grandes
+        contents = await file.read(MAX_PDF_BYTES + 1)
+        if len(contents) > MAX_PDF_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"El PDF supera el tamaño máximo de {MAX_PDF_BYTES // (1024 * 1024)} MB."
+            )
+
         # Usar pdfplumber para extraer texto
         with pdfplumber.open(io.BytesIO(contents)) as pdf:
+            if len(pdf.pages) > MAX_PDF_PAGES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"El PDF supera el máximo de {MAX_PDF_PAGES} páginas."
+                )
+
             full_text = ""
-            
+
             for page_num, page in enumerate(pdf.pages, start=1):
                 # Extraer texto de la página
                 page_text = page.extract_text()
@@ -247,7 +267,9 @@ async def extract_pdf_text(file: UploadFile = File(...)):
                 "num_pages": len(pdf.pages),
                 "char_count": len(full_text)
             }
-            
+
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,

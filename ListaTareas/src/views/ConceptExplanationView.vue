@@ -122,6 +122,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { escapeHtml } from '../utils/html';
 import { useRoute, useRouter } from 'vue-router';
 import { useAITutor } from '@/composables/useAITutor';
 import { useTodosStore } from '@/stores/todos';
@@ -191,7 +192,7 @@ async function requestExplanation() {
 
 function formatExplanation(text: string) {
   // Convertir saltos de línea en párrafos
-  return text
+  return escapeHtml(text)
     .split('\n\n')
     .map(paragraph => `<p>${paragraph.replace(/\n/g, '<br>')}</p>`)
     .join('');

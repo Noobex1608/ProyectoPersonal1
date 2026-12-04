@@ -1,12 +1,26 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { geminiGenerateContent, geminiEmbedContent } from './aiProxy'
 
-const apiKey = import.meta.env.VITE_GEMINI_API_KEY
-
-if (!apiKey) {
-  console.warn('⚠️ Gemini API key no configurada')
+/**
+ * Cliente mínimo de Gemini que pasa por la Edge Function `ai-proxy`.
+ * Mantiene la misma forma que el SDK (`getGenerativeModel().generateContent()`),
+ * pero la clave de API nunca llega al navegador.
+ */
+const genAI = {
+  getGenerativeModel({ model }: { model: string }) {
+    return {
+      async generateContent(prompt: string) {
+        const data = await geminiGenerateContent(model, prompt)
+        const parts: Array<{ text?: string }> = data?.candidates?.[0]?.content?.parts ?? []
+        const text = parts.map(part => part.text ?? '').join('')
+        return { response: { text: () => text } }
+      },
+      async embedContent(text: string) {
+        const data = await geminiEmbedContent(model, text)
+        return { embedding: { values: (data?.embedding?.values ?? []) as number[] } }
+      },
+    }
+  },
 }
-
-const genAI = new GoogleGenerativeAI(apiKey || '')
 
 // Sistema de prompt para el asistente de tareas
 const SYSTEM_PROMPT = `Eres un asistente virtual inteligente para una aplicación de gestión de tareas.
@@ -120,7 +134,7 @@ export async function askGeminiWithChat(
   }
 ): Promise<string> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
 
     // Construir contexto
     let contextMessage = ''
@@ -393,7 +407,7 @@ Prioriza usar etiquetas existentes cuando sean apropiadas. Sugiere 2-4 etiquetas
  */
 export async function studyTopic(topic: string) {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
 
     const prompt = `Eres un tutor educativo experto. Explica el siguiente tema de manera clara y pedagógica:
 
@@ -442,7 +456,7 @@ INSTRUCCIONES:
 export async function analyzePDFContent(pdfText: string, fileName: string) {
   try {
     // Usar gemini-2.0-flash-exp por su mayor ventana de contexto (1M tokens)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
 
     const prompt = `Analiza el siguiente contenido extraído de un PDF educativo:
 
@@ -518,7 +532,7 @@ export async function generateExamFromContent(params: {
   questionCount?: number
 }) {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
 
     const { topic, content, difficulty = 'medium', questionCount = 10 } = params
 
@@ -643,7 +657,7 @@ export function splitTextIntoChunks(
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'text-embedding-004' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
     
     const result = await model.embedContent(text)
     const embedding = result.embedding
@@ -666,7 +680,7 @@ export async function analyzePDFWithRAG(
   fileName: string
 ): Promise<any> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
     
     // Tomar solo los primeros 3-5 chunks como muestra representativa
     const sampleChunks = chunks.slice(0, Math.min(5, chunks.length))
@@ -745,7 +759,7 @@ export async function answerQuestionWithRAG(
   relevantChunks: Array<{ content: string; similarity: number }>
 ): Promise<string> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
     
     const context = relevantChunks
       .map((chunk, i) => `[Sección ${i + 1}] ${chunk.content}`)
@@ -784,7 +798,7 @@ export async function searchEducationalResources(topic: string): Promise<{
   websites: Array<{ title: string; description: string; url: string }>
 }> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
     
     const prompt = `Genera una lista de recursos educativos recomendados para estudiar el tema: "${topic}"
 

@@ -1,0 +1,123 @@
+# Montar el proyecto de Supabase desde cero
+
+Guía para crear un proyecto nuevo de Supabase con todo lo que necesita la app.
+Todos los comandos se ejecutan desde la carpeta `ListaTareas/`.
+
+## 1. Crear el proyecto
+
+1. En el dashboard de Supabase, crea un proyecto nuevo y guarda la contraseña de la base de datos.
+2. Copia el **Project ref** (el identificador de la URL `https://<ref>.supabase.co`).
+3. En **Project Settings → API**, copia la URL y la clave `anon` / *publishable*.
+
+## 2. Instalar el CLI y enlazar el proyecto
+
+```bash
+npx supabase login
+npx supabase link --project-ref <ref>
+```
+
+## 3. Crear la base de datos
+
+```bash
+npx supabase db push
+```
+
+Aplica en orden todas las migraciones de `supabase/migrations/`:
+
+| Migración | Qué crea |
+|---|---|
+| `20231101000000_base_schema.sql` | Tablas base (profiles, todos, categories, subtasks, tags, notifications, ai_*), RLS y el trigger que crea el perfil al registrarse |
+| `20240607_add_moodle_columns.sql` | Columnas para Moodle |
+| `20260114_add_study_mode.sql` | Modo estudio: sesiones, exámenes y resultados |
+| `20260114_add_vector_embeddings.sql` | pgvector y `pdf_chunks` para RAG |
+| `20260117_*` | Integración con Telegram |
+| `20260118000000_security_fixes.sql` | RLS en `telegram_link_codes` y vistas con `security_invoker` |
+
+## 4. Configurar los secrets de las Edge Functions
+
+```bash
+npx supabase secrets set \
+  GEMINI_API_KEY=... \
+  GROQ_API_KEY=... \
+  TELEGRAM_BOT_TOKEN=... \
+  TELEGRAM_WEBHOOK_SECRET=<cadena aleatoria larga> \
+  APP_URL=https://<tu-app>.vercel.app
+```
+
+Opcionales:
+- `GEMINI_MODEL` cambia el modelo que usa `ai-tutor` (por defecto `gemini-2.5-flash`).
+- `APP_TIMEZONE` es la zona horaria en que `telegram-reminders` muestra las fechas límite (por ejemplo `America/Bogota`; por defecto `UTC`).
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase automáticamente.
+
+## 5. Desplegar las Edge Functions
+
+```bash
+npx supabase functions deploy ai-proxy
+npx supabase functions deploy ai-tutor
+npx supabase functions deploy sync-moodle
+npx supabase functions deploy telegram-reminders
+npx supabase functions deploy telegram-bot --no-verify-jwt
+```
+
+Los nombres deben coincidir con los que usa el frontend (`ai-proxy`, `ai-tutor`, `sync-moodle`).
+
+- `telegram-bot` va **sin** verificación de JWT porque lo llama Telegram; se protege con `TELEGRAM_WEBHOOK_SECRET`.
+- `telegram-reminders` envía por Telegram los avisos de tareas urgentes que vencen en 72 h. Solo acepta
+  llamadas con la service role key (la clave `service_role` en formato JWT, de
+  *Project Settings → API → Legacy API keys*), que es la que usa el cron del paso 7. Solo avisa a usuarios
+  con Telegram vinculado y las notificaciones activadas.
+
+## 6. Registrar el webhook de Telegram
+
+```bash
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
+  -d "url=https://<ref>.supabase.co/functions/v1/telegram-bot" \
+  -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+```
+
+## 7. Aviso de tareas urgentes cada hora (sin GitHub Actions)
+
+En el **SQL Editor** del dashboard, guarda la service role key en Vault y programa la llamada con `pg_cron`:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
+SELECT vault.create_secret('<SERVICE_ROLE_KEY>', 'service_role_key');
+
+SELECT cron.schedule(
+  'check-urgent-tasks',
+  '0 * * * *',
+  $$
+  SELECT net.http_post(
+    url := 'https://<ref>.supabase.co/functions/v1/telegram-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key')
+    )
+  );
+  $$
+);
+```
+
+## 8. Conectar el frontend
+
+En `.env` (local) y en las variables de entorno de Vercel:
+
+```env
+VITE_SUPABASE_URL=https://<ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<anon / publishable key>
+```
+
+Borra `VITE_GEMINI_API_KEY` y `VITE_GROQ_API_KEY` si siguen ahí: ahora viven en los secrets del paso 4.
+
+## 9. Auth
+
+En **Authentication → URL Configuration**, pon como *Site URL* la URL de Vercel y añade
+`http://localhost:5173` a las *Redirect URLs* para desarrollo.
+
+## Nota: pausa por inactividad
+
+En el plan gratuito, Supabase pausa los proyectos tras un periodo sin actividad. Si no usas la app
+durante semanas, entra al dashboard de vez en cuando o restaura el proyecto cuando se pause.

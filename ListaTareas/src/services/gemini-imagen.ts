@@ -3,9 +3,7 @@
  * Generación de imágenes de mapas mentales
  */
 
-import { GoogleGenAI } from "@google/genai"
-
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY
+import { geminiGenerateContent, AIProxyError } from './aiProxy'
 
 export class ImagenError extends Error {
   statusCode?: number
@@ -73,10 +71,6 @@ export async function generateMindMapImageWithImagen(
   content: string,
   topic?: string
 ): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    throw new ImagenError('GEMINI_API_KEY no está configurada')
-  }
-
   // Extraer solo los puntos clave del contenido
   const keyPoints = extractKeyPoints(content)
   const mainTopic = topic || keyPoints.split('\n')[0] || 'Mapa Mental'
@@ -94,15 +88,11 @@ Requisitos:
 - Conexiones visuales entre conceptos`
 
   try {
-    const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY })
-    
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash-image",
-      contents: prompt,
-    })
+    const response = await geminiGenerateContent("gemini-2.5-flash-image", prompt)
 
     // Buscar la parte con datos de imagen
-    const parts = response.candidates?.[0]?.content?.parts
+    const parts: Array<{ inlineData?: { data: string; mimeType?: string } }> | undefined =
+      response?.candidates?.[0]?.content?.parts
     
     if (!parts || parts.length === 0) {
       throw new ImagenError('No se generó ninguna imagen')
@@ -122,7 +112,7 @@ Requisitos:
 
   } catch (error: any) {
     // Detectar error de límite de cuota
-    if (error?.message?.includes('429') || error?.message?.toLowerCase().includes('quota') || error?.status === 429) {
+    if ((error instanceof AIProxyError && error.status === 429) || error?.message?.includes('429') || error?.message?.toLowerCase().includes('quota')) {
       throw new ImagenError(
         'Límite de cuota de Gemini Imagen superado',
         429,

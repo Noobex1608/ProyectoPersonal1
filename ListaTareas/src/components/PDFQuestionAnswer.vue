@@ -59,6 +59,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { escapeHtml } from '../utils/html'
 import { 
   SparklesIcon, 
   CheckCircleIcon, 
@@ -87,7 +88,7 @@ const history = ref<HistoryItem[]>([])
 const formattedAnswer = computed(() => {
   if (!answer.value) return ''
   
-  return answer.value
+  return escapeHtml(answer.value)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/\n\n/g, '</p><p>')

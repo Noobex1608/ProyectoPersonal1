@@ -3,8 +3,8 @@
  * Más rápido que Ollama, con respaldo automático a Ollama si falla
  */
 
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY
+import { callAIProxy, AIProxyError } from './aiProxy'
+
 const GROQ_MODEL = 'llama-3.3-70b-versatile' // Modelo rápido y potente
 
 interface GroqMessage {
@@ -44,49 +44,30 @@ export async function generateWithGroq(
   systemPrompt: string,
   temperature: number = 0.7
 ): Promise<string> {
-  if (!GROQ_API_KEY) {
-    throw new GroqError('GROQ_API_KEY no está configurada')
-  }
-
   const messages: GroqMessage[] = [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: prompt }
   ]
 
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${GROQ_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        messages,
-        temperature,
-        max_tokens: 2000
-      })
+    // La petición pasa por la Edge Function `ai-proxy`: la clave de Groq vive solo en el servidor
+    const data = await callAIProxy<GroqResponse>({
+      provider: 'groq',
+      model: GROQ_MODEL,
+      messages,
+      temperature,
+      max_tokens: 2000
+    }).catch((error: unknown) => {
+      if (error instanceof AIProxyError) {
+        // Detectar error de límite de cuota
+        if (error.status === 429) {
+          throw new GroqError('Límite de cuota de Groq superado', 429, true)
+        }
+        throw new GroqError(error.message, error.status)
+      }
+      throw error
     })
 
-    // Detectar error de límite de cuota
-    if (response.status === 429) {
-      throw new GroqError(
-        'Límite de cuota de Groq superado',
-        429,
-        true
-      )
-    }
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}))
-      throw new GroqError(
-        errorData.error?.message || `Error ${response.status}`,
-        response.status
-      )
-    }
-
-    const data: GroqResponse = await response.json()
-    
     if (!data.choices || !data.choices[0] || !data.choices[0].message) {
       throw new GroqError('Respuesta inválida de Groq')
     }

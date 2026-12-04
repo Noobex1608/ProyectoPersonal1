@@ -61,6 +61,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { escapeHtml } from '../utils/html'
 import { 
   MapIcon, 
   XMarkIcon, 
@@ -107,7 +108,7 @@ onMounted(() => {
   mermaid.initialize({
     startOnLoad: false,
     theme: 'base',
-    securityLevel: 'loose',
+    securityLevel: 'strict',
     fontFamily: 'Inter, system-ui, sans-serif',
     themeVariables: {
       // Colores principales (nodos root y principales)
@@ -201,7 +202,7 @@ async function renderMermaid() {
       mermaidContainer.value.innerHTML = `
         <div style="padding: 2rem; text-align: center; color: #ef4444;">
           <p style="font-weight: 600; margin-bottom: 1rem;">Error al renderizar el mapa mental</p>
-          <pre style="text-align: left; background: #fee2e2; padding: 1rem; border-radius: 0.5rem; overflow: auto; font-size: 0.875rem;">${props.mermaidCode}</pre>
+          <pre style="text-align: left; background: #fee2e2; padding: 1rem; border-radius: 0.5rem; overflow: auto; font-size: 0.875rem;">${escapeHtml(props.mermaidCode)}</pre>
           <p style="margin-top: 1rem; font-size: 0.875rem; color: #7f1d1d;">El servicio devolvió código con sintaxis incorrecta</p>
         </div>
       `

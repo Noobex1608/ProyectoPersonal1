@@ -63,7 +63,7 @@ export function useAITutor() {
         throw new Error('Usuario no autenticado');
       }
 
-      const response = await supabase.functions.invoke('TutorIa', {
+      const response = await supabase.functions.invoke('ai-tutor', {
         body: {
           todo_id: todoId,
           user_id: user.id,

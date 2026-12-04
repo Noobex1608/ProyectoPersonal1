@@ -137,44 +137,57 @@ async function checkTelegramLink() {
   }
 }
 
-function linkTelegramAccount() {
+async function linkTelegramAccount() {
   if (!userId.value) return
-  
-  // Crear deep link con el user ID codificado
-  const deepLink = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${userId.value}`
+
+  // El deep link lleva un código temporal de un solo uso, nunca el ID del usuario:
+  // con el ID, cualquiera que lo conociera podría vincular su Telegram a esta cuenta.
+  const code = linkCode.value ?? await createLinkCode()
+  if (!code) return
+
+  const deepLink = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${code}`
   window.open(deepLink, '_blank')
-  
+
   // Recargar después de 5 segundos para verificar la vinculación
   setTimeout(() => {
     checkTelegramLink()
   }, 5000)
 }
 
+/** Crea un código de 6 dígitos válido 10 minutos y lo guarda en Supabase. */
+async function createLinkCode(): Promise<string | null> {
+  if (!authStore.user) return null
+
+  // Aleatoriedad criptográfica (Math.random es predecible)
+  const random = new Uint32Array(1)
+  crypto.getRandomValues(random)
+  const code = (100000 + (random[0]! % 900000)).toString()
+
+  const { error } = await supabase
+    .from('telegram_link_codes')
+    .insert({
+      user_id: authStore.user.id,
+      code: code,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    })
+
+  if (error) {
+    console.error('Error generando código:', error)
+    alert('Error al generar código. Intenta de nuevo.')
+    return null
+  }
+
+  linkCode.value = code
+  return code
+}
+
 async function generateLinkCode() {
   if (!authStore.user) return
-  
+
   generatingCode.value = true
-  
+
   try {
-    // Generar código de 6 dígitos
-    const code = Math.floor(100000 + Math.random() * 900000).toString()
-    
-    // Guardar en Supabase con expiración de 10 minutos
-    const { error } = await supabase
-      .from('telegram_link_codes')
-      .insert({
-        user_id: authStore.user.id,
-        code: code,
-        expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
-      })
-    
-    if (error) {
-      console.error('Error generando código:', error)
-      alert('Error al generar código. Intenta de nuevo.')
-      return
-    }
-    
-    linkCode.value = code
+    await createLinkCode()
   } catch (error) {
     console.error('Error:', error)
     alert('Error al generar código')

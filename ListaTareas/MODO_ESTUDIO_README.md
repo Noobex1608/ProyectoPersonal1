@@ -114,9 +114,15 @@ async function extractTextFromPDF(file: File): Promise<string> {
 Asegúrate de tener en tu `.env`:
 
 ```env
-VITE_GEMINI_API_KEY=tu_api_key_de_gemini
 VITE_SUPABASE_URL=tu_supabase_url
 VITE_SUPABASE_ANON_KEY=tu_supabase_anon_key
+```
+
+Las claves de Gemini y Groq se configuran como secrets de Supabase (nunca con prefijo `VITE_`):
+
+```bash
+supabase secrets set GEMINI_API_KEY=tu_api_key_de_gemini GROQ_API_KEY=tu_groq_api_key
+supabase functions deploy ai-proxy
 ```
 
 ### 5. Probar la Implementación

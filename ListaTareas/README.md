@@ -1,13 +1,8 @@
-# 📝 Lista de Tareas - Aplicación Web# Vue 3 + TypeScript + Vite
+# 📝 Lista de Tareas - Aplicación Web
 
+Una aplicación moderna de gestión de tareas construida con Vue 3, TypeScript, Pinia y Supabase.
 
-
-Una aplicación moderna de gestión de tareas construida con Vue 3, TypeScript, Pinia y Supabase.This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
-
-
-
-## ✨ CaracterísticasLearn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
-
+## ✨ Características
 
 - 🔐 **Autenticación**: Login y registro de usuarios con Supabase Auth
 - ✅ **Gestión de Tareas**: Crear, editar, eliminar y completar tareas
@@ -41,6 +36,13 @@ Crea un archivo `.env` en la raíz del proyecto:
 ```env
 VITE_SUPABASE_URL=tu_supabase_url
 VITE_SUPABASE_ANON_KEY=tu_supabase_anon_key
+```
+
+Las claves de Gemini y Groq **no** van en el `.env` (todo lo que empieza por `VITE_` se publica en el navegador). Se guardan como secrets de Supabase y las usa la Edge Function `ai-proxy`:
+
+```bash
+supabase secrets set GEMINI_API_KEY=tu_clave GROQ_API_KEY=tu_clave
+supabase functions deploy ai-proxy
 ```
 
 ### 3. Ejecutar la aplicación

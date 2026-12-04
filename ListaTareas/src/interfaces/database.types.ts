@@ -186,8 +186,7 @@ export interface Database {
           scheduled_for: string
           sent: boolean
           sent_at: string | null
-          email_subject: string | null
-          email_body: string | null
+          message: string | null
           created_at: string
         }
         Insert: {
@@ -198,8 +197,7 @@ export interface Database {
           scheduled_for: string
           sent?: boolean
           sent_at?: string | null
-          email_subject?: string | null
-          email_body?: string | null
+          message?: string | null
           created_at?: string
         }
         Update: {
@@ -210,8 +208,7 @@ export interface Database {
           scheduled_for?: string
           sent?: boolean
           sent_at?: string | null
-          email_subject?: string | null
-          email_body?: string | null
+          message?: string | null
           created_at?: string
         }
       }
