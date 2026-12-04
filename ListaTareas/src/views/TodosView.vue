@@ -68,6 +68,22 @@
           </div>
         </div>
 
+        <div v-if="categoryFilter" class="filter-bar">
+          <span class="filter-label">Mostrando</span>
+          <span class="filter-chip">
+            <span
+              v-if="filterCategory"
+              class="filter-dot"
+              :style="{ backgroundColor: filterCategory.color }"
+              aria-hidden="true"
+            ></span>
+            {{ filterCategory ? filterCategory.name : 'Sin categoría' }}
+            <button type="button" class="filter-clear" aria-label="Quitar el filtro de categoría" @click="clearCategoryFilter">
+              <XMarkIcon aria-hidden="true" />
+            </button>
+          </span>
+        </div>
+
         <section class="sheet" aria-live="polite" :aria-busy="showSkeleton">
           <!-- Primera carga: filas de esqueleto en lugar de un spinner -->
           <ul v-if="showSkeleton" class="skeleton" aria-label="Cargando tareas">
@@ -89,7 +105,7 @@
 
           <template v-else>
             <div
-              v-if="currentTab === 'done' && completedCount > 0"
+              v-if="currentTab === 'done' && completedCount > 0 && !categoryFilter"
               class="done-bar"
             >
               <span>{{ completedCount }} {{ completedCount === 1 ? 'tarea hecha' : 'tareas hechas' }}</span>
@@ -180,9 +196,13 @@ import {
   ClipboardDocumentListIcon,
   CheckBadgeIcon,
   TrashIcon,
-  SparklesIcon
+  SparklesIcon,
+  XMarkIcon,
+  TagIcon
 } from '@heroicons/vue/24/outline'
+import { useRoute, useRouter } from 'vue-router'
 import { useTodosStore } from '../stores/todos'
+import { useCategoriesStore } from '../stores/categories'
 import { useToast } from '../composables/useToast'
 import NavBar from '../components/NavBar.vue'
 import TaskRow from '../components/TaskRow.vue'
@@ -204,6 +224,9 @@ interface Group {
 }
 
 const todosStore = useTodosStore()
+const categoriesStore = useCategoriesStore()
+const route = useRoute()
+const router = useRouter()
 const { success, error } = useToast()
 
 const aiPanel = ref<InstanceType<typeof AIAssistantPanel> | null>(null)
@@ -222,15 +245,43 @@ const quickSaving = ref(false)
 
 const showSkeleton = computed(() => todosStore.loading && todosStore.todos.length === 0)
 
+// Filtro por categoría desde la URL (?category=<id> o ?category=none)
+const categoryFilter = computed(() => {
+  const value = route.query.category
+  return typeof value === 'string' && value ? value : null
+})
+
+const filterCategory = computed(() => {
+  const id = categoryFilter.value
+  if (!id || id === 'none') return null
+  return (
+    categoriesStore.categories.find(c => c.id === id) ??
+    todosStore.todos.find(t => t.category_id === id)?.category ??
+    null
+  )
+})
+
+const scopedTodos = computed(() => {
+  const id = categoryFilter.value
+  if (!id) return todosStore.todos
+  return todosStore.todos.filter(t => (id === 'none' ? !t.category_id : t.category_id === id))
+})
+
+function clearCategoryFilter() {
+  router.replace({ query: { ...route.query, category: undefined } })
+}
+
 const openTodos = computed(() =>
-  todosStore.todos.filter(t => t.status === 'pending' || t.status === 'in_progress')
+  scopedTodos.value.filter(t => t.status === 'pending' || t.status === 'in_progress')
 )
+const scopedInProgress = computed(() => scopedTodos.value.filter(t => t.status === 'in_progress'))
+const scopedCompleted = computed(() => scopedTodos.value.filter(t => t.status === 'completed'))
 const completedCount = computed(() => todosStore.completedTodos.length)
 
 const tabs = computed(() => [
   { value: 'open' as Tab, label: 'Por hacer', count: openTodos.value.length },
-  { value: 'in_progress' as Tab, label: 'En curso', count: todosStore.inProgressTodos.length },
-  { value: 'done' as Tab, label: 'Hechas', count: completedCount.value }
+  { value: 'in_progress' as Tab, label: 'En curso', count: scopedInProgress.value.length },
+  { value: 'done' as Tab, label: 'Hechas', count: scopedCompleted.value.length }
 ])
 
 const todoToDeleteTitle = computed(
@@ -273,8 +324,8 @@ function capitalize(text: string) {
 
 const visibleTodos = computed(() => {
   let list: TodoWithRelations[]
-  if (currentTab.value === 'in_progress') list = todosStore.inProgressTodos
-  else if (currentTab.value === 'done') list = todosStore.completedTodos
+  if (currentTab.value === 'in_progress') list = scopedInProgress.value
+  else if (currentTab.value === 'done') list = scopedCompleted.value
   else list = openTodos.value
 
   const query = searchQuery.value.trim().toLowerCase()
@@ -350,6 +401,14 @@ const emptyState = computed(() => {
       action: { label: 'Limpiar búsqueda', run: () => (searchQuery.value = '') }
     }
   }
+  if (categoryFilter.value && scopedTodos.value.length === 0) {
+    return {
+      icon: TagIcon,
+      title: filterCategory.value ? `No hay tareas en «${filterCategory.value.name}»` : 'Todas tus tareas tienen categoría',
+      text: filterCategory.value ? 'Apunta una arriba y se guardará en esta categoría.' : 'No queda ninguna tarea sin categoría.',
+      action: { label: 'Ver todas las tareas', run: clearCategoryFilter }
+    }
+  }
   if (todosStore.todos.length === 0) {
     return {
       icon: ClipboardDocumentListIcon,
@@ -400,7 +459,9 @@ async function quickAdd() {
     title,
     due_date: dueDate,
     priority: 'medium',
-    status: 'pending'
+    status: 'pending',
+    // Con el filtro de una categoría puesto, lo apuntado va a esa categoría
+    category_id: filterCategory.value?.id ?? null
   } as TodoInsert)
   quickSaving.value = false
 
@@ -746,6 +807,60 @@ function closeForm() {
   border-color: var(--color-primary-tint);
   outline: none;
   box-shadow: 0 0 0 3px var(--color-primary-wash);
+}
+
+/* Filtro de categoría activo */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.25rem 0 1rem;
+  font-size: 0.875rem;
+}
+
+.filter-label {
+  color: var(--color-gray-500);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 0.25rem 0 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 9999px;
+  background: #ffffff;
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.filter-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+}
+
+.filter-clear {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--color-gray-500);
+}
+
+.filter-clear:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-gray-900);
+}
+
+.filter-clear svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 /* La hoja con el riel */
