@@ -10,6 +10,9 @@
  *   con la lista de tareas que encajan.
  * - Cada tarea creada llega con botones para corregir título, fecha y prioridad, o deshacerla.
  * - /hoy y /semana listan lo pendiente con un botón para marcar cada tarea como hecha.
+ * - Responder a la tarjeta de una tarea («pásala al viernes y ponla urgente») la corrige.
+ * - Un PDF se guarda como apunte (Storage study-pdfs + study_sessions); sus fechas se
+ *   apuntan como tareas. Después se le puede preguntar y /quiz genera encuestas de repaso.
  *
  * Telegram reenvía la misma actualización mientras el webhook no responda 200,
  * así que esta función SIEMPRE responde 200 a una petición autenticada: los
@@ -42,6 +45,15 @@ const MAX_LIST_ITEMS = 15
 const MAX_TASKS_PER_MESSAGE = 10
 // Gemini acepta la imagen en línea hasta ~20 MB; las fotos de Telegram pesan mucho menos
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+// Gemini acepta ~20 MB por petición y el PDF viaja en base64 (+33 %)
+const MAX_PDF_BYTES = 14 * 1024 * 1024
+const MAX_GEMINI_INLINE_BYTES = 14 * 1024 * 1024
+const MAX_NOTES_PER_ANSWER = 3
+const QUIZ_QUESTIONS = 5
+const STUDY_BUCKET = 'study-pdfs'
+
+// En Supabase la función puede seguir trabajando después de responder a Telegram
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void }
 
 const TODO_SELECT = 'id, user_id, title, description, due_date, priority, status, category_id, category:categories(name)'
 
@@ -73,6 +85,7 @@ interface TelegramPhotoSize {
 
 interface TelegramDocument {
   file_id: string
+  file_name?: string
   mime_type?: string
   file_size?: number
 }
@@ -129,6 +142,7 @@ interface ExtractedQuestion {
 type Extraction =
   | { intent: 'tasks'; tasks: ExtractedTask[] }
   | { intent: 'question'; question: ExtractedQuestion }
+  | { intent: 'study'; study: { query: string; document_id: string | null } }
   | { intent: 'other' }
 
 interface CategoryRef {
@@ -146,6 +160,10 @@ interface TodoRow {
   status: string
   category_id: string | null
   category?: { name: string } | null
+}
+
+type TaskChanges = Partial<Pick<TodoRow, 'title' | 'due_date' | 'priority' | 'category_id' | 'status'>> & {
+  completed_at?: string | null
 }
 
 type InlineKeyboard = { text: string; callback_data: string }[][]
@@ -167,6 +185,8 @@ async function setupBot() {
       commands: [
         { command: 'hoy', description: 'Lo que vence hoy y lo atrasado' },
         { command: 'semana', description: 'Lo que vence en los próximos 7 días' },
+        { command: 'apuntes', description: 'Tus PDFs guardados' },
+        { command: 'quiz', description: 'Repasar con preguntas tipo test' },
         { command: 'help', description: 'Cómo usar el bot' },
         { command: 'link', description: 'Vincular tu cuenta con un código' }
       ]
@@ -203,7 +223,7 @@ Deno.serve(async (req) => {
   await setupPromise
 
   if (update.callback_query) {
-    await handleCallback(update.callback_query)
+    await inBackground(handleCallback(update.callback_query))
     return ok()
   }
 
@@ -211,17 +231,29 @@ Deno.serve(async (req) => {
   // Solo chats privados: en un grupo cualquiera podría crear tareas en tu cuenta
   if (!message || !message.from || message.chat.type !== 'private') return ok()
 
-  try {
-    await handleMessage(message)
-  } catch (error) {
-    console.error(`Error procesando la actualización ${update.update_id}:`, error)
-    await sendTelegramMessage(
-      message.chat.id,
-      '😕 No pude procesar ese mensaje. Inténtalo de nuevo en un momento; si sigue fallando, crea la tarea desde la app.'
-    )
-  }
+  await inBackground((async () => {
+    try {
+      await handleMessage(message)
+    } catch (error) {
+      console.error(`Error procesando la actualización ${update.update_id}:`, error)
+      await sendTelegramMessage(
+        message.chat.id,
+        '😕 No pude procesar ese mensaje. Inténtalo de nuevo en un momento; si sigue fallando, crea la tarea desde la app.'
+      )
+    }
+  })())
   return ok()
 })
+
+// Leer un PDF puede tardar más de lo que Telegram espera; si no responde a tiempo,
+// reenvía el mensaje y se procesaría dos veces. Se responde ya y se sigue trabajando.
+function inBackground(task: Promise<void>): Promise<void> {
+  if (typeof EdgeRuntime !== 'undefined') {
+    EdgeRuntime.waitUntil(task)
+    return Promise.resolve()
+  }
+  return task
+}
 
 async function handleMessage(message: TelegramMessage) {
   const chatId = message.chat.id
@@ -258,11 +290,17 @@ async function handleMessage(message: TelegramMessage) {
       '• «Entregar el informe de física el viernes»',
       '• «Examen de cálculo mañana y exposición de historia el martes»',
       '📷 O mándame una foto de la pizarra o del programa de la asignatura.',
-      'Si algo no sale bien, corrígelo con los botones que aparecen debajo.',
+      'Si algo no sale bien, corrígelo con los botones o respondiendo a la tarea: «pásala al viernes y ponla urgente».',
       '',
       '<b>Preguntar</b>',
       '• «¿Qué tengo el jueves?»',
       '• «¿Cuánto me queda de Cálculo?»',
+      '',
+      '<b>Estudiar</b>',
+      '📄 Mándame un PDF y lo guardo en tus apuntes; si trae fechas, las apunto.',
+      '• «¿Qué es una derivada según mis apuntes?»',
+      '/quiz: preguntas tipo test del último PDF, o <code>/quiz tema</code>',
+      '/apuntes: tus PDFs guardados',
       '',
       '<b>Ver lo pendiente</b>',
       '/hoy: lo que vence hoy y lo atrasado',
@@ -297,6 +335,20 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (command === '/apuntes') {
+    await listNotes(chatId, profileId)
+    return
+  }
+
+  if (command === '/quiz') {
+    const topic = truncate(text.split(/\s+/).slice(1).join(' '), 100)
+    // «/quiz historia» busca primero un PDF con ese nombre
+    const documents = topic ? await listDocuments(profileId) : []
+    const match = documents.find(d => d.name.toLowerCase().includes(topic.toLowerCase()))
+    await runQuiz(chatId, profileId, { topic: match ? null : topic || null, document_id: match?.id ?? null })
+    return
+  }
+
   if (command) {
     await sendTelegramMessage(chatId, 'No conozco ese comando. Envía /help para ver lo que puedo hacer.')
     return
@@ -306,6 +358,18 @@ async function handleMessage(message: TelegramMessage) {
   const editingId = editTargetFrom(message.reply_to_message)
   if (editingId && text) {
     await applyTitleEdit(chatId, profileId, editingId, text)
+    return
+  }
+
+  // Respuesta a la tarjeta de una tarea: «pásala al viernes y ponla urgente»
+  const cardId = cardTaskFrom(message.reply_to_message)
+  if (cardId && text) {
+    await applyNaturalEdit(chatId, profileId, cardId, text)
+    return
+  }
+
+  if (message.document?.mime_type === 'application/pdf') {
+    await handlePdf(chatId, profileId, message.document, message.caption?.trim() ?? '')
     return
   }
 
@@ -355,12 +419,17 @@ async function handleMessage(message: TelegramMessage) {
       source = text
       progressId = await sendTelegramMessage(chatId, '⏳ Pensando…')
     }
-    extraction = await extractFromText(source, categories)
+    extraction = await extractFromText(source, categories, await listDocuments(profileId))
   }
 
   if (extraction.intent === 'question') {
     const view = await renderQuestion(profileId, extraction.question, categories)
     await editOrSend(chatId, progressId, view.text, view.markup)
+    return
+  }
+
+  if (extraction.intent === 'study') {
+    await answerFromNotes(chatId, progressId, profileId, extraction.study)
     return
   }
 
@@ -465,6 +534,13 @@ async function handleCallback(query: TelegramCallbackQuery) {
       }
       await editMessage(chatId, messageId, `🗑️ He eliminado ${ids.length === 1 ? 'la tarea' : `las ${ids.length} tareas`}.`)
       return await answerCallback(query.id, 'Tareas eliminadas')
+    }
+
+    // Quiz de un apunte: qz:<study_session_id>; runQuiz solo mira los PDFs del usuario
+    if (action === 'qz') {
+      await answerCallback(query.id, '🧠 Preparando el quiz…')
+      await runQuiz(chatId, profileId, { topic: null, document_id: args[0] ?? null })
+      return
     }
 
     const id = args[0]
@@ -750,7 +826,7 @@ async function loadOwnedTask(id: string | undefined, profileId: string): Promise
   return (data as unknown as TodoRow) ?? null
 }
 
-async function updateTask(id: string, changes: Partial<Pick<TodoRow, 'title' | 'due_date' | 'priority'>>): Promise<TodoRow> {
+async function updateTask(id: string, changes: TaskChanges): Promise<TodoRow> {
   const { data, error } = await supabase
     .from('todos')
     .update(changes)
@@ -879,8 +955,23 @@ async function transcribeWithGroq(audio: Blob, mimeType = 'audio/ogg'): Promise<
 
 // ── Entender el mensaje ──────────────────────────────────────────────────
 
-function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQuestions: boolean): string {
+function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQuestions: boolean, documents: DocumentRef[] = []): string {
   const categoryList = categories.length ? categories.map(c => `- ${c.name}`).join('\n') : '(ninguna)'
+  const allowStudy = allowQuestions && documents.length > 0
+  const studyBlock = allowStudy
+    ? `\n\nApuntes (PDFs) del estudiante:\n${documents.map(d => `- ${d.name}`).join('\n')}`
+    : ''
+  const studyShape = allowStudy
+    ? `,
+  "study": {
+    "query": "la pregunta completa, tal como la haría a un profesor",
+    "document": "nombre EXACTO de un apunte de la lista si lo menciona, o null"
+  }`
+    : ''
+  const studyRule = allowStudy
+    ? `
+- intent "study" si pregunta por el CONTENIDO de lo que estudia: "¿qué es una derivada?", "explícame el tema 3", "resúmeme el PDF de historia". Las preguntas sobre sus tareas o fechas son "question".`
+    : ''
   const questionShape = allowQuestions
     ? `,
   "question": {
@@ -900,13 +991,13 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
 ${nextDaysCalendar(21)}
 
 Categorías del estudiante:
-${categoryList}
+${categoryList}${studyBlock}
 
 ${sourceBlock}
 
 Devuelve este JSON:
 {
-  "intent": "tasks"${allowQuestions ? ' | "question"' : ''} | "other",
+  "intent": "tasks"${allowQuestions ? ' | "question"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
   "tasks": [
     {
       "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
@@ -915,17 +1006,17 @@ Devuelve este JSON:
       "priority": "low | medium | high | urgent",
       "category": "nombre EXACTO de una categoría de la lista si encaja claramente, o null"
     }
-  ]${questionShape}
+  ]${questionShape}${studyShape}
 }
 
 Reglas:
-- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}
+- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}
 - intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
 - Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
 - Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
 }
 
-async function extractFromText(source: string, categories: CategoryRef[]): Promise<Extraction> {
+async function extractFromText(source: string, categories: CategoryRef[], documents: DocumentRef[] = []): Promise<Extraction> {
   // Si el modelo falla o responde algo inválido, la tarea se crea igual con el texto
   const fallback: Extraction = {
     intent: 'tasks',
@@ -943,7 +1034,7 @@ async function extractFromText(source: string, categories: CategoryRef[]): Promi
       role: 'system',
       content: 'Ayudas a estudiantes a apuntar tareas desde mensajes escritos o notas de voz transcritas. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.'
     },
-    { role: 'user', content: extractionPrompt(`Mensaje: """${source}"""`, categories, true) }
+    { role: 'user', content: extractionPrompt(`Mensaje: """${source}"""`, categories, true, documents) }
   ]
 
   for (const model of GROQ_CHAT_MODELS) {
@@ -975,7 +1066,7 @@ async function extractFromText(source: string, categories: CategoryRef[]): Promi
         console.error(`Groq ${model} no devolvió JSON válido`)
         continue
       }
-      return normalizeExtraction(parsed, categories, true) ?? fallback
+      return normalizeExtraction(parsed, categories, true, documents) ?? fallback
     } catch (error) {
       console.error(`Error entendiendo el mensaje con ${model}:`, error)
     }
@@ -1016,7 +1107,7 @@ async function extractFromImage(image: Blob, mimeType: string, caption: string, 
 }
 
 // El modelo puede inventar campos o formatos: solo pasa lo que la tabla acepta
-function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryRef[], allowQuestions: boolean): Extraction | null {
+function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryRef[], allowQuestions: boolean, documents: DocumentRef[] = []): Extraction | null {
   const categoryId = (value: unknown) => {
     if (typeof value !== 'string') return null
     const name = value.trim().toLowerCase()
@@ -1028,6 +1119,16 @@ function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryR
     typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'null' ? value.trim() : null
 
   if (raw.intent === 'other') return { intent: 'other' }
+
+  if (raw.intent === 'study' && allowQuestions && documents.length) {
+    const st = (raw.study && typeof raw.study === 'object' ? raw.study : {}) as Record<string, unknown>
+    const query = text(st.query)
+    if (query) {
+      const name = text(st.document)?.toLowerCase()
+      const doc = name ? documents.find(d => d.name.toLowerCase() === name) : undefined
+      return { intent: 'study', study: { query: truncate(query, 500), document_id: doc?.id ?? null } }
+    }
+  }
 
   if (raw.intent === 'question' && allowQuestions) {
     const q = (raw.question && typeof raw.question === 'object' ? raw.question : {}) as Record<string, unknown>
@@ -1232,4 +1333,460 @@ function parseJsonObject(content: string): Record<string, unknown> | null {
   } catch {
     return null
   }
+}
+
+// ── Corregir una tarea respondiendo a su tarjeta ─────────────────────────
+
+// La tarjeta de una tarea lleva su ID en los botones (et:<id>, ed:<id>…)
+function cardTaskFrom(reply?: TelegramMessage): string | null {
+  if (!reply?.from?.is_bot) return null
+  for (const row of reply.reply_markup?.inline_keyboard ?? []) {
+    for (const button of row) {
+      const [action, id] = button.callback_data?.split(':') ?? []
+      if (['et', 'ed', 'ep', 'rm', 'bk', 'sd', 'sp'].includes(action) && /^[0-9a-f-]{36}$/i.test(id ?? '')) return id
+    }
+  }
+  return null
+}
+
+async function applyNaturalEdit(chatId: number, profileId: string, id: string, instruction: string) {
+  const task = await loadOwnedTask(id, profileId)
+  if (!task) {
+    await sendTelegramMessage(chatId, '🗑️ Esa tarea ya no existe.')
+    return
+  }
+  const categories = await listCategories(profileId)
+  const current = {
+    title: task.title,
+    due_date: task.due_date ? localDay(new Date(task.due_date)) : null,
+    priority: task.priority,
+    category: task.category?.name ?? null,
+    status: task.status
+  }
+
+  const parsed = await groqJson([
+    {
+      role: 'system',
+      content: 'Aplicas cambios a una tarea de un estudiante según lo que pide. Respondes SOLO con un objeto JSON válido.'
+    },
+    {
+      role: 'user',
+      content: `Calendario (hoy es la primera línea):
+${nextDaysCalendar(21)}
+
+Categorías del estudiante:
+${categories.length ? categories.map(c => `- ${c.name}`).join('\n') : '(ninguna)'}
+
+Tarea actual: ${JSON.stringify(current)}
+
+Lo que pide: """${instruction}"""
+
+Devuelve SOLO los campos que cambian; null en los que no:
+{
+  "title": "nuevo título o null",
+  "due_date": "YYYY-MM-DD del calendario, \\"none\\" para quitar la fecha, o null",
+  "priority": "low | medium | high | urgent | null",
+  "category": "nombre EXACTO de la lista, \\"none\\" para quitarla, o null",
+  "status": "pending | in_progress | completed | null",
+  "delete": true si pide borrarla, si no false
+}
+Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progress; un día de la semana es su PRÓXIMA aparición en el calendario; "un día más" o "pásala a mañana" se calcula desde la fecha actual de la tarea.`
+    }
+  ], 1500)
+
+  if (!parsed) {
+    await sendTelegramMessage(chatId, '😕 No pude entender el cambio ahora mismo. Usa los botones de la tarjeta.')
+    return
+  }
+
+  if (parsed.delete === true) {
+    const { error } = await supabase.from('todos').delete().eq('id', id)
+    if (error) throw error
+    await sendTelegramMessage(chatId, `🗑️ Tarea eliminada: <s>${escapeHtml(task.title)}</s>`)
+    return
+  }
+
+  const changes: TaskChanges = {}
+  if (typeof parsed.title === 'string' && parsed.title.trim() && parsed.title.trim().toLowerCase() !== 'null') {
+    changes.title = truncate(parsed.title.trim(), 100)
+  }
+  if (parsed.due_date === 'none') changes.due_date = null
+  else if (typeof parsed.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.due_date)) {
+    changes.due_date = endOfLocalDayIso(parsed.due_date)
+  }
+  if (PRIORITIES.includes(parsed.priority as Priority)) changes.priority = parsed.priority as Priority
+  if (parsed.category === 'none') changes.category_id = null
+  else if (typeof parsed.category === 'string') {
+    const match = categories.find(c => c.name.trim().toLowerCase() === (parsed.category as string).trim().toLowerCase())
+    if (match) changes.category_id = match.id
+  }
+  if (parsed.status === 'pending' || parsed.status === 'in_progress' || parsed.status === 'completed') {
+    if (parsed.status !== task.status) {
+      changes.status = parsed.status
+      changes.completed_at = parsed.status === 'completed' ? new Date().toISOString() : null
+    }
+  }
+
+  if (Object.keys(changes).length === 0) {
+    await sendTelegramMessage(chatId, '🤔 No vi qué cambiar. Prueba con «pásala al viernes», «ponla urgente» o «ya la terminé».')
+    return
+  }
+
+  const updated = await updateTask(id, changes)
+  if (updated.status === 'completed') {
+    await sendTelegramMessage(chatId, `✅ <b>Hecha:</b> ${escapeHtml(updated.title)}`)
+    return
+  }
+  await sendTelegramMessage(chatId, taskCardText(updated, 'updated'), mainKeyboard(id))
+}
+
+// ── Apuntes: PDFs guardados para preguntar y repasar ─────────────────────
+
+interface DocumentRef {
+  id: string
+  name: string
+  path: string
+  created_at: string
+}
+
+async function listDocuments(profileId: string): Promise<DocumentRef[]> {
+  const { data } = await supabase
+    .from('study_sessions')
+    .select('id, topic, pdf_url, created_at')
+    .eq('user_id', profileId)
+    .eq('type', 'pdf')
+    .not('pdf_url', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(20)
+  return (data ?? []).map(row => ({ id: row.id, name: row.topic, path: row.pdf_url, created_at: row.created_at }))
+}
+
+async function handlePdf(chatId: number, profileId: string, doc: TelegramDocument, caption: string) {
+  if (!GEMINI_API_KEY) {
+    await sendTelegramMessage(chatId, '📄 Todavía no puedo leer PDFs.')
+    return
+  }
+  if ((doc.file_size ?? 0) > MAX_PDF_BYTES) {
+    await sendTelegramMessage(chatId, `📄 El PDF pesa demasiado. Envía uno de menos de ${MAX_PDF_BYTES / 1024 / 1024} MB.`)
+    return
+  }
+
+  const fileName = truncate((doc.file_name ?? 'apuntes.pdf').replace(/[\\/]/g, '-'), 120)
+  const progressId = await sendTelegramMessage(chatId, `⏳ Leyendo «${escapeHtml(fileName)}»…`)
+
+  const pdf = await downloadTelegramFile(doc.file_id)
+  // Storage solo acepta claves ASCII seguras; el nombre real queda en study_sessions.topic
+  const path = `${profileId}/${Date.now()}_${fileName.normalize('NFD').replace(/[^A-Za-z0-9._-]/g, '_')}`
+  const { error: uploadError } = await supabase.storage
+    .from(STUDY_BUCKET)
+    .upload(path, pdf, { contentType: 'application/pdf' })
+  if (uploadError) throw uploadError
+
+  const categories = await listCategories(profileId)
+  // Si Gemini falla, el PDF se guarda igual: luego se puede preguntar sobre él
+  const analysis = await geminiJson([
+    { inline_data: { mime_type: 'application/pdf', data: await blobToBase64(pdf) } },
+    {
+      text: `Este PDF es material de estudio de un estudiante${caption ? ` (nota del estudiante: """${caption}""")` : ''}.
+
+Calendario (hoy es la primera línea):
+${nextDaysCalendar(21)}
+
+Categorías del estudiante:
+${categories.length ? categories.map(c => `- ${c.name}`).join('\n') : '(ninguna)'}
+
+Devuelve este JSON:
+{
+  "summary": "de qué trata, en 2 o 3 frases, en español",
+  "topics": ["hasta 8 temas principales, cortos"],
+  "category": "nombre EXACTO de una categoría de la lista si encaja, o null",
+  "tasks": [
+    {
+      "title": "entrega, examen o actividad con fecha, en infinitivo, máximo 60 caracteres",
+      "description": "detalles o null",
+      "due_date": "YYYY-MM-DD o null (null si la fecha ya pasó)",
+      "priority": "low | medium | high | urgent"
+    }
+  ]
+}
+tasks va vacío salvo que el PDF tenga fechas de entrega o exámenes (por ejemplo, un programa de la asignatura). Máximo ${MAX_TASKS_PER_MESSAGE}.`
+    }
+  ]).catch(error => {
+    console.error('Gemini no pudo leer el PDF:', error)
+    return null
+  })
+
+  const summary = typeof analysis?.summary === 'string' ? truncate(analysis.summary.trim(), 600) : ''
+  const topics = Array.isArray(analysis?.topics)
+    ? analysis.topics.filter((t): t is string => typeof t === 'string' && !!t.trim()).slice(0, 8).map(t => truncate(t.trim(), 60))
+    : []
+
+  const { data: session, error: sessionError } = await supabase
+    .from('study_sessions')
+    .insert({
+      user_id: profileId,
+      type: 'pdf',
+      topic: fileName,
+      content: { summary, topics, source: 'telegram' },
+      pdf_url: path
+    })
+    .select('id')
+    .single()
+  if (sessionError || !session) throw sessionError ?? new Error('No se guardó la sesión de estudio')
+
+  // Las fechas que traiga (programa de la asignatura) se apuntan como tareas
+  let created: TodoRow[] = []
+  const extracted = analysis ? normalizeExtraction({ intent: 'tasks', tasks: withCategory(analysis) }, categories, false) : null
+  if (extracted?.intent === 'tasks') created = await createTasks(profileId, extracted.tasks)
+
+  const lines = [`📚 <b>Guardado en tus apuntes</b>`, `«${escapeHtml(fileName)}»`]
+  if (summary) lines.push('', escapeHtml(summary))
+  if (topics.length) lines.push('', `<b>Temas:</b> ${topics.map(escapeHtml).join(' · ')}`)
+  if (created.length) {
+    lines.push('', `📅 <b>He apuntado ${created.length === 1 ? '1 fecha' : `${created.length} fechas`}:</b>`)
+    created.forEach((task, index) => {
+      const when = task.due_date ? formatDay(localDay(new Date(task.due_date))) : 'sin fecha'
+      lines.push(`${index + 1}. ${escapeHtml(truncate(task.title, 70))} · ${when}`)
+    })
+  }
+  lines.push('', 'Pregúntame lo que quieras sobre este documento o pide un quiz para repasar.')
+
+  const keyboard: InlineKeyboard = created.length ? batchKeyboard(created).inline_keyboard : []
+  keyboard.push([{ text: '🧠 Quiz de este PDF', callback_data: `qz:${session.id}` }])
+  await editOrSend(chatId, progressId, lines.join('\n'), { inline_keyboard: keyboard })
+}
+
+// La categoría del PDF se aplica a las tareas que salen de él
+function withCategory(analysis: Record<string, unknown>): unknown[] {
+  const tasks = Array.isArray(analysis.tasks) ? analysis.tasks : []
+  return tasks.map(t => (t && typeof t === 'object' ? { ...(t as object), category: analysis.category ?? null } : t))
+}
+
+async function listNotes(chatId: number, profileId: string) {
+  const documents = await listDocuments(profileId)
+  if (!documents.length) {
+    await sendTelegramMessage(chatId, '📚 Aún no tienes apuntes. Mándame un PDF y lo guardo para que puedas preguntarme y repasar con quizzes.')
+    return
+  }
+  const shown = documents.slice(0, 8)
+  const lines = ['📚 <b>Tus apuntes</b>', '']
+  shown.forEach((doc, index) => {
+    lines.push(`${index + 1}. ${escapeHtml(doc.name)} · ${formatDay(localDay(new Date(doc.created_at)))}`)
+  })
+  lines.push('', 'Pregúntame algo sobre ellos o pulsa un número para hacer un quiz.')
+  const buttons = shown.map((doc, index) => ({ text: `🧠 ${index + 1}`, callback_data: `qz:${doc.id}` }))
+  const rows: InlineKeyboard = []
+  for (let i = 0; i < buttons.length; i += 4) rows.push(buttons.slice(i, i + 4))
+  await sendTelegramMessage(chatId, lines.join('\n'), { inline_keyboard: rows })
+}
+
+// Descarga los PDFs elegidos hasta llenar lo que Gemini acepta en una petición
+async function loadPdfParts(documents: DocumentRef[]): Promise<{ parts: GeminiPart[]; used: DocumentRef[] }> {
+  const parts: GeminiPart[] = []
+  const used: DocumentRef[] = []
+  let total = 0
+  for (const doc of documents) {
+    const { data, error } = await supabase.storage.from(STUDY_BUCKET).download(doc.path)
+    if (error || !data) {
+      console.error(`No se pudo descargar ${doc.path}:`, error)
+      continue
+    }
+    if (total + data.size > MAX_GEMINI_INLINE_BYTES) break
+    total += data.size
+    parts.push({ text: `Documento: «${doc.name}»` })
+    parts.push({ inline_data: { mime_type: 'application/pdf', data: await blobToBase64(data) } })
+    used.push(doc)
+  }
+  return { parts, used }
+}
+
+async function answerFromNotes(chatId: number, progressId: number | null, profileId: string, study: { query: string; document_id: string | null }) {
+  const documents = await listDocuments(profileId)
+  if (!documents.length) {
+    await editOrSend(chatId, progressId, '📚 Aún no tienes apuntes. Mándame un PDF y después pregúntame lo que quieras sobre él.')
+    return
+  }
+  const chosen = study.document_id
+    ? documents.filter(d => d.id === study.document_id)
+    : documents.slice(0, MAX_NOTES_PER_ANSWER)
+
+  await editOrSend(chatId, progressId, `⏳ Buscando en ${chosen.length === 1 ? `«${escapeHtml(chosen[0].name)}»` : 'tus apuntes'}…`)
+  const { parts, used } = await loadPdfParts(chosen)
+  if (!used.length) {
+    await editOrSend(chatId, progressId, '😕 No pude abrir tus apuntes. Inténtalo de nuevo en un momento.')
+    return
+  }
+
+  const result = await geminiJson([
+    ...parts,
+    {
+      text: `Pregunta del estudiante: """${study.query}"""
+
+Responde usando SOLO la información de los documentos anteriores. Si no está en ellos, dilo claramente y no inventes.
+Explica como un buen compañero de estudio: claro, en español, sin markdown, máximo 1200 caracteres.
+Devuelve este JSON: { "answer": "la respuesta", "found": true o false, "sources": ["nombre exacto de cada documento usado"] }`
+    }
+  ])
+
+  const answer = typeof result?.answer === 'string' ? truncate(result.answer.trim(), 3000) : ''
+  if (!answer) {
+    await editOrSend(chatId, progressId, '😕 No pude responder ahora mismo. Inténtalo de nuevo en un momento.')
+    return
+  }
+  const sources = Array.isArray(result?.sources)
+    ? used.filter(doc => (result!.sources as unknown[]).some(s => typeof s === 'string' && s.trim() === doc.name))
+    : []
+  const lines = [`📚 ${escapeHtml(answer)}`]
+  if (result?.found !== false && sources.length) {
+    lines.push('', `<i>Fuente: ${sources.map(s => escapeHtml(s.name)).join(', ')}</i>`)
+  }
+  await editOrSend(chatId, progressId, lines.join('\n'))
+}
+
+// ── Quiz con encuestas de Telegram ───────────────────────────────────────
+
+async function runQuiz(chatId: number, profileId: string, request: { topic: string | null; document_id: string | null }) {
+  const documents = await listDocuments(profileId)
+  let doc = request.document_id ? documents.find(d => d.id === request.document_id) ?? null : null
+  // Sin documento ni tema, se repasa el último PDF
+  if (!doc && !request.topic && documents.length) doc = documents[0]
+
+  if (!doc && !request.topic) {
+    await sendTelegramMessage(chatId, '🧠 ¿De qué tema? Escribe por ejemplo <code>/quiz derivadas</code>, o mándame un PDF y te pregunto sobre él.')
+    return
+  }
+
+  const label = doc ? doc.name : request.topic!
+  const progressId = await sendTelegramMessage(chatId, `⏳ Preparando un quiz de «${escapeHtml(label)}»…`)
+
+  const parts: GeminiPart[] = []
+  if (doc) {
+    const loaded = await loadPdfParts([doc])
+    if (!loaded.used.length) {
+      await editOrSend(chatId, progressId, '😕 No pude abrir ese PDF. Inténtalo de nuevo en un momento.')
+      return
+    }
+    parts.push(...loaded.parts)
+  }
+  parts.push({
+    text: `${doc ? 'Con el documento anterior' : `Sobre el tema «${request.topic}»`}${doc && request.topic ? `, centrándote en «${request.topic}»` : ''}, crea ${QUIZ_QUESTIONS} preguntas tipo test para que un estudiante repase. Varía la dificultad y evita preguntas obvias.
+
+Devuelve este JSON:
+{
+  "questions": [
+    {
+      "question": "la pregunta, máximo 250 caracteres",
+      "options": ["4 opciones, cada una de máximo 90 caracteres"],
+      "correct": índice (0-3) de la opción correcta,
+      "explanation": "por qué es la correcta, máximo 180 caracteres"
+    }
+  ]
+}
+Todo en español.`
+  })
+
+  const result = await geminiJson(parts)
+  const questions = (Array.isArray(result?.questions) ? result.questions : [])
+    .map(normalizeQuizQuestion)
+    .filter((q): q is QuizQuestion => q !== null)
+    .slice(0, QUIZ_QUESTIONS)
+
+  if (!questions.length) {
+    await editOrSend(chatId, progressId, '😕 No pude preparar el quiz ahora mismo. Inténtalo de nuevo en un momento.')
+    return
+  }
+
+  await editOrSend(chatId, progressId, `🧠 <b>Quiz: ${escapeHtml(truncate(label, 80))}</b>\n${questions.length} preguntas. Al responder verás si acertaste y por qué.`)
+  for (const q of questions) {
+    try {
+      await telegram('sendPoll', {
+        chat_id: chatId,
+        question: q.question,
+        options: q.options.map(text => ({ text })),
+        type: 'quiz',
+        correct_option_id: q.correct,
+        explanation: q.explanation ?? undefined,
+        is_anonymous: false
+      })
+    } catch (error) {
+      console.error('sendPoll falló:', error)
+    }
+  }
+}
+
+interface QuizQuestion {
+  question: string
+  options: string[]
+  correct: number
+  explanation: string | null
+}
+
+// Telegram rechaza la encuesta si algo pasa de sus límites: se recorta antes
+function normalizeQuizQuestion(raw: unknown): QuizQuestion | null {
+  if (!raw || typeof raw !== 'object') return null
+  const q = raw as Record<string, unknown>
+  if (typeof q.question !== 'string' || !q.question.trim() || !Array.isArray(q.options)) return null
+  const options = q.options
+    .filter((o): o is string => typeof o === 'string' && !!o.trim())
+    .map(o => truncate(o.trim(), 100))
+    .slice(0, 10)
+  const correct = typeof q.correct === 'number' ? Math.trunc(q.correct) : Number(q.correct)
+  if (options.length < 2 || new Set(options).size !== options.length) return null
+  if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) return null
+  const explanation = typeof q.explanation === 'string' && q.explanation.trim() ? truncate(q.explanation.trim(), 200) : null
+  return { question: truncate(q.question.trim(), 300), options, correct, explanation }
+}
+
+// ── IA: llamadas comunes ─────────────────────────────────────────────────
+
+type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } }
+
+async function geminiJson(parts: GeminiPart[]): Promise<Record<string, unknown> | null> {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { temperature: 0.3, responseMimeType: 'application/json' }
+    })
+  })
+  if (!response.ok) {
+    throw new Error(`Gemini respondió ${response.status}: ${await response.text()}`)
+  }
+  const data = await response.json()
+  const content = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+  return parseJsonObject(content)
+}
+
+async function groqJson(messages: { role: string; content: string }[], maxTokens = 2500): Promise<Record<string, unknown> | null> {
+  for (const model of GROQ_CHAT_MODELS) {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${GROQ_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.2,
+          // gpt-oss razona antes de responder: el razonamiento también gasta tokens
+          reasoning_effort: 'low',
+          max_completion_tokens: maxTokens
+        })
+      })
+      if (!response.ok) {
+        console.error(`Groq ${model} respondió ${response.status}: ${await response.text()}`)
+        continue
+      }
+      const data = await response.json()
+      const parsed = parseJsonObject(data.choices?.[0]?.message?.content ?? '')
+      if (parsed) return parsed
+      console.error(`Groq ${model} no devolvió JSON válido`)
+    } catch (error) {
+      console.error(`Error llamando a Groq ${model}:`, error)
+    }
+  }
+  return null
 }
