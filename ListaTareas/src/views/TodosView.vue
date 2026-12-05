@@ -111,6 +111,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import {
   PlusIcon,
   MagnifyingGlassIcon,
@@ -282,7 +283,8 @@ function editTodo(todo: TodoWithRelations) {
 async function toggleTodo(id: string) {
   const wasDone = todosStore.todos.find(t => t.id === id)?.status === 'completed'
   const result = await todosStore.toggleTodoStatus(id)
-  if (result?.success) {
+  if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+  else if (result?.success) {
     success(wasDone ? 'Tarea pendiente de nuevo' : 'Tarea completada')
   } else {
     error('No se pudo actualizar la tarea')
@@ -302,7 +304,8 @@ function closeDeleteModal() {
 async function confirmDelete() {
   if (!todoToDelete.value) return
   const result = await todosStore.deleteTodo(todoToDelete.value)
-  if (result?.success) success('Tarea eliminada')
+  if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+  else if (result?.success) success('Tarea eliminada')
   else error('No se pudo eliminar la tarea')
   closeDeleteModal()
 }
@@ -310,13 +313,16 @@ async function confirmDelete() {
 async function deleteCompletedTodos() {
   let deletedCount = 0
   let errorCount = 0
+  let queuedCount = 0
   for (const todo of [...todosStore.completedTodos]) {
     const result = await todosStore.deleteTodo(todo.id)
+    if (result?.queued) queuedCount++
     if (result?.success) deletedCount++
     else errorCount++
   }
   showDeleteCompletedModal.value = false
-  if (deletedCount > 0) success(`${deletedCount} ${deletedCount === 1 ? 'tarea eliminada' : 'tareas eliminadas'}`)
+  if (queuedCount > 0) info(OFFLINE_QUEUED_MESSAGE)
+  else if (deletedCount > 0) success(`${deletedCount} ${deletedCount === 1 ? 'tarea eliminada' : 'tareas eliminadas'}`)
   if (errorCount > 0) error(`No se pudieron eliminar ${errorCount}`)
 }
 
@@ -328,7 +334,7 @@ async function handleSubmit(data: TodoInsert | TodoUpdate) {
       : await todosStore.createTodo(data as TodoInsert)
 
     if (result.success) {
-      if (result.queued) info('Sin conexión: la tarea queda en el teléfono y se subirá al volver la red')
+      if (result.queued) info(editing ? OFFLINE_QUEUED_MESSAGE : 'Sin conexión: la tarea queda en el teléfono y se subirá al volver la red')
       else success(editing ? 'Tarea actualizada' : 'Tarea creada')
       closeForm()
     } else {

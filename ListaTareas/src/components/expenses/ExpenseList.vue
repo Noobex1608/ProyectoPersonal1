@@ -51,6 +51,10 @@
                 <span class="expense-meta">
                   {{ meta[expense.category].name }}
                   <span v-if="expense.source === 'telegram'" class="chip">Telegram</span>
+                  <span v-if="expensesStore.unsyncedIds.has(expense.id)" class="pending" title="Se subirá cuando vuelva la conexión">
+                    <CloudArrowUpIcon class="pending-icon" aria-hidden="true" />
+                    Sin subir
+                  </span>
                 </span>
               </span>
               <span class="expense-amount">{{ formatMoney(expense.amount) }}</span>
@@ -79,12 +83,16 @@
 </template>
 
 <script setup lang="ts">
-import { BanknotesIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { BanknotesIcon, CloudArrowUpIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { useExpensesStore } from '@/stores/expenses'
 import { tileStyle } from '@/utils/categoryColor'
 import { EXPENSE_CATEGORY_META as meta, formatMoney, type Expense, type ExpenseCategory } from '@/utils/expenses'
 import type { DayGroup } from '@/utils/expenseStats'
 
 /** Gastos del periodo agrupados por día, con esqueleto y estado vacío. */
+// Gastos apuntados o cambiados sin conexión
+const expensesStore = useExpensesStore()
+
 defineProps<{
   loading: boolean
   groups: DayGroup[]
@@ -281,5 +289,18 @@ function nameOf(expense: Expense): string {
   .expense-row {
     padding-right: 0.75rem;
   }
+}
+.pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.375rem;
+  font-weight: 600;
+  color: var(--color-amber-ink);
+}
+
+.pending-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 </style>

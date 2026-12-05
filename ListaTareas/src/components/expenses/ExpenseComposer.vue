@@ -85,6 +85,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import { format } from 'date-fns'
 import { TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useExpensesStore } from '@/stores/expenses'
@@ -113,7 +114,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useExpensesStore()
-const { success, error: showError } = useToast()
+const { success, info, error: showError } = useToast()
 
 interface ExpenseForm {
   amount: string
@@ -198,7 +199,8 @@ async function submit() {
     showError('No se pudo guardar el gasto. Inténtalo de nuevo.')
     return
   }
-  success(wasEditing ? 'Gasto actualizado' : `Apuntado: ${formatMoney(amount)}`)
+  if (result.queued) info(OFFLINE_QUEUED_MESSAGE)
+  else success(wasEditing ? 'Gasto actualizado' : `Apuntado: ${formatMoney(amount)}`)
   reset(true)
   emit('close')
 }

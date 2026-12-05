@@ -96,6 +96,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import {
   PlusIcon,
   ChevronLeftIcon,
@@ -131,7 +132,7 @@ const PERIODS: { value: Mode; label: string }[] = [
 
 const store = useExpensesStore()
 const authStore = useAuthStore()
-const { success, error: showError } = useToast()
+const { success, info, error: showError } = useToast()
 
 const mode = ref<Mode>('week')
 const offset = ref(0)
@@ -247,7 +248,7 @@ function finishEdit() {
 
 async function confirmDelete(expense: Expense) {
   confirmingId.value = null
-  const { error } = await store.deleteExpense(expense.id)
+  const { error, queued } = await store.deleteExpense(expense.id)
   if (error) {
     showError('No se pudo eliminar el gasto.')
     return
@@ -256,7 +257,8 @@ async function confirmDelete(expense: Expense) {
     composer.value?.reset()
     finishEdit()
   }
-  success('Gasto eliminado')
+  if (queued) info(OFFLINE_QUEUED_MESSAGE)
+  else success('Gasto eliminado')
 }
 </script>
 

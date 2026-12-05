@@ -56,7 +56,7 @@ import { computed } from 'vue'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CheckIcon, PencilSquareIcon, TrashIcon, ListBulletIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
-import { isLocalTodoId } from '@/utils/offlineTodos'
+import { useTodosStore } from '@/stores/todos'
 import type { TodoWithRelations, Priority } from '../interfaces'
 
 const props = defineProps<{ todo: TodoWithRelations }>()
@@ -82,8 +82,9 @@ const showPriority = computed(() => !isDone.value && (props.todo.priority === 'h
 const subtaskTotal = computed(() => props.todo.subtasks?.length ?? 0)
 const subtaskDone = computed(() => props.todo.subtasks?.filter(s => s.completed).length ?? 0)
 
-// Apuntada sin conexión: aún no está en Supabase
-const isLocal = computed(() => isLocalTodoId(props.todo.id))
+// Creada o cambiada sin conexión: aún no está en Supabase
+const todosStore = useTodosStore()
+const isLocal = computed(() => todosStore.unsyncedIds.has(props.todo.id))
 
 const hasMeta = computed(() =>
   props.todo.status === 'in_progress' || showPriority.value || !!props.todo.category || subtaskTotal.value > 0 || !!props.todo.moodle_uid || isLocal.value

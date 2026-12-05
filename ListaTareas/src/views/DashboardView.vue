@@ -168,6 +168,7 @@ import { useExpensesStore } from '../stores/expenses'
 import { getPeriod } from '../utils/expenseStats'
 import { buildWeeklySummary } from '../utils/weeklySummary'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'
+import { OFFLINE_QUEUED_MESSAGE } from '../utils/networkError'
 import { 
   ClipboardDocumentListIcon,
   ClockIcon,
@@ -181,7 +182,7 @@ import {
 const authStore = useAuthStore()
 const todosStore = useTodosStore()
 const expensesStore = useExpensesStore()
-const { success, error } = useToast()
+const { success, error, info } = useToast()
 
 const loading = ref(false)
 const showForm = ref(false)
@@ -356,6 +357,8 @@ async function toggleTodo(id: string) {
     if (result?.error) {
       console.error('Error toggling todo:', result.error)
       error('Error al actualizar la tarea')
+    } else if (result?.queued) {
+      info(OFFLINE_QUEUED_MESSAGE)
     } else {
       success('Tarea actualizada')
     }
@@ -378,6 +381,8 @@ async function deleteTodo(id: string) {
     if (result.error) {
       console.error('Error deleting todo:', result.error)
       error('Error al eliminar la tarea')
+    } else if (result.queued) {
+      info(OFFLINE_QUEUED_MESSAGE)
     } else {
       success('Tarea eliminada')
     }
@@ -395,7 +400,8 @@ async function handleSubmit(data: TodoInsert | TodoUpdate) {
         console.error('Error updating todo:', result.error)
         error('Error al actualizar la tarea')
       } else {
-        success('Tarea actualizada')
+        if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+        else success('Tarea actualizada')
         closeForm()
       }
     }

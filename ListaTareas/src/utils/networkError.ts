@@ -3,6 +3,9 @@
  * («TypeError: Failed to fetch») que no deben llegar a la pantalla.
  */
 
+/** Cuando el cambio se guardó en el dispositivo para subirlo después (ver utils/outbox) */
+export const OFFLINE_QUEUED_MESSAGE = 'Sin conexión: el cambio queda en el teléfono y se subirá al volver la red'
+
 export const OFFLINE_SAVE_MESSAGE = 'Sin conexión: no se guardó el cambio. Inténtalo cuando vuelva la red.'
 
 // Chrome: «Failed to fetch»; Firefox: «NetworkError…»; Safari: «Load failed»; Node: «fetch failed»

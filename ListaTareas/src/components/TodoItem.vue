@@ -28,7 +28,7 @@
           
           <span class="priority-badge">{{ priorityLabel }}</span>
 
-          <span v-if="isLocalTodoId(todo.id)" class="pending-badge" title="Se subirá cuando vuelva la conexión">
+          <span v-if="todosStore.unsyncedIds.has(todo.id)" class="pending-badge" title="Se subirá cuando vuelva la conexión">
             <CloudArrowUpIcon class="meta-icon" aria-hidden="true" />
             Sin subir
           </span>
@@ -65,8 +65,11 @@ import { computed } from 'vue'
 import type { TodoWithRelations } from '../interfaces'
 import { useDate } from '../composables/useDate'
 import { PencilIcon, TrashIcon, CalendarIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
-import { isLocalTodoId } from '../utils/offlineTodos'
+import { useTodosStore } from '../stores/todos'
 import CategoryIcon from './CategoryIcon.vue'
+
+// Creada o cambiada sin conexión: aún no está en Supabase
+const todosStore = useTodosStore()
 
 interface Props {
   todo: TodoWithRelations
