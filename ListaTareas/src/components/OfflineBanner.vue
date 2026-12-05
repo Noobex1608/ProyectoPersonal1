@@ -29,7 +29,7 @@ onBeforeUnmount(() => {
 .offline {
   position: fixed;
   left: 50%;
-  bottom: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   z-index: 60;
   display: flex;
   align-items: center;

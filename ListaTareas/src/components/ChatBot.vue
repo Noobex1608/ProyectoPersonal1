@@ -561,7 +561,7 @@ function formatTime(date: Date): string {
 <style scoped>
 .chatbot-container {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   right: 20px;
   z-index: 999;
 }
@@ -973,7 +973,7 @@ function formatTime(date: Date): string {
 
 @media (max-width: 640px) {
   .chatbot-container {
-    bottom: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     right: 1rem;
   }
 

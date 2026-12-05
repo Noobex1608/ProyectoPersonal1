@@ -33,6 +33,11 @@
           <UserCircleIcon class="nav-icon" aria-hidden="true" />
           Perfil
         </router-link>
+        <!-- En el móvil, cerrar sesión va al final del menú desplegable -->
+        <button v-if="user" type="button" class="nav-link nav-signout" @click="handleSignOut">
+          <ArrowRightOnRectangleIcon class="nav-icon" aria-hidden="true" />
+          Cerrar sesión
+        </button>
       </div>
 
       <div class="nav-actions">
@@ -117,6 +122,8 @@ async function handleSignOut() {
   position: sticky;
   top: 0;
   z-index: 100;
+  /* App instalada en Android/iOS: la página llega bajo la barra de estado */
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .nav-container {
@@ -184,6 +191,15 @@ async function handleSignOut() {
 .nav-link.router-link-active {
   color: var(--color-primary-ink);
   background: var(--color-primary-wash);
+}
+
+.nav-signout {
+  display: none;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .nav-icon {
@@ -277,13 +293,15 @@ async function handleSignOut() {
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
     transform: translateY(-100%);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: all 0.3s;
+    transition: transform 0.3s, opacity 0.3s, visibility 0.3s;
   }
 
   .nav-menu.active {
     transform: translateY(0);
     opacity: 1;
+    visibility: visible;
     pointer-events: all;
   }
 
@@ -296,10 +314,17 @@ async function handleSignOut() {
     display: none;
   }
 
-  .nav-menu.active ~ .nav-actions .btn-signout {
-    display: block;
-    width: 100%;
-    margin-top: 1rem;
+  .nav-signout {
+    display: flex;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0 0 8px 8px;
+    color: var(--color-error-deep);
+  }
+
+  .nav-signout:hover {
+    color: var(--color-error-deep);
+    background: var(--color-error-wash);
   }
 }
 </style>
