@@ -14,7 +14,8 @@
  * - Un PDF se guarda como apunte (Storage study-pdfs + study_sessions); sus fechas se
  *   apuntan como tareas. Después se le puede preguntar y /quiz genera encuestas de repaso.
  * - «Gasté 4,50 en almuerzo» apunta un gasto (tabla expenses); /gastos y «¿cuánto llevo
- *   esta semana?» resumen lo gastado por categoría.
+ *   esta semana?» resumen lo gastado por categoría. La foto de un ticket también se apunta
+ *   como gasto, y con un presupuesto semanal el bot avisa al llegar al 80 %.
  *
  * Telegram reenvía la misma actualización mientras el webhook no responda 200,
  * así que esta función SIEMPRE responde 200 a una petición autenticada: los
@@ -173,6 +174,7 @@ type Extraction =
   | { intent: 'tasks'; tasks: ExtractedTask[] }
   | { intent: 'expenses'; expenses: ExtractedExpense[] }
   | { intent: 'spending'; spending: SpendingQuestion }
+  | { intent: 'budget'; weekly: number | null }
   | { intent: 'question'; question: ExtractedQuestion }
   | { intent: 'study'; study: { query: string; document_id: string | null } }
   | { intent: 'other' }
@@ -218,6 +220,7 @@ async function setupBot() {
         { command: 'hoy', description: 'Lo que vence hoy y lo atrasado' },
         { command: 'semana', description: 'Lo que vence en los próximos 7 días' },
         { command: 'gastos', description: 'Lo que llevas gastado esta semana' },
+        { command: 'presupuesto', description: 'Ver o cambiar tu presupuesto semanal' },
         { command: 'apuntes', description: 'Tus PDFs guardados' },
         { command: 'quiz', description: 'Repasar con preguntas tipo test' },
         { command: 'help', description: 'Cómo usar el bot' },
@@ -332,7 +335,9 @@ async function handleMessage(message: TelegramMessage) {
       '<b>Gastos</b>',
       '• «Gasté 4,50 en almuerzo» o «ayer 12 de taxi y 3 de copias»',
       '• «¿Cuánto llevo esta semana?» o «¿cuánto gasté en comida este mes?»',
+      '🧾 O mándame la foto del ticket.',
       '/gastos: lo de esta semana por categoría · <code>/gastos mes</code>',
+      '<code>/presupuesto 40</code>: te aviso al llegar al 80 % de la semana',
       '',
       '<b>Estudiar</b>',
       '📄 Mándame un PDF y lo guardo en tus apuntes; si trae fechas, las apunto.',
@@ -376,6 +381,23 @@ async function handleMessage(message: TelegramMessage) {
   if (command === '/gastos') {
     const scope = /mes/i.test(text) ? 'mes' : 'semana'
     await sendTelegramMessage(chatId, await renderWeeklySpending(profileId, scope))
+    return
+  }
+
+  if (command === '/presupuesto') {
+    const arg = text.split(/\s+/).slice(1).join(' ').trim()
+    if (!arg) {
+      await sendTelegramMessage(chatId, await budgetStatusText(profileId))
+      return
+    }
+    if (/^(quitar|borrar|eliminar|no|ninguno|0)$/i.test(arg)) {
+      await sendTelegramMessage(chatId, await setWeeklyBudget(profileId, null))
+      return
+    }
+    const amount = parseAmount(arg)
+    await sendTelegramMessage(chatId, amount === null
+      ? 'Envíalo así: <code>/presupuesto 40</code>, o <code>/presupuesto quitar</code> para quitarlo.'
+      : await setWeeklyBudget(profileId, amount))
     return
   }
 
@@ -494,9 +516,14 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (extraction.intent === 'budget') {
+    await editOrSend(chatId, progressId, await setWeeklyBudget(profileId, extraction.weekly))
+    return
+  }
+
   if (extraction.intent === 'other' || extraction.tasks.length === 0) {
     await editOrSend(chatId, progressId, photo
-      ? '🤔 No encontré tareas ni fechas de entrega en la foto. Prueba con una imagen más nítida o escríbeme la tarea.'
+      ? '🤔 No encontré tareas, fechas de entrega ni un ticket en la foto. Prueba con una imagen más nítida o escríbemelo.'
       : [
           '🤔 No parece una tarea ni un gasto, así que no he apuntado nada.',
           '',
@@ -785,7 +812,13 @@ async function renderTaskList(profileId: string, scope: 'h' | 'w'): Promise<List
   const empty = scope === 'h'
     ? '🎉 No tienes nada para hoy ni atrasado.\nUsa /semana para ver lo que viene.'
     : '🎉 No tienes entregas en los próximos 7 días.'
-  return renderList(title, (data ?? []) as unknown as TodoRow[], scope, empty)
+  const view = renderList(title, (data ?? []) as unknown as TodoRow[], scope, empty)
+  // En /semana también se ve cuánto llevas gastado, si usas los gastos
+  if (scope === 'w') {
+    const spending = await weekSpendingSummary(profileId)
+    if (spending.total > 0 || spending.budget !== null) view.text += `\n\n💸 ${spending.line}`
+  }
+  return view
 }
 
 async function renderQuestion(profileId: string, question: ExtractedQuestion, categories: CategoryRef[]): Promise<ListView> {
@@ -1039,11 +1072,8 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
 - intent "study" si pregunta por el CONTENIDO de lo que estudia: "¿qué es una derivada?", "explícame el tema 3", "resúmeme el PDF de historia". Las preguntas sobre sus tareas o fechas son "question".`
     : ''
   const today = localDay(new Date())
-  const expenseBlock = allowQuestions
-    ? `\n\nDías pasados (para gastos y preguntas de gasto; la semana empieza el lunes ${weekStart(today)}, el mes el ${today.slice(0, 7)}-01):\n${pastDaysCalendar(14)}`
-    : ''
-  const expenseShape = allowQuestions
-    ? `,
+  const expenseBlock = `\n\nDías pasados (para gastos y preguntas de gasto; la semana empieza el lunes ${weekStart(today)}, el mes el ${today.slice(0, 7)}-01):\n${pastDaysCalendar(14)}`
+  const expenseShape = `,
   "expenses": [
     {
       "amount": número (4,50 → 4.5),
@@ -1051,16 +1081,21 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
       "description": "en qué, corto, sin el importe (p. ej. «almuerzo», «taxi a la universidad»)",
       "date": "YYYY-MM-DD de los días pasados si dice cuándo, o null si fue hoy"
     }
-  ],
+  ]` + (allowQuestions ? `,
+  "budget": { "weekly": número, o null si quiere quitar el presupuesto },
   "spending": {
     "from": "YYYY-MM-DD o null",
     "to": "YYYY-MM-DD o null",
     "category": "${EXPENSE_CATEGORIES.join(' | ')} o null",
     "label": "resumen corto, p. ej. «Esta semana» o «Comida este mes»"
-  }`
-    : ''
+  }` : '')
+  const receiptRule = allowQuestions
+    ? ''
+    : `
+- intent "expenses" si la imagen es un ticket, factura o comprobante de pago: UN solo gasto con el TOTAL pagado, description = nombre de la tienda o lo comprado, date = fecha del ticket si está en los días pasados (si no, null). Categoría según lo comprado: comida (restaurante, café, supermercado), transporte (gasolina, taxi), universidad (copias, libros, materiales), compras (ropa, tecnología, hogar), ocio (cine, salidas, juegos), otros.`
   const expenseRule = allowQuestions
     ? `
+- intent "budget" si fija su presupuesto semanal de gastos: "mi presupuesto es 40 a la semana" (weekly = 40), "quita el presupuesto" (weekly = null).
 - intent "expenses" si cuenta un dinero que YA gastó o pagó, con su importe: "gasté 4,50 en almuerzo", "12 de taxi", "pagué 30 de la matrícula". Un gasto por cada importe, máximo ${MAX_EXPENSES_PER_MESSAGE}. Algo que tiene que pagar en el futuro ("pagar la matrícula el viernes") es una tarea.
 - Categorías de gasto: comida (comidas, cafés, supermercado), transporte (bus, taxi, gasolina), universidad (matrícula, copias, libros, materiales), compras (ropa, tecnología, cosas para casa), ocio (salidas, cine, juegos, suscripciones), otros.
 - intent "spending" si pregunta cuánto ha gastado: "¿cuánto llevo esta semana?" (from = lunes de esta semana, to = hoy), "¿cuánto gasté en comida este mes?" (category, from = día 1 del mes), "¿cuánto gasté ayer?" (from = to = ayer).`
@@ -1090,7 +1125,7 @@ ${sourceBlock}
 
 Devuelve este JSON:
 {
-  "intent": "tasks"${allowQuestions ? ' | "question" | "expenses" | "spending"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
+  "intent": "tasks" | "expenses"${allowQuestions ? ' | "question" | "spending" | "budget"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
   "tasks": [
     {
       "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
@@ -1103,7 +1138,7 @@ Devuelve este JSON:
 }
 
 Reglas:
-- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}${expenseRule}
+- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}${expenseRule}${receiptRule}
 - intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
 - Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
 - Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
@@ -1170,8 +1205,8 @@ async function extractFromText(source: string, categories: CategoryRef[], docume
 
 async function extractFromImage(image: Blob, mimeType: string, caption: string, categories: CategoryRef[]): Promise<Extraction> {
   const sourceBlock = [
-    'Imagen adjunta: una foto que ha enviado el estudiante (pizarra, programa de la asignatura, calendario, enunciado…).',
-    'Saca de ella las entregas, exámenes y actividades con fecha. Ignora lo que no sea una tarea.',
+    'Imagen adjunta: una foto que ha enviado el estudiante (pizarra, programa de la asignatura, calendario, enunciado, o un ticket de compra).',
+    'Si es un ticket o factura, apúntalo como gasto. Si no, saca las entregas, exámenes y actividades con fecha e ignora lo que no sea una tarea.',
     caption ? `Nota del estudiante sobre la foto: """${caption}"""` : ''
   ].filter(Boolean).join('\n')
 
@@ -1213,7 +1248,14 @@ function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryR
 
   if (raw.intent === 'other') return { intent: 'other' }
 
-  if (raw.intent === 'expenses' && allowQuestions && Array.isArray(raw.expenses)) {
+  if (raw.intent === 'budget' && allowQuestions) {
+    const b = (raw.budget && typeof raw.budget === 'object' ? raw.budget : {}) as Record<string, unknown>
+    const weekly = parseAmount(b.weekly)
+    // Solo se quita el presupuesto si lo pide de forma explícita (weekly: null)
+    if (weekly !== null || b.weekly === null) return { intent: 'budget', weekly }
+  }
+
+  if (raw.intent === 'expenses' && Array.isArray(raw.expenses)) {
     const expenses: ExtractedExpense[] = []
     for (const item of raw.expenses.slice(0, MAX_EXPENSES_PER_MESSAGE)) {
       if (!item || typeof item !== 'object') continue
@@ -2004,10 +2046,42 @@ async function sumExpenses(profileId: string, fromDay: string, toDay: string): P
   return (data ?? []).reduce((total, row) => total + Number(row.amount), 0)
 }
 
-async function weekTotalLine(profileId: string): Promise<string> {
+async function getWeeklyBudget(profileId: string): Promise<number | null> {
+  const { data } = await supabase.from('profiles').select('weekly_budget').eq('id', profileId).maybeSingle()
+  return data?.weekly_budget != null ? Number(data.weekly_budget) : null
+}
+
+// «Esta semana llevas $23.40 de $40.00 (59 %)» y, desde el 80 %, el aviso
+async function weekSpendingSummary(profileId: string): Promise<{ total: number; budget: number | null; line: string }> {
   const today = localDay(new Date())
-  const total = await sumExpenses(profileId, weekStart(today), today)
-  return `Esta semana llevas <b>${money(total)}</b>.`
+  const [total, budget] = await Promise.all([sumExpenses(profileId, weekStart(today), today), getWeeklyBudget(profileId)])
+  if (budget === null) return { total, budget, line: `Esta semana llevas <b>${money(total)}</b>.` }
+  const percent = Math.round((total / budget) * 100)
+  let line = `Esta semana llevas <b>${money(total)}</b> de ${money(budget)} (${percent} %).`
+  if (total > budget) line += `\n🚨 Te pasaste del presupuesto por ${money(total - budget)}.`
+  else if (percent >= 80) line += `\n⚠️ Te quedan ${money(budget - total)} para el resto de la semana.`
+  return { total, budget, line }
+}
+
+async function weekTotalLine(profileId: string): Promise<string> {
+  return (await weekSpendingSummary(profileId)).line
+}
+
+async function budgetStatusText(profileId: string): Promise<string> {
+  const summary = await weekSpendingSummary(profileId)
+  if (summary.budget === null) {
+    return `💰 No tienes presupuesto semanal.\n${summary.line}\n\nPonlo con <code>/presupuesto 40</code> y te aviso al llegar al 80 %.`
+  }
+  return `💰 <b>Presupuesto semanal:</b> ${money(summary.budget)}\n${summary.line}\n\nCámbialo con <code>/presupuesto 50</code> o quítalo con <code>/presupuesto quitar</code>.`
+}
+
+async function setWeeklyBudget(profileId: string, amount: number | null): Promise<string> {
+  const { error } = await supabase.from('profiles').update({ weekly_budget: amount }).eq('id', profileId)
+  if (error) throw error
+  const summary = await weekSpendingSummary(profileId)
+  return amount === null
+    ? `🗑️ Quité tu presupuesto semanal.\n${summary.line}`
+    : `💰 <b>Presupuesto semanal: ${money(amount)}</b>\n${summary.line}\n\nTe aviso cuando llegues al 80 %.`
 }
 
 function expenseCardText(expense: ExpenseRow, state: 'created' | 'open' | 'updated' | 'pick-category', weekLine?: string): string {
@@ -2289,7 +2363,9 @@ async function renderWeeklySpending(profileId: string, scope: 'semana' | 'mes'):
   const comparison = lastWeek > 0
     ? `La semana pasada, a estas alturas, llevabas ${money(lastWeek)}.`
     : 'La semana pasada no apuntaste gastos hasta este día.'
-  return `${text}\n\n${comparison}\n<code>/gastos mes</code> para ver el mes.`
+  const budget = await weekSpendingSummary(profileId)
+  const budgetLine = budget.budget !== null ? `\n\n💰 ${budget.line}` : ''
+  return `${text}${budgetLine}\n\n${comparison}\n<code>/gastos mes</code> para ver el mes.`
 }
 
 // "2026-12-04 viernes (hoy)" hacia atrás: los gastos suelen ser de hoy o días pasados
