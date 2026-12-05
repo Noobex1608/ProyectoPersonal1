@@ -1,27 +1,28 @@
 /**
  * Composable para gestión del Modo Estudio
- * Sistema de respaldo: Groq (primario) → Ollama (fallback)
+ * Sistema de respaldo: Groq (primario) → Gemini (fallback). Ambos pasan por
+ * la Edge Function `ai-proxy`, que aplica el límite diario por usuario.
  */
 
 import { ref } from 'vue'
-import { 
-  studyTopicWithOllama,
-  generateExamWithOllama,
-  analyzePDFWithOllama,
-  answerQuestionWithOllama,
-  generateOllamaEmbedding
-} from '@/services/ollama'
 import {
   studyTopicWithGroq,
   generateMindMapWithGroq,
   generateExamWithGroq,
+  analyzePDFWithGroq,
+  answerQuestionWithGroq,
   GroqError
 } from '@/services/groq'
 import { 
   splitTextIntoChunks,
-  searchEducationalResources
+  searchEducationalResources,
+  studyTopic as studyTopicWithGemini,
+  generateExamFromContent as generateExamWithGemini,
+  analyzePDFWithRAG,
+  answerQuestionWithRAG,
+  generateEmbedding
 } from '@/services/gemini'
-import { generateMindMap } from '@/services/mindmap'
+import { AIDailyLimitError } from '@/services/aiProxy'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 
@@ -102,6 +103,27 @@ export interface PomodoroSession {
   sessionCount: number
 }
 
+/**
+ * Ejecuta la llamada principal (Gemini) y, si falla, la de respaldo (Groq).
+ * Si el usuario llegó a su límite diario no se intenta el respaldo: comparten cupo.
+ */
+async function withGroqFallback<T>(primary: () => Promise<T>, fallback: () => Promise<T>, task: string): Promise<T> {
+  try {
+    return await primary()
+  } catch (geminiError) {
+    if (geminiError instanceof AIDailyLimitError) throw geminiError
+    console.warn(`⚠️ Gemini falló al ${task}, usando Groq como respaldo...`, geminiError)
+    try {
+      return await fallback()
+    } catch (groqError) {
+      if (groqError instanceof AIDailyLimitError) throw groqError
+      console.error(`❌ Gemini y Groq fallaron al ${task}:`, groqError)
+      // Se muestra el error de Gemini: suele ser el más descriptivo (p. ej. cuota)
+      throw geminiError
+    }
+  }
+}
+
 export function useStudyMode() {
   const authStore = useAuthStore()
 
@@ -125,7 +147,7 @@ export function useStudyMode() {
   const educationalResources = ref<EducationalResources | null>(null)
   const currentMindMap = ref<string | null>(null)
   const currentMindMapImage = ref<string | null>(null) // Para imágenes de Gemini Imagen
-  const mindMapService = ref<'groq' | 'ollama' | null>(null) // Rastrear servicio usado
+  const mindMapService = ref<'groq' | null>(null) // Rastrear servicio usado
   
   // Pomodoro
   const pomodoroSession = ref<PomodoroSession>({
@@ -139,7 +161,7 @@ export function useStudyMode() {
 
   /**
    * Estudiar un tema libre con respaldo automático
-   * Intenta con Groq primero, si falla usa Ollama local
+   * Intenta con Groq primero; si falla, usa Gemini
    */
   async function studyFreeTopic(topic: string): Promise<void> {
     loadingFreeStudy.value = true
@@ -153,22 +175,24 @@ export function useStudyMode() {
       console.log('✅ Generado con Groq exitosamente')
       freeStudyContent.value = result
     } catch (groqError) {
-      // Si falla Groq, usar Ollama como respaldo
+      if (groqError instanceof AIDailyLimitError) {
+        errorFreeStudy.value = groqError.message
+        return
+      }
+      // Si falla Groq, usar Gemini como respaldo
       if (groqError instanceof GroqError && groqError.isRateLimitError) {
-        console.warn('⚠️ Límite de Groq alcanzado, cambiando a Ollama...')
+        console.warn('⚠️ Límite de Groq alcanzado, cambiando a Gemini...')
       } else {
-        console.warn('⚠️ Error con Groq, cambiando a Ollama...', groqError)
+        console.warn('⚠️ Error con Groq, cambiando a Gemini...', groqError)
       }
       
       try {
-        const result = await studyTopicWithOllama(topic)
-        console.log('✅ Generado con Ollama (respaldo)')
-        freeStudyContent.value = result
-      } catch (ollamaError) {
-        errorFreeStudy.value = ollamaError instanceof Error 
-          ? ollamaError.message 
+        freeStudyContent.value = await studyTopicWithGemini(topic)
+      } catch (geminiError) {
+        errorFreeStudy.value = geminiError instanceof Error 
+          ? geminiError.message 
           : 'Error al estudiar el tema'
-        console.error('❌ Error con ambos servicios:', ollamaError)
+        console.error('❌ Error con ambos servicios:', geminiError)
       }
     } finally {
       loadingFreeStudy.value = false
@@ -191,10 +215,14 @@ export function useStudyMode() {
       const chunks = splitTextIntoChunks(extractedText, 1000, 200)
       console.log(`📄 Texto dividido en ${chunks.length} chunks`)
 
-      // 2. Generar análisis preliminar (solo con muestra) usando Ollama
-      const analysis = await analyzePDFWithOllama(chunks, file.name)
+      // 2. Generar análisis preliminar (solo con muestra): Gemini y, si falla, Groq
+      const analysis = await withGroqFallback(
+        () => analyzePDFWithRAG(chunks, file.name),
+        () => analyzePDFWithGroq(chunks, file.name),
+        'analizar el PDF'
+      )
       
-      // Limpiar asteriscos de los datos que vienen de Ollama
+      // Limpiar asteriscos (negritas en Markdown) de los datos del modelo
       const cleanMainTopics = analysis.mainTopics?.map((topic: string) => 
         topic.replace(/\*\*/g, '').trim()
       ) || []
@@ -309,8 +337,8 @@ export function useStudyMode() {
         }
       }
 
-      // 5. Generar embeddings y guardar chunks (en background) usando Ollama
-      console.log('🧠 Generando embeddings de chunks con Ollama...')
+      // 5. Generar embeddings y guardar chunks (en background) usando Gemini
+      console.log('🧠 Generando embeddings de chunks...')
       
       // Procesar chunks en lotes pequeños
       const batchSize = 5
@@ -321,7 +349,7 @@ export function useStudyMode() {
           batch.map(async (chunk, localIndex) => {
             try {
               const chunkIndex = i + localIndex
-              const embedding = await generateOllamaEmbedding(chunk)
+              const embedding = await generateEmbedding(chunk)
               
               if (authStore.user) {
                 await supabase.from('pdf_chunks').insert({
@@ -358,7 +386,7 @@ export function useStudyMode() {
   }
 
   /**
-   * Generar examen basado en contenido usando Groq con fallback a Ollama
+   * Generar examen basado en contenido usando Groq con respaldo en Gemini
    */
   async function generateExam(params: {
     topic: string
@@ -385,17 +413,18 @@ export function useStudyMode() {
         })
         console.log('✓ Examen generado con Groq')
       } catch (groqError) {
-        console.warn('Groq falló, usando Ollama como respaldo:', groqError)
-        usedService = 'Ollama'
+        if (groqError instanceof AIDailyLimitError) throw groqError
+        console.warn('Groq falló, usando Gemini como respaldo:', groqError)
+        usedService = 'Gemini'
         
-        // Intento 2: Fallback a Ollama (local)
-        exam = await generateExamWithOllama({
+        // Intento 2: respaldo con Gemini
+        exam = await generateExamWithGemini({
           topic: params.topic,
           content: params.content,
           difficulty: params.difficulty || 'medium',
           questionCount: params.questionCount || 10
         })
-        console.log('✓ Examen generado con Ollama (respaldo)')
+        console.log('✓ Examen generado con Gemini (respaldo)')
       }
 
       currentExam.value = {
@@ -683,7 +712,7 @@ export function useStudyMode() {
   }
 
   /**
-   * Hacer una pregunta específica sobre el PDF usando RAG con Ollama
+   * Hacer una pregunta específica sobre el PDF usando RAG con Gemini
    * Busca los chunks relevantes y genera respuesta contextualizada
    */
   async function askQuestionAboutPDF(
@@ -695,8 +724,8 @@ export function useStudyMode() {
     }
 
     try {
-      // 1. Generar embedding de la pregunta usando Ollama
-      const questionEmbedding = await generateOllamaEmbedding(question)
+      // 1. Generar embedding de la pregunta (mismo modelo que los chunks)
+      const questionEmbedding = await generateEmbedding(question)
 
       // 2. Buscar chunks relevantes usando pgvector
       const { data: relevantChunks, error } = await supabase.rpc(
@@ -719,8 +748,12 @@ export function useStudyMode() {
         return 'No encontré información relevante en el PDF para responder esa pregunta. Intenta reformular la pregunta o pregunta sobre otro tema del documento.'
       }
 
-      // 3. Generar respuesta usando Ollama con los chunks relevantes
-      const answer = await answerQuestionWithOllama(question, relevantChunks)
+      // 3. Generar respuesta con los chunks relevantes
+      const answer = await withGroqFallback(
+        () => answerQuestionWithRAG(question, relevantChunks),
+        () => answerQuestionWithGroq(question, relevantChunks),
+        'responder la pregunta'
+      )
       
       return answer
     } catch (err) {
@@ -820,7 +853,7 @@ export function useStudyMode() {
     pomodoroSession.value.sessionCount = 0
   }
 /**
-   * Sistema de 3 niveles: Gemini Imagen → Groq → Ollama/Python
+   * Genera el código Mermaid con Groq
    */
   async function generateMindMapFromFreeStudy(topic: string): Promise<void> {
     if (!freeStudyContent.value) return
@@ -831,36 +864,13 @@ export function useStudyMode() {
     currentMindMap.value = null
     
     try {
-      // NIVEL 1: Intentar con Groq (genera código Mermaid)
-      try {
-        console.log('🗺️ Nivel 1: Generando código Mermaid con Groq...')
-        const mermaidCode = await generateMindMapWithGroq(topic, 'medium')
-        console.log('✅ Código generado con Groq')
-        currentMindMap.value = mermaidCode
-        mindMapService.value = 'groq'
-        return
-      } catch (groqError) {
-        if (groqError instanceof GroqError && groqError.isRateLimitError) {
-          console.warn('⚠️ Límite de Groq alcanzado, usando Ollama local...')
-        } else {
-          console.warn('⚠️ Error con Groq, usando Ollama local...', groqError)
-        }
-      }
-      
-      // NIVEL 2: Respaldo con Python/Ollama (local, sin límites)
-      console.log('🐳 Nivel 2: Generando con Ollama local (Python)...')
-      const mermaidCode = await generateMindMap({
-        topic: topic,
-        detail_level: 'medium'
-      })
-      console.log('✅ Código generado con Ollama (respaldo local)')
-      currentMindMap.value = mermaidCode
-      mindMapService.value = 'ollama'
+      currentMindMap.value = await generateMindMapWithGroq(topic, 'medium')
+      mindMapService.value = 'groq'
     } catch (error) {
       errorMindMap.value = error instanceof Error 
         ? error.message 
-        : 'Error: Todos los servicios fallaron'
-      console.error('❌ Error con todos los servicios:', error)
+        : 'No se pudo generar el mapa mental'
+      console.error('❌ Error generando el mapa mental:', error)
     } finally {
       loadingMindMap.value = false
     }
@@ -868,7 +878,7 @@ export function useStudyMode() {
 
   /**
    * Generar mapa mental desde análisis de PDF
-   * Intenta con Groq primero, si falla usa el servicio Python con Ollama
+   * Genera el código Mermaid con Groq
    */
   async function generateMindMapFromPDF(): Promise<void> {
     if (!pdfAnalysis.value) return
@@ -880,34 +890,14 @@ export function useStudyMode() {
       // Crear un tema más específico para el PDF
       const topic = pdfAnalysis.value.fileName.replace('.pdf', '')
       
-      // Intentar primero con Groq
-      console.log('🗺️ Generando mapa mental con Groq...')
-      const mermaidCode = await generateMindMapWithGroq(topic, 'detailed')
-      console.log('✅ Mapa generado con Groq')
-      currentMindMap.value = mermaidCode
-    } catch (groqError) {
-      // Si falla Groq, usar servicio Python con Ollama
-      if (groqError instanceof GroqError && groqError.isRateLimitError) {
-        console.warn('⚠️ Límite de Groq alcanzado, usando servicio Python...')
-      } else {
-        console.warn('⚠️ Error con Groq, usando servicio Python...', groqError)
-      }
-      
-      try {
-        currentMindMapImage.value = null
-        const topic = `${pdfAnalysis.value.fileName}: ${pdfAnalysis.value.summary}`
-        const mermaidCode = await generateMindMap({
-          topic: topic,
-          detail_level: 'detailed'
-        })
-        console.log('✅ Mapa generado con Python/Ollama (respaldo)')
-        currentMindMap.value = mermaidCode
-      } catch (pythonError) {
-        errorMindMap.value = pythonError instanceof Error 
-          ? pythonError.message 
-          : 'Error al generar mapa mental'
-        console.error('❌ Error con ambos servicios:', pythonError)
-      }
+      currentMindMapImage.value = null
+      currentMindMap.value = await generateMindMapWithGroq(topic, 'detailed')
+      mindMapService.value = 'groq'
+    } catch (error) {
+      errorMindMap.value = error instanceof Error 
+        ? error.message 
+        : 'No se pudo generar el mapa mental'
+      console.error('❌ Error generando el mapa mental:', error)
     } finally {
       loadingMindMap.value = false
     }

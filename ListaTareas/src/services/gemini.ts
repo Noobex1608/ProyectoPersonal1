@@ -1,4 +1,4 @@
-import { geminiGenerateContent, geminiEmbedContent } from './aiProxy'
+import { geminiGenerateContent, geminiEmbedContent, AIDailyLimitError } from './aiProxy'
 
 /**
  * Cliente mínimo de Gemini que pasa por la Edge Function `ai-proxy`.
@@ -119,6 +119,7 @@ export async function askGemini(
 
     return text
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error calling Gemini:', error)
     throw error
   }
@@ -160,6 +161,7 @@ export async function askGeminiWithChat(
 
     return text
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error calling Gemini with chat:', error)
     throw error
   }
@@ -191,6 +193,7 @@ export function parseGeminiResponse(text: string): GeminiTaskAction | null {
     console.log('JSON encontrado pero no es una acción válida:', parsed)
     return null
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error parseando respuesta de Gemini:', error)
     console.log('Texto recibido:', text)
     return null
@@ -445,6 +448,7 @@ INSTRUCCIONES:
       examples: []
     }
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error estudiando tema:', error)
     throw new Error('No se pudo obtener explicación del tema')
   }
@@ -497,6 +501,7 @@ INSTRUCCIONES:
     
     throw new Error('No se pudo analizar el PDF correctamente')
   } catch (error: any) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error analizando PDF:', error)
     
     // Manejo específico de errores de cuota
@@ -597,6 +602,7 @@ INSTRUCCIONES PARA GENERAR PREGUNTAS:
     
     throw new Error('No se pudo generar el examen correctamente')
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error generando examen:', error)
     throw new Error('No se pudo generar el examen')
   }
@@ -664,6 +670,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     
     return embedding.values
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error generando embedding:', error)
     throw new Error('No se pudo generar el embedding del texto')
   }
@@ -725,6 +732,7 @@ INSTRUCCIONES:
     
     throw new Error('No se pudo analizar el PDF correctamente')
   } catch (error: any) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error analizando PDF con RAG:', error)
     
     // Manejo específico de errores de cuota
@@ -784,6 +792,7 @@ INSTRUCCIONES:
     
     return response.text()
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error respondiendo pregunta con RAG:', error)
     throw new Error('No se pudo generar la respuesta')
   }
@@ -847,6 +856,7 @@ IMPORTANTE:
     
     throw new Error('No se pudo parsear la respuesta de recursos')
   } catch (error) {
+    if (error instanceof AIDailyLimitError) throw error
     console.error('Error buscando recursos educativos:', error)
     throw new Error('No se pudieron obtener recursos educativos')
   }

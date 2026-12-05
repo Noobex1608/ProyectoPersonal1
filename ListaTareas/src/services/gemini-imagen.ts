@@ -3,7 +3,7 @@
  * Generación de imágenes de mapas mentales
  */
 
-import { geminiGenerateContent, AIProxyError } from './aiProxy'
+import { geminiGenerateContent, AIProxyError, AIDailyLimitError } from './aiProxy'
 
 export class ImagenError extends Error {
   statusCode?: number
@@ -111,6 +111,7 @@ Requisitos:
     throw new ImagenError('No se encontró datos de imagen en la respuesta')
 
   } catch (error: any) {
+    if (error instanceof AIDailyLimitError) throw error
     // Detectar error de límite de cuota
     if ((error instanceof AIProxyError && error.status === 429) || error?.message?.includes('429') || error?.message?.toLowerCase().includes('quota')) {
       throw new ImagenError(

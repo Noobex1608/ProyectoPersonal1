@@ -66,7 +66,7 @@ interface Props {
   imageUrl?: string
   loading?: boolean
   error?: string | null
-  service?: 'groq' | 'ollama' | null
+  service?: 'groq' | null
 }
 
 const props = defineProps<Props>()
@@ -83,7 +83,6 @@ let panzoomInstance: any = null
 
 const serviceBadgeText = computed(() => {
   if (props.service === 'groq') return 'Hecho con Groq'
-  if (props.service === 'ollama') return 'Hecho con Ollama local'
   return ''
 })
 

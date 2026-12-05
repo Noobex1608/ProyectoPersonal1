@@ -25,6 +25,7 @@
  * APP_TIMEZONE (opcional, por defecto UTC), APP_URL (opcional).
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { consumeAIQuota, DAILY_LIMIT_MESSAGE } from '../_shared/quota.ts'
 
 const TELEGRAM_BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? ''
 const TELEGRAM_WEBHOOK_SECRET = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? ''
@@ -453,6 +454,8 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (!(await aiAllowed(chatId, profileId))) return
+
   const categories = await listCategories(profileId)
   let extraction: Extraction
   let progressId: number | null
@@ -543,6 +546,16 @@ async function handleMessage(message: TelegramMessage) {
   } else {
     await editOrSend(chatId, progressId, batchText(created), batchKeyboard(created))
   }
+}
+
+// Límite diario de IA compartido con la web: avisa al usuario si ya lo alcanzó
+async function aiAllowed(chatId: number, profileId: string): Promise<boolean> {
+  const quota = await consumeAIQuota(profileId)
+  if (quota.allowed) return true
+  await sendTelegramMessage(chatId, `⏳ ${DAILY_LIMIT_MESSAGE}
+
+Comandos como /hoy, /semana, /gastos y /apuntes siguen funcionando.`)
+  return false
 }
 
 // Foto de Telegram (la mayor que no pase del límite) o imagen enviada como archivo
@@ -1517,6 +1530,7 @@ function cardTaskFrom(reply?: TelegramMessage): string | null {
 }
 
 async function applyNaturalEdit(chatId: number, profileId: string, id: string, instruction: string) {
+  if (!(await aiAllowed(chatId, profileId))) return
   const task = await loadOwnedTask(id, profileId)
   if (!task) {
     await sendTelegramMessage(chatId, '🗑️ Esa tarea ya no existe.')
@@ -1629,6 +1643,7 @@ async function listDocuments(profileId: string): Promise<DocumentRef[]> {
 }
 
 async function handlePdf(chatId: number, profileId: string, doc: TelegramDocument, caption: string) {
+  if (!(await aiAllowed(chatId, profileId))) return
   if (!GEMINI_API_KEY) {
     await sendTelegramMessage(chatId, '📄 Todavía no puedo leer PDFs.')
     return
@@ -1813,6 +1828,7 @@ Devuelve este JSON: { "answer": "la respuesta", "found": true o false, "sources"
 // ── Quiz con encuestas de Telegram ───────────────────────────────────────
 
 async function runQuiz(chatId: number, profileId: string, request: { topic: string | null; document_id: string | null }) {
+  if (!(await aiAllowed(chatId, profileId))) return
   const documents = await listDocuments(profileId)
   let doc = request.document_id ? documents.find(d => d.id === request.document_id) ?? null : null
   // Sin documento ni tema, se repasa el último PDF
@@ -2231,6 +2247,7 @@ function cardExpenseFrom(reply?: TelegramMessage): string | null {
 }
 
 async function applyExpenseEdit(chatId: number, profileId: string, id: string, instruction: string) {
+  if (!(await aiAllowed(chatId, profileId))) return
   const expense = await loadOwnedExpense(id, profileId)
   if (!expense) {
     await sendTelegramMessage(chatId, '🗑️ Ese gasto ya no existe.')

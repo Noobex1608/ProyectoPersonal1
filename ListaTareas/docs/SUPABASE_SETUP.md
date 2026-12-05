@@ -46,7 +46,16 @@ npx supabase secrets set \
 
 Opcionales:
 - `GEMINI_MODEL` cambia el modelo que usa `ai-tutor` (por defecto `gemini-2.5-flash`).
-- `APP_TIMEZONE` es la zona horaria en que `telegram-reminders` muestra las fechas límite (por ejemplo `America/Bogota`; por defecto `UTC`).
+- `APP_TIMEZONE` es la zona horaria en que `telegram-reminders` muestra las fechas límite y en la que se reinicia el límite diario de IA (por ejemplo `America/Bogota`; por defecto `UTC`).
+- `ALLOWED_ORIGINS` limita qué webs pueden llamar a `ai-proxy`, `ai-tutor` y `sync-moodle` desde el navegador, separadas por comas (por ejemplo `https://<tu-app>.vercel.app`). `localhost` siempre se acepta. **Configúralo en producción**: sin él se acepta cualquier origen.
+- `AI_DAILY_LIMIT` es el número de peticiones de IA (texto e imagen) por usuario y día; por defecto `60`. Lo comparten la web, el tutor y el bot de Telegram (en el bot cuenta un mensaje).
+- `AI_DAILY_EMBED_LIMIT` es el número de embeddings por usuario y día; por defecto `1500`. Cada PDF del Modo Estudio genera uno por fragmento de unas 1000 letras.
+
+El consumo se guarda en la tabla `ai_usage` (migración `20261205000000_ai_daily_quota.sql`). Para ver quién usa más IA hoy:
+
+```sql
+SELECT user_id, kind, calls FROM ai_usage WHERE day = current_date ORDER BY calls DESC;
+```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase automáticamente.
 

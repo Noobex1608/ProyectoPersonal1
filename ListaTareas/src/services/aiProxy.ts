@@ -19,6 +19,18 @@ export class AIProxyError extends Error {
   }
 }
 
+/** El usuario llegó a su límite diario de IA (lo impone la Edge Function). */
+export class AIDailyLimitError extends AIProxyError {
+  constructor(message: string, data: any) {
+    super(message, 429, data)
+    this.name = 'AIDailyLimitError'
+  }
+}
+
+export function isDailyLimitError(error: unknown): error is AIDailyLimitError {
+  return error instanceof AIDailyLimitError
+}
+
 export async function callAIProxy<T = any>(payload: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) {
@@ -38,6 +50,12 @@ export async function callAIProxy<T = any>(payload: Record<string, unknown>): Pr
   const data = await response.json().catch(() => ({}))
 
   if (!response.ok) {
+    if (response.status === 429 && data?.code === 'daily_limit') {
+      throw new AIDailyLimitError(
+        typeof data.error === 'string' ? data.error : 'Llegaste al límite diario de uso de IA. Se reinicia mañana.',
+        data,
+      )
+    }
     const upstreamMessage = data?.error?.message || data?.error || response.statusText
     // Se incluye el código en el mensaje porque el código existente detecta "429" en error.message
     throw new AIProxyError(`[${response.status}] ${upstreamMessage}`, response.status, data)

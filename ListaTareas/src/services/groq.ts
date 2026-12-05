@@ -1,9 +1,9 @@
 /**
  * Servicio para Groq API
- * Más rápido que Ollama, con respaldo automático a Ollama si falla
+ * Modelo principal del Modo Estudio; Gemini actúa como respaldo (ambos vía ai-proxy)
  */
 
-import { callAIProxy, AIProxyError } from './aiProxy'
+import { callAIProxy, AIProxyError, AIDailyLimitError } from './aiProxy'
 
 const GROQ_MODEL = 'openai/gpt-oss-120b' // Groq retiró Llama 3.x en agosto de 2026
 
@@ -58,6 +58,7 @@ export async function generateWithGroq(
       temperature,
       max_tokens: 2000
     }).catch((error: unknown) => {
+      if (error instanceof AIDailyLimitError) throw error
       if (error instanceof AIProxyError) {
         // Detectar error de límite de cuota
         if (error.status === 429) {
@@ -75,7 +76,7 @@ export async function generateWithGroq(
     return data.choices[0].message.content
 
   } catch (error) {
-    if (error instanceof GroqError) {
+    if (error instanceof GroqError || error instanceof AIDailyLimitError) {
       throw error
     }
     
@@ -262,4 +263,63 @@ Responde SOLO con el JSON, sin bloques de código markdown.`
   }
   
   return exam
+}
+
+/**
+ * Análisis preliminar de un PDF con Groq (respaldo de analyzePDFWithRAG de Gemini).
+ * Devuelve la misma forma: { fileName, summary, mainTopics, keyConcepts, totalSections }.
+ */
+export async function analyzePDFWithGroq(chunks: string[], fileName: string): Promise<any> {
+  // Muestra representativa del inicio del documento, acotada para no gastar tokens de más
+  const sampleText = chunks.slice(0, 5).join('\n\n').substring(0, 6000)
+
+  const systemPrompt = `Eres un asistente educativo experto en análisis de documentos.
+Responde SOLO con un objeto JSON válido, sin texto adicional, con esta estructura EXACTA:
+{
+  "fileName": "nombre del archivo",
+  "summary": "resumen general del documento (2-3 párrafos)",
+  "mainTopics": ["tema 1", "tema 2", "tema 3"],
+  "keyConcepts": [{ "term": "concepto", "definition": "definición clara y concisa" }],
+  "totalSections": 0
+}`
+
+  const prompt = `ARCHIVO: ${fileName}
+TOTAL DE SECCIONES: ${chunks.length}
+
+MUESTRA DEL CONTENIDO:
+${sampleText}
+
+Identifica 3-6 temas principales y 5-8 conceptos clave con su definición.`
+
+  const response = await generateWithGroq(prompt, systemPrompt, 0.4)
+  const jsonMatch = response.match(/\{[\s\S]*\}/)
+  if (!jsonMatch) {
+    throw new GroqError('No se pudo analizar el PDF')
+  }
+
+  const analysis = JSON.parse(jsonMatch[0])
+  return { ...analysis, fileName, totalSections: chunks.length }
+}
+
+/**
+ * Responde una pregunta sobre un PDF a partir de los fragmentos relevantes
+ * (respaldo de answerQuestionWithRAG de Gemini).
+ */
+export async function answerQuestionWithGroq(
+  question: string,
+  relevantChunks: Array<{ content: string; similarity: number }>
+): Promise<string> {
+  const context = relevantChunks
+    .map((chunk, i) => `[Sección ${i + 1}] ${chunk.content}`)
+    .join('\n\n')
+
+  const systemPrompt = `Eres un tutor educativo. Responde basándote ÚNICAMENTE en el contexto proporcionado.
+Si el contexto no tiene información suficiente, dilo claramente. Usa un tono pedagógico y amigable.`
+
+  const prompt = `PREGUNTA: ${question}
+
+CONTEXTO RELEVANTE:
+${context}`
+
+  return generateWithGroq(prompt, systemPrompt, 0.5)
 }

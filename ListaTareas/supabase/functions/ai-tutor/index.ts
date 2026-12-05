@@ -12,10 +12,13 @@
  * - GEMINI_API_KEY: Clave API de Google Gemini
  * - SUPABASE_URL
  * - SUPABASE_SERVICE_ROLE_KEY
+ * Opcionales: ALLOWED_ORIGINS, AI_DAILY_LIMIT, APP_TIMEZONE
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { corsHeadersFor, isForbiddenOrigin } from '../_shared/cors.ts';
+import { consumeAIQuota, DAILY_LIMIT_MESSAGE } from '../_shared/quota.ts';
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') || '';
 // gemini-1.5-flash fue retirado; el modelo se puede cambiar con el secret GEMINI_MODEL
@@ -308,13 +311,15 @@ Responde SOLO con el objeto JSON.
   }
 }
 
-// Headers CORS
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
 serve(async (req) => {
+  const corsHeaders = corsHeadersFor(req);
+  if (req.method !== 'OPTIONS' && isForbiddenOrigin(req)) {
+    return new Response(JSON.stringify({ error: 'Origen no permitido' }), {
+      status: 403,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+
   // Manejar preflight request
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -370,6 +375,19 @@ serve(async (req) => {
       });
     }
     const user_id = user.id;
+
+    // Límite diario de IA por usuario (compartido con ai-proxy y el bot de Telegram)
+    const quota = await consumeAIQuota(user_id);
+    if (!quota.allowed) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: DAILY_LIMIT_MESSAGE,
+        code: 'daily_limit'
+      }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
 
     console.log(`🎓 AI Tutor request: ${action} for todo ${todo_id}`);
 

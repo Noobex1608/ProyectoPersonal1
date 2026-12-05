@@ -73,7 +73,11 @@ export function useAITutor() {
       });
 
       if (response.error) {
-        throw response.error;
+        // invoke() solo dice «non-2xx status code»: se lee el mensaje real del servidor
+        // (p. ej. el aviso de límite diario de IA)
+        const context = (response.error as { context?: Response }).context;
+        const body = context ? await context.json().catch(() => null) : null;
+        throw new Error(body?.error || response.error.message);
       }
 
       return response.data as TutorResponse;
