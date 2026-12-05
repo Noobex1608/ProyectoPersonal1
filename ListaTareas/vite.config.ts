@@ -25,9 +25,10 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
-      // El service worker nuevo se activa solo; no hay nada que confirmar
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // La versión nueva espera a que el usuario pulse «Actualizar» (UpdatePrompt.vue):
+      // recargar sola podría borrar lo que está escribiendo. El registro lo hace ese componente
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Apunta',

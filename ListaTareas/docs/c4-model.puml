@@ -85,7 +85,6 @@ Container_Boundary(spa, "Single Page Application - Vue 3") {
         Component(todoForm, "TodoForm", "Vue Component", "Formulario crear/editar tareas")
         Component(todoItem, "TodoItem", "Vue Component", "Visualización de tarea individual")
         Component(aiPanel, "AIAssistantPanel", "Vue Component", "Panel de asistente IA")
-        Component(chatbot, "ChatBot", "Vue Component", "Interfaz de chat con IA")
         Component(productivity, "ProductivityChart", "Vue Component", "Gráficos de productividad")
         Component(subtask, "SubtaskGenerator", "Vue Component", "Generador de subtareas con IA")
         Component(conflict, "ConflictDetector", "Vue Component", "Detector de conflictos de tiempo")
@@ -129,8 +128,6 @@ Rel(todos, todoForm, "Crea/Edita")
 Rel(todos, todoItem, "Lista")
 Rel(todoForm, usePriority, "Sugiere prioridad")
 Rel(todoForm, useSubtasks, "Genera subtareas")
-Rel(aiPanel, chatbot, "Contiene")
-Rel(chatbot, geminiService, "Consulta IA")
 Rel(composables, geminiService, "Usan IA")
 Rel(stores, supabaseClient, "CRUD datos")
 Rel(authStore, supabaseClient, "Autenticación")
@@ -241,41 +238,6 @@ Rel(edgeFunctions, postgres, "SQL")
 Rel(edgeFunctions, emailService, "HTTPS/REST")
 
 SHOW_LEGEND()
-@enduml
-
-@startuml C4_Sequence_CreateTask
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Sequence.puml
-
-title Secuencia: Crear Tarea con Asistente IA
-
-actor User as user
-participant "Vue SPA" as spa
-participant "ChatBot Component" as chat
-participant "Gemini Service" as gemini
-participant "Todos Store" as store
-participant "Supabase Client" as supabase
-database "PostgreSQL" as db
-
-user -> spa: Abre panel de IA
-spa -> chat: Renderiza ChatBot
-
-user -> chat: "Tengo que hacer la tarea de matemáticas para mañana, es urgente"
-chat -> gemini: askGemini(message, context)
-
-gemini -> gemini: Procesa con SYSTEM_PROMPT
-gemini --> chat: JSON { action: "create_task", task: {...} }
-
-chat -> chat: parseGeminiResponse(response)
-chat -> store: createTodo(taskData)
-
-store -> supabase: insert('todos', data)
-supabase -> db: INSERT INTO todos...
-db --> supabase: { id, title, priority, due_date, ... }
-supabase --> store: Todo creado
-
-store --> chat: { success: true, data: todo }
-chat --> user: "✅ He creado la tarea 'Hacer tarea de matemáticas' con prioridad urgente para mañana"
-
 @enduml
 
 @startuml C4_Sequence_Notification

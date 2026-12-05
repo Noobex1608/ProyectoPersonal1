@@ -13,7 +13,7 @@ import { SignalSlashIcon } from '@heroicons/vue/24/outline'
 
 /**
  * Franja bajo la cabecera mientras el dispositivo no tiene red. Va dentro de la
- * barra fija para no tapar el chat ni el Pomodoro de abajo.
+ * barra fija para no tapar el Pomodoro de abajo.
  */
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 const update = () => (online.value = navigator.onLine)

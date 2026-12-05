@@ -1,7 +1,6 @@
 <template>
   <div class="todos-view">
     <NavBar />
-    <ChatBot />
 
     <div class="layout">
       <main class="main">
@@ -130,7 +129,6 @@ import QuickAdd from '../components/todos/QuickAdd.vue'
 import TaskTimeline, { type EmptyState } from '../components/todos/TaskTimeline.vue'
 import ConfirmDialog from '../components/todos/ConfirmDialog.vue'
 import TodoForm from '../components/TodoForm.vue'
-import ChatBot from '../components/ChatBot.vue'
 import AIAssistantPanel from '../components/AIAssistantPanel.vue'
 import { groupByDue, groupCompleted, openTodosSummary, searchTodos, type TodoGroup } from '../utils/todoGroups'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'

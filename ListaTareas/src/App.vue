@@ -2,6 +2,7 @@
 import { useAuthStore } from './stores/auth'
 import ToastNotification from './components/ToastNotification.vue'
 import PomodoroDock from './components/PomodoroDock.vue'
+import UpdatePrompt from './components/UpdatePrompt.vue'
 
 // main.ts ya llama a authStore.initialize() antes de montar la app
 const authStore = useAuthStore()
@@ -16,6 +17,7 @@ const authStore = useAuthStore()
     </div>
     <PomodoroDock />
     <ToastNotification />
+    <UpdatePrompt />
   </div>
 </template>
 
