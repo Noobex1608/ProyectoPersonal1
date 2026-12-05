@@ -928,6 +928,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: 1rem;
+  padding-top: max(1rem, var(--safe-top));
   background: rgba(26, 28, 29, 0.45);
 }
 

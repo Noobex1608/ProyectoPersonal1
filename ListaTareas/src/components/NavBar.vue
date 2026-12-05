@@ -123,7 +123,7 @@ async function handleSignOut() {
   top: 0;
   z-index: 100;
   /* App instalada en Android/iOS: la página llega bajo la barra de estado */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top);
 }
 
 .nav-container {

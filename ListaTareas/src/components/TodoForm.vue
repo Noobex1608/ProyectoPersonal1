@@ -426,6 +426,7 @@ async function addTagByName(tagName: string) {
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
+  padding-top: max(1rem, var(--safe-top));
 }
 
 .todo-form {

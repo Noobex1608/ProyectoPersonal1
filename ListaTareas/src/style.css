@@ -8,6 +8,9 @@
 }
 
 :root {
+  /* Hueco de la barra de estado del sistema (app instalada) */
+  --safe-top: env(safe-area-inset-top, 0px);
+
   /* Paleta de colores principal */
   --color-tomato: #F06543;
   --color-white: #E8E9EB;
@@ -181,4 +184,9 @@ button:disabled {
   h1 { font-size: 2rem; }
   h2 { font-size: 1.5rem; }
   h3 { font-size: 1.25rem; }
+}
+
+/* Android instalada: si el sistema no informa el hueco, se reserva el alto típico de la barra */
+html.android-standalone {
+  --safe-top: max(env(safe-area-inset-top, 0px), 28px);
 }

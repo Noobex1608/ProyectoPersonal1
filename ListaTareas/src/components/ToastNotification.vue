@@ -64,7 +64,7 @@ const LABELS: Record<ToastType, string> = {
 <style scoped>
 .toast-region {
   position: fixed;
-  top: max(1rem, env(safe-area-inset-top));
+  top: max(1rem, calc(var(--safe-top) + 0.5rem));
   right: 1rem;
   z-index: 9999;
   width: min(380px, calc(100vw - 2rem));

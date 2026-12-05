@@ -8,6 +8,13 @@
     <meta name="theme-color" content="#F06543" />
     <meta name="description" content="Tareas, estudio y gastos de la universidad en un solo sitio." />
     <title>Apunta</title>
+    <script>
+      // Algunos Android (p. ej. Samsung con Android 15) dibujan la app instalada bajo la
+      // barra de estado sin informar safe-area-inset-top: style.css reserva ese hueco.
+      if (/Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches) {
+        document.documentElement.classList.add('android-standalone')
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

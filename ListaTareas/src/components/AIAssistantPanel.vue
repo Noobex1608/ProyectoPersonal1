@@ -267,6 +267,7 @@ defineExpose({ openMenu })
   z-index: 1000;
   display: flex;
   justify-content: flex-end;
+  padding-top: var(--safe-top);
   background: rgba(26, 28, 29, 0.4);
 }
 
