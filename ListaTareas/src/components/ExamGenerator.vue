@@ -183,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import { logger } from '@/utils/logger'
 import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
 import {
   ClockIcon,
@@ -245,7 +246,7 @@ const canSubmit = computed(() => {
 watch(() => props.exam, (newExam, oldExam) => {
   // Si el examen se vuelve null, limpiar todo
   if (!newExam && oldExam) {
-    console.log('Examen eliminado, limpiando estado')
+    logger.debug('Examen eliminado, limpiando estado')
     resetExam()
     cachedExam.value = null
     showExitModal.value = false
@@ -276,7 +277,7 @@ watch(() => props.exam, (newExam, oldExam) => {
 watch(() => props.preloadedResult, (newResult, oldResult) => {
   // Si el resultado se vuelve null, limpiar
   if (!newResult && oldResult) {
-    console.log('Resultado precargado eliminado, limpiando')
+    logger.debug('Resultado precargado eliminado, limpiando')
     resetExam()
     cachedExam.value = null
     return
@@ -347,7 +348,7 @@ function submitExam(force = false) {
 }
 
 function handleClose() {
-  console.log('handleClose llamado', {
+  logger.debug('handleClose llamado', {
     showResults: showResults.value,
     answersCount: Object.keys(answers.value).length,
     showExitModal: showExitModal.value
@@ -355,7 +356,7 @@ function handleClose() {
   
   // Si hay resultados (examen completado o viendo histórico), cerrar directamente
   if (showResults.value) {
-    console.log('Cerrando con resultados')
+    logger.debug('Cerrando con resultados')
     stopTimer()
     emit('close-exam')
     return
@@ -369,7 +370,7 @@ function handleClose() {
   }
   
   // Si no hay respuestas, cerrar directamente
-  console.log('Cerrando sin respuestas')
+  logger.debug('Cerrando sin respuestas')
   stopTimer()
   emit('close-exam')
 }

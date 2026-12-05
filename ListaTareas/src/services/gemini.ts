@@ -1,745 +1,156 @@
 import { geminiGenerateContent, geminiEmbedContent, AIDailyLimitError } from './aiProxy'
+import {
+  dailySummaryPrompt,
+  examPrompt,
+  expandTaskPrompt,
+  pdfAnalysisPrompt,
+  pdfQuestionPrompt,
+  priorityPrompt,
+  productivityPrompt,
+  resourcesPrompt,
+  studyTopicPrompt,
+  subtasksPrompt,
+  tagsPrompt,
+  timeConflictsPrompt,
+} from './prompts'
 
 /**
- * Cliente mínimo de Gemini que pasa por la Edge Function `ai-proxy`.
- * Mantiene la misma forma que el SDK (`getGenerativeModel().generateContent()`),
- * pero la clave de API nunca llega al navegador.
+ * Servicio de Gemini. Todas las llamadas pasan por la Edge Function `ai-proxy`,
+ * así que la clave de API nunca llega al navegador. Los textos de los prompts
+ * están en `prompts.ts`.
  */
-const genAI = {
-  getGenerativeModel({ model }: { model: string }) {
-    return {
-      async generateContent(prompt: string) {
-        const data = await geminiGenerateContent(model, prompt)
-        const parts: Array<{ text?: string }> = data?.candidates?.[0]?.content?.parts ?? []
-        const text = parts.map(part => part.text ?? '').join('')
-        return { response: { text: () => text } }
-      },
-      async embedContent(text: string) {
-        const data = await geminiEmbedContent(model, text)
-        return { embedding: { values: (data?.embedding?.values ?? []) as number[] } }
-      },
-    }
-  },
+
+const TEXT_MODEL = 'gemini-2.5-flash'
+const EMBEDDING_MODEL = 'gemini-embedding-001'
+
+/** Genera texto con Gemini y devuelve la respuesta tal cual. */
+async function generate(prompt: string): Promise<string> {
+  const data = await geminiGenerateContent(TEXT_MODEL, prompt)
+  const parts: Array<{ text?: string }> = data?.candidates?.[0]?.content?.parts ?? []
+  return parts.map(part => part.text ?? '').join('')
 }
 
-// Sistema de prompt para el asistente de tareas
-const SYSTEM_PROMPT = `Eres un asistente virtual inteligente para una aplicación de gestión de tareas.
-
-REGLA CRÍTICA: Si el usuario dice "tengo que hacer", "debo hacer", "necesito hacer", o similar, SIEMPRE debes crear una tarea en formato JSON.
-
-FORMATO DE RESPUESTA PARA CREAR TAREAS:
-Cuando el usuario quiera crear una tarea, responde SOLO con este JSON (sin texto adicional):
-{
-  "action": "create_task",
-  "task": {
-    "title": "título limpio de la tarea",
-    "priority": "urgent",
-    "due_date": "tomorrow"
-  }
+/** Extrae el primer objeto JSON de una respuesta, o `null` si no hay ninguno. */
+function extractJSON(text: string): any | null {
+  const match = text.match(/\{[\s\S]*\}/)
+  return match ? JSON.parse(match[0]) : null
 }
 
-REGLAS PARA CREAR TAREAS:
-- Si el mensaje incluye "tengo que", "debo", "necesito", "hacer", "crear", "agregar", "añadir" → CREAR TAREA
-- Prioridad: "urgent" si dice urgente/importante, "high" si dice alta/prioritaria, "low" si dice baja, sino "medium"
-- Fecha: "today" si dice hoy, "tomorrow" si dice mañana/pasado mañana, "null" si no especifica
-- Título: Extrae la acción principal sin palabras como "tengo que", "es urgente", etc.
-
-EJEMPLOS:
-Usuario: "Tengo que hacer una tarea de modelado es urgente para pasado mañana"
-Respuesta: {
-  "action": "create_task",
-  "task": {
-    "title": "Hacer tarea de modelado",
-    "priority": "urgent",
-    "due_date": "tomorrow"
-  }
+/** Genera y devuelve el JSON de la respuesta; lanza `errorMessage` si no viene JSON. */
+async function generateJSON(prompt: string, errorMessage: string): Promise<any> {
+  const parsed = extractJSON(await generate(prompt))
+  if (parsed === null) throw new Error(errorMessage)
+  return parsed
 }
 
-Usuario: "Necesito comprar leche hoy"
-Respuesta: {
-  "action": "create_task",
-  "task": {
-    "title": "Comprar leche",
-    "priority": "medium",
-    "due_date": "today"
-  }
-}
-
-Usuario: "Crear tarea: llamar al doctor"
-Respuesta: {
-  "action": "create_task",
-  "task": {
-    "title": "Llamar al doctor",
-    "priority": "medium",
-    "due_date": "null"
-  }
-}
-
-SOLO RESPONDE CON TEXTO NORMAL SI:
-- El usuario pregunta sobre sus tareas (¿qué tareas tengo?, ¿cuáles son urgentes?, etc.)
-- El usuario pide ayuda o información
-- El usuario conversa sin pedir crear nada`
-
-export interface GeminiTaskAction {
-  action: 'create_task'
-  task: {
-    title: string
-    priority: 'low' | 'medium' | 'high' | 'urgent'
-    due_date: 'today' | 'tomorrow' | null
-  }
-}
-
-export async function askGemini(
-  message: string,
-  context?: {
-    todosCount?: number
-    pendingCount?: number
-    urgentCount?: number
-    todayCount?: number
-  }
-): Promise<string> {
+/**
+ * Ejecuta una llamada y unifica el manejo de errores: el límite diario se
+ * propaga tal cual (su mensaje es para el usuario) y el resto se registra y
+ * se reemplaza por un mensaje legible.
+ */
+async function guarded<T>(task: () => Promise<T>, logLabel: string, userMessage: string): Promise<T> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    // Construir contexto
-    let contextMessage = ''
-    if (context) {
-      contextMessage = `\n\nCONTEXTO ACTUAL DEL USUARIO:
-- Total de tareas: ${context.todosCount || 0}
-- Tareas pendientes: ${context.pendingCount || 0}
-- Tareas urgentes: ${context.urgentCount || 0}
-- Tareas de hoy: ${context.todayCount || 0}`
-    }
-
-    const prompt = `${SYSTEM_PROMPT}${contextMessage}\n\nMensaje del usuario: "${message}"\n\nRespuesta:`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    return text
+    return await task()
   } catch (error) {
     if (error instanceof AIDailyLimitError) throw error
-    console.error('Error calling Gemini:', error)
-    throw error
-  }
-}
-
-export async function askGeminiWithChat(
-  messages: Array<{ role: 'user' | 'assistant', content: string }>,
-  context?: {
-    todosCount?: number
-    pendingCount?: number
-    urgentCount?: number
-    todayCount?: number
-  }
-): Promise<string> {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    // Construir contexto
-    let contextMessage = ''
-    if (context) {
-      contextMessage = `\n\nCONTEXTO ACTUAL DEL USUARIO:
-- Total de tareas: ${context.todosCount || 0}
-- Tareas pendientes: ${context.pendingCount || 0}
-- Tareas urgentes: ${context.urgentCount || 0}
-- Tareas de hoy: ${context.todayCount || 0}`
-    }
-
-    // Construir historial de chat
-    const chatHistory = messages
-      .slice(-6) // Últimos 6 mensajes para no exceder límites
-      .map(msg => `${msg.role === 'user' ? 'Usuario' : 'Asistente'}: ${msg.content}`)
-      .join('\n')
-
-    const prompt = `${SYSTEM_PROMPT}${contextMessage}\n\nHISTORIAL DE CONVERSACIÓN:\n${chatHistory}\n\nRespuesta:`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    return text
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error calling Gemini with chat:', error)
-    throw error
-  }
-}
-
-export function parseGeminiResponse(text: string): GeminiTaskAction | null {
-  try {
-    // Limpiar la respuesta de markdown o texto adicional
-    let cleanText = text.trim()
-    
-    // Remover bloques de código markdown si existen
-    cleanText = cleanText.replace(/```json\s*/g, '').replace(/```\s*/g, '')
-    
-    // Intentar extraer JSON de la respuesta (buscar el primer { hasta el último })
-    const jsonMatch = cleanText.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) {
-      console.log('No se encontró JSON en la respuesta:', text)
-      return null
-    }
-
-    const parsed = JSON.parse(jsonMatch[0])
-    
-    // Validar que tenga la estructura correcta
-    if (parsed.action === 'create_task' && parsed.task && parsed.task.title) {
-      console.log('✅ Acción de crear tarea detectada:', parsed.task.title)
-      return parsed as GeminiTaskAction
-    }
-    
-    console.log('JSON encontrado pero no es una acción válida:', parsed)
-    return null
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error parseando respuesta de Gemini:', error)
-    console.log('Texto recibido:', text)
-    return null
+    console.error(`${logLabel}:`, error)
+    throw new Error(userMessage)
   }
 }
 
 // ============================================
-// NUEVAS FUNCIONES DE IA AVANZADAS
+// Tareas
 // ============================================
 
-// Análisis de productividad
 export async function analyzeProductivity(taskData: any) {
-  const prompt = `Analiza la siguiente información de productividad y proporciona insights:
-
-Datos de tareas:
-- Total de tareas: ${taskData.total}
-- Completadas: ${taskData.completed}
-- Pendientes: ${taskData.pending}
-- Por prioridad: ${JSON.stringify(taskData.byPriority)}
-
-Tareas detalladas:
-${JSON.stringify(taskData.tasks, null, 2)}
-
-Por favor proporciona un análisis en formato JSON con:
-{
-  "completionRate": número (0-100),
-  "averageTimeToComplete": número (días promedio),
-  "mostProductiveTime": "descripción del mejor momento",
-  "tasksByPriority": { "urgent": n, "high": n, "medium": n, "low": n },
-  "suggestions": ["sugerencia1", "sugerencia2", "sugerencia3"],
-  "trends": {
-    "weeklyCompletion": [n1, n2, n3, n4, n5, n6, n7],
-    "priorityDistribution": [urgent%, high%, medium%, low%]
-  }
-}`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    return JSON.parse(jsonMatch[0])
-  }
-  throw new Error('No se pudo obtener análisis')
+  return generateJSON(productivityPrompt(taskData), 'No se pudo obtener análisis')
 }
 
-// Generación de subtareas
 export async function generateSubtasks(taskTitle: string, taskDescription?: string) {
-  const prompt = `Para la tarea "${taskTitle}"${taskDescription ? ` con descripción: ${taskDescription}` : ''}, genera subtareas específicas y accionables.
-
-Responde en formato JSON:
-{
-  "subtasks": [
-    {
-      "title": "título corto de la subtarea",
-      "description": "descripción detallada",
-      "estimatedTime": "tiempo estimado (ej: 30 min, 2 horas)",
-      "order": 1
-    }
-  ]
+  const parsed = await generateJSON(subtasksPrompt(taskTitle, taskDescription), 'No se pudieron generar subtareas')
+  return parsed.subtasks
 }
 
-Genera entre 3-6 subtareas lógicas y ordenadas.`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    const parsed = JSON.parse(jsonMatch[0])
-    return parsed.subtasks
-  }
-  throw new Error('No se pudieron generar subtareas')
-}
-
-// Sugerencia de prioridad
 export async function suggestPriority(taskTitle: string, dueDate?: string, description?: string) {
-  const prompt = `Analiza la siguiente tarea y sugiere una prioridad apropiada:
-
-Tarea: "${taskTitle}"
-${dueDate ? `Fecha límite: ${dueDate}` : 'Sin fecha límite'}
-${description ? `Descripción: ${description}` : ''}
-
-Responde en formato JSON:
-{
-  "suggested": "urgent" | "high" | "medium" | "low",
-  "reasoning": "explicación breve de por qué esta prioridad",
-  "confidence": número entre 0 y 1
+  return generateJSON(priorityPrompt(taskTitle, dueDate, description), 'No se pudo sugerir prioridad')
 }
 
-Considera:
-- urgent: Fecha límite hoy o mañana, o muy crítico
-- high: Importante y próximo
-- medium: Importante pero no urgente
-- low: Puede esperar`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    return JSON.parse(jsonMatch[0])
-  }
-  throw new Error('No se pudo sugerir prioridad')
-}
-
-// Expansión de tareas vagas
 export async function expandTask(vagueTask: string) {
-  const prompt = `La tarea "${vagueTask}" es muy general. Expándela con detalles concretos y accionables.
-
-Responde en formato JSON:
-{
-  "title": "título mejorado y específico",
-  "description": "descripción detallada con pasos claros",
-  "suggestedTags": ["tag1", "tag2", "tag3"],
-  "estimatedDuration": "tiempo estimado (ej: 2 horas, 1 día)",
-  "detailedSteps": ["paso 1", "paso 2", "paso 3"]
+  return generateJSON(expandTaskPrompt(vagueTask), 'No se pudo expandir la tarea')
 }
 
-Haz que la tarea sea SMART (Específica, Medible, Alcanzable, Relevante, con Tiempo definido).`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    return JSON.parse(jsonMatch[0])
-  }
-  throw new Error('No se pudo expandir la tarea')
-}
-
-// Resumen diario
 export async function generateDailySummary(summaryData: any) {
-  const prompt = `Genera un resumen motivacional para el día ${summaryData.date}:
-
-Estadísticas:
-- Tareas completadas: ${summaryData.completed}
-- Tareas pendientes: ${summaryData.pending}
-- Tareas atrasadas: ${summaryData.overdue}
-
-Tareas del día:
-${JSON.stringify(summaryData.tasks, null, 2)}
-
-Responde en formato JSON:
-{
-  "date": "${summaryData.date}",
-  "completedCount": ${summaryData.completed},
-  "pendingCount": ${summaryData.pending},
-  "overdueCount": ${summaryData.overdue},
-  "highlights": ["logro1", "logro2"],
-  "recommendations": ["recomendación1", "recomendación2"],
-  "motivationalMessage": "mensaje positivo y motivador"
+  return generateJSON(dailySummaryPrompt(summaryData), 'No se pudo generar resumen')
 }
 
-Sé positivo, específico y accionable.`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    return JSON.parse(jsonMatch[0])
-  }
-  throw new Error('No se pudo generar resumen')
-}
-
-// Detección de conflictos de tiempo
 export async function detectTimeConflicts(potentialConflicts: any[]) {
-  const prompt = `Analiza estos días con múltiples tareas y detecta posibles conflictos de tiempo:
-
-${JSON.stringify(potentialConflicts, null, 2)}
-
-Responde en formato JSON:
-{
-  "conflicts": [
-    {
-      "date": "fecha",
-      "tasks": [{ "id": n, "title": "título", "priority": "prioridad" }],
-      "reason": "por qué hay conflicto",
-      "suggestion": "cómo resolverlo"
-    }
-  ]
+  const parsed = extractJSON(await generate(timeConflictsPrompt(potentialConflicts)))
+  return parsed?.conflicts ?? []
 }
 
-Considera la prioridad y cantidad de tareas para detectar sobrecarga.`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    const parsed = JSON.parse(jsonMatch[0])
-    return parsed.conflicts || []
-  }
-  return []
-}
-
-// Sugerencia de etiquetas
 export async function suggestTags(taskTitle: string, taskDescription?: string, existingTags: string[] = []) {
-  const prompt = `Para la tarea "${taskTitle}"${taskDescription ? ` (${taskDescription})` : ''}, sugiere etiquetas relevantes.
-
-Etiquetas existentes en el sistema: ${existingTags.join(', ')}
-
-Responde en formato JSON:
-{
-  "tags": ["tag1", "tag2", "tag3"]
-}
-
-Prioriza usar etiquetas existentes cuando sean apropiadas. Sugiere 2-4 etiquetas.`
-
-  const response = await askGemini(prompt)
-  const jsonMatch = response.match(/\{[\s\S]*\}/)
-  if (jsonMatch) {
-    const parsed = JSON.parse(jsonMatch[0])
-    return parsed.tags || []
-  }
-  return []
+  const parsed = extractJSON(await generate(tagsPrompt(taskTitle, taskDescription, existingTags)))
+  return parsed?.tags ?? []
 }
 
 // ============================================
-// FUNCIONES PARA MODO ESTUDIO
+// Modo estudio
 // ============================================
 
-/**
- * Estudiar un tema libre con explicación detallada
- */
+/** Explica un tema libre. Si la respuesta no trae JSON, la usa como explicación. */
 export async function studyTopic(topic: string) {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    const prompt = `Eres un tutor educativo experto. Explica el siguiente tema de manera clara y pedagógica:
-
-TEMA: "${topic}"
-
-Proporciona tu respuesta en formato JSON:
-{
-  "explanation": "explicación detallada y didáctica del tema con ejemplos",
-  "keyPoints": ["punto clave 1", "punto clave 2", "punto clave 3"],
-  "examples": ["ejemplo práctico 1", "ejemplo práctico 2"]
+  return guarded(async () => {
+    const text = await generate(studyTopicPrompt(topic))
+    return extractJSON(text) ?? { explanation: text, keyPoints: [], examples: [] }
+  }, 'Error estudiando tema', 'No se pudo obtener explicación del tema')
 }
 
-INSTRUCCIONES:
-- La explicación debe ser comprensible para un estudiante
-- Usa analogías y ejemplos del mundo real
-- Estructura la información de manera lógica
-- Incluye 3-5 puntos clave
-- Proporciona 2-3 ejemplos prácticos
-- Si es un tema complejo, divídelo en partes más simples`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    // Extraer JSON de la respuesta
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0])
-    }
-    
-    // Si no hay JSON, crear respuesta estructurada
-    return {
-      explanation: text,
-      keyPoints: [],
-      examples: []
-    }
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error estudiando tema:', error)
-    throw new Error('No se pudo obtener explicación del tema')
-  }
-}
-
-/**
- * Analizar contenido de un PDF extraído
- */
-export async function analyzePDFContent(pdfText: string, fileName: string) {
-  try {
-    // Usar gemini-2.0-flash-exp por su mayor ventana de contexto (1M tokens)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    const prompt = `Analiza el siguiente contenido extraído de un PDF educativo:
-
-ARCHIVO: ${fileName}
-
-CONTENIDO:
-${pdfText.substring(0, 10000)} ${pdfText.length > 10000 ? '...(contenido truncado)' : ''}
-
-Proporciona un análisis completo en formato JSON:
-{
-  "fileName": "${fileName}",
-  "summary": "resumen general del documento (2-3 párrafos)",
-  "mainTopics": ["tema principal 1", "tema principal 2", "tema principal 3"],
-  "keyConcepts": [
-    {
-      "term": "concepto clave",
-      "definition": "definición clara y concisa"
-    }
-  ],
-  "explanation": "explicación detallada y didáctica del contenido completo"
-}
-
-INSTRUCCIONES:
-- El resumen debe capturar la esencia del documento
-- Identifica 3-6 temas principales
-- Extrae 5-8 conceptos clave con sus definiciones
-- La explicación debe ser educativa y fácil de entender
-- Estructura la información de manera lógica`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0])
-    }
-    
-    throw new Error('No se pudo analizar el PDF correctamente')
-  } catch (error: any) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error analizando PDF:', error)
-    
-    // Manejo específico de errores de cuota
-    if (error?.message?.includes('429') || error?.message?.includes('quota')) {
-      const retryMatch = error.message.match(/(\d+)(?:\.\d+)?s/)
-      const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : 60
-      
-      throw new Error(
-        `⚠️ Has excedido tu cuota de la API de Gemini.\n\n` +
-        `🕒 Espera ${retrySeconds} segundos e inténtalo de nuevo.\n\n` +
-        `💡 Consejos:\n` +
-        `• Usa archivos PDF más pequeños (máximo 3MB recomendado)\n` +
-        `• Evita analizar muchos PDFs seguidos\n` +
-        `• Considera actualizar a un plan de pago para mayor cuota`
-      )
-    }
-    
-    // Error genérico
-    throw new Error(
-      'No se pudo analizar el contenido del PDF. ' +
-      'Verifica que el archivo no esté dañado y contenga texto legible.'
-    )
-  }
-}
-
-/**
- * Generar examen basado en contenido estudiado
- */
+/** Genera un examen basado en el contenido estudiado. */
 export async function generateExamFromContent(params: {
   topic: string
   content: string
   difficulty?: 'easy' | 'medium' | 'hard'
   questionCount?: number
 }) {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    const { topic, content, difficulty = 'medium', questionCount = 10 } = params
-
-    const prompt = `Genera un examen educativo basado en el siguiente contenido:
-
-TEMA: ${topic}
-DIFICULTAD: ${difficulty}
-NÚMERO DE PREGUNTAS: ${questionCount}
-
-CONTENIDO A EVALUAR:
-${content.substring(0, 8000)}
-
-Genera el examen en formato JSON:
-{
-  "questions": [
-    {
-      "id": 1,
-      "type": "multiple-choice" | "true-false" | "short-answer",
-      "question": "pregunta clara y específica",
-      "options": ["opción A", "opción B", "opción C", "opción D"],
-      "correctAnswer": "respuesta correcta",
-      "explanation": "explicación de por qué esta es la respuesta correcta",
-      "difficulty": "easy" | "medium" | "hard",
-      "points": 10
-    }
-  ]
-}
-
-INSTRUCCIONES PARA GENERAR PREGUNTAS:
-1. Distribuye los tipos de preguntas:
-   - 60% multiple-choice (4 opciones cada una)
-   - 30% true-false
-   - 10% short-answer
-
-2. Distribución de dificultad (si es ${difficulty}):
-   - easy: preguntas directas sobre conceptos básicos
-   - medium: aplicación de conceptos y relaciones
-   - hard: análisis, síntesis y pensamiento crítico
-
-3. Puntos por dificultad:
-   - easy: 5-8 puntos
-   - medium: 8-12 puntos
-   - hard: 12-15 puntos
-
-4. IMPORTANTE:
-   - Las preguntas deben cubrir diferentes aspectos del contenido
-   - Las opciones incorrectas deben ser plausibles pero claramente incorrectas
-   - Cada pregunta debe tener una explicación educativa
-   - Evita preguntas ambiguas o con múltiples interpretaciones
-   - Para true-false, la afirmación debe ser clara y definitiva
-
-5. Asegúrate de generar exactamente ${questionCount} preguntas`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0])
-    }
-    
-    throw new Error('No se pudo generar el examen correctamente')
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error generando examen:', error)
-    throw new Error('No se pudo generar el examen')
-  }
+  const { topic, content, difficulty = 'medium', questionCount = 10 } = params
+  return guarded(
+    () => generateJSON(examPrompt({ topic, content, difficulty, questionCount }), 'No se pudo generar el examen correctamente'),
+    'Error generando examen',
+    'No se pudo generar el examen',
+  )
 }
 
 // ====================================
 // RAG (Retrieval Augmented Generation)
 // ====================================
 
-/**
- * Divide un texto largo en chunks más pequeños
- * @param text Texto completo del PDF
- * @param chunkSize Tamaño máximo de cada chunk en caracteres (default: 1000)
- * @param overlap Superposición entre chunks para mantener contexto (default: 200)
- */
-export function splitTextIntoChunks(
-  text: string, 
-  chunkSize: number = 1000, 
-  overlap: number = 200
-): string[] {
-  const chunks: string[] = []
-  let startIndex = 0
-  
-  while (startIndex < text.length) {
-    const endIndex = Math.min(startIndex + chunkSize, text.length)
-    const chunk = text.substring(startIndex, endIndex)
-    
-    // Intentar cortar en un punto natural (fin de oración)
-    let cutPoint = endIndex
-    if (endIndex < text.length) {
-      const lastPeriod = chunk.lastIndexOf('. ')
-      const lastNewline = chunk.lastIndexOf('\n')
-      cutPoint = Math.max(lastPeriod, lastNewline)
-      
-      if (cutPoint > startIndex + chunkSize / 2) {
-        chunks.push(text.substring(startIndex, startIndex + cutPoint + 1).trim())
-        startIndex += cutPoint + 1
-      } else {
-        chunks.push(chunk.trim())
-        startIndex = endIndex
-      }
-    } else {
-      chunks.push(chunk.trim())
-      break
-    }
-    
-    // Retroceder para crear overlap
-    startIndex = Math.max(startIndex - overlap, startIndex)
-  }
-  
-  return chunks.filter(c => c.length > 50) // Filtrar chunks muy pequeños
-}
-
-/**
- * Genera embedding de un texto usando Gemini
- * @param text Texto para generar embedding
- * @returns Vector numérico (embedding)
- */
+/** Vector (embedding) de un texto, para la búsqueda en `pdf_chunks`. */
 export async function generateEmbedding(text: string): Promise<number[]> {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
-    
-    const result = await model.embedContent(text)
-    const embedding = result.embedding
-    
-    return embedding.values
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error generando embedding:', error)
-    throw new Error('No se pudo generar el embedding del texto')
-  }
+  return guarded(async () => {
+    const data = await geminiEmbedContent(EMBEDDING_MODEL, text)
+    return (data?.embedding?.values ?? []) as number[]
+  }, 'Error generando embedding', 'No se pudo generar el embedding del texto')
 }
 
 /**
- * Analiza un PDF usando RAG (Retrieval Augmented Generation)
- * Solo genera un resumen inicial basado en los chunks más relevantes
- * @param chunks Array de chunks de texto del PDF
- * @param fileName Nombre del archivo PDF
+ * Análisis preliminar de un PDF a partir de sus primeros fragmentos.
+ * El usuario puede hacer preguntas concretas después con `answerQuestionWithRAG`.
  */
-export async function analyzePDFWithRAG(
-  chunks: string[], 
-  fileName: string
-): Promise<any> {
+export async function analyzePDFWithRAG(chunks: string[], fileName: string): Promise<any> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-    
-    // Tomar solo los primeros 3-5 chunks como muestra representativa
-    const sampleChunks = chunks.slice(0, Math.min(5, chunks.length))
-    const sampleText = sampleChunks.join('\n\n')
-    
-    const prompt = `Analiza este documento educativo basándote en la siguiente muestra:
-
-ARCHIVO: ${fileName}
-TOTAL DE SECCIONES: ${chunks.length}
-
-MUESTRA DEL CONTENIDO:
-${sampleText}
-
-Proporciona un análisis preliminar en formato JSON:
-{
-  "fileName": "${fileName}",
-  "summary": "resumen general del documento (2-3 párrafos)",
-  "mainTopics": ["tema principal 1", "tema principal 2", "tema principal 3"],
-  "keyConcepts": [
-    {
-      "term": "concepto clave",
-      "definition": "definición clara y concisa"
-    }
-  ],
-  "totalSections": ${chunks.length}
-}
-
-INSTRUCCIONES:
-- El resumen debe capturar la esencia del documento
-- Identifica 3-6 temas principales
-- Extrae 5-8 conceptos clave con sus definiciones
-- Este es un análisis preliminar; el usuario podrá hacer preguntas específicas después`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0])
-    }
-    
-    throw new Error('No se pudo analizar el PDF correctamente')
+    const sampleText = chunks.slice(0, 5).join('\n\n')
+    return await generateJSON(
+      pdfAnalysisPrompt(fileName, chunks.length, sampleText),
+      'No se pudo analizar el PDF correctamente',
+    )
   } catch (error: any) {
     if (error instanceof AIDailyLimitError) throw error
     console.error('Error analizando PDF con RAG:', error)
-    
-    // Manejo específico de errores de cuota
+
+    // Cuota de la propia API de Gemini (no la diaria de Apunta)
     if (error?.message?.includes('429') || error?.message?.includes('quota')) {
       const retryMatch = error.message.match(/(\d+)(?:\.\d+)?s/)
       const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : 60
-      
       throw new Error(
         `⚠️ Has excedido tu cuota de la API de Gemini.\n\n` +
         `🕒 Espera ${retrySeconds} segundos e inténtalo de nuevo.\n\n` +
@@ -748,7 +159,7 @@ INSTRUCCIONES:
         `• Considera actualizar a un plan de pago para mayor cuota`
       )
     }
-    
+
     throw new Error(
       'No se pudo analizar el contenido del PDF. ' +
       'Verifica que el archivo no esté dañado y contenga texto legible.'
@@ -756,108 +167,30 @@ INSTRUCCIONES:
   }
 }
 
-/**
- * Responde una pregunta específica usando RAG
- * Busca los chunks relevantes y genera respuesta contextualizada
- * @param question Pregunta del usuario
- * @param relevantChunks Chunks relevantes encontrados por búsqueda vectorial
- */
+/** Responde una pregunta usando solo los fragmentos relevantes del PDF. */
 export async function answerQuestionWithRAG(
   question: string,
   relevantChunks: Array<{ content: string; similarity: number }>
 ): Promise<string> {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-    
-    const context = relevantChunks
-      .map((chunk, i) => `[Sección ${i + 1}] ${chunk.content}`)
-      .join('\n\n')
-    
-    const prompt = `Eres un tutor educativo. Responde la siguiente pregunta basándote ÚNICAMENTE en el contexto proporcionado:
-
-PREGUNTA: ${question}
-
-CONTEXTO RELEVANTE:
-${context}
-
-INSTRUCCIONES:
-- Responde de manera clara y educativa
-- Usa solo la información del contexto proporcionado
-- Si el contexto no tiene información suficiente, indícalo claramente
-- Estructura tu respuesta con ejemplos si es posible
-- Mantén un tono pedagógico y amigable`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    
-    return response.text()
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error respondiendo pregunta con RAG:', error)
-    throw new Error('No se pudo generar la respuesta')
-  }
+  const context = relevantChunks
+    .map((chunk, i) => `[Sección ${i + 1}] ${chunk.content}`)
+    .join('\n\n')
+  return guarded(
+    () => generate(pdfQuestionPrompt(question, context)),
+    'Error respondiendo pregunta con RAG',
+    'No se pudo generar la respuesta',
+  )
 }
 
-/**
- * Busca recursos educativos adicionales usando Gemini
- */
+/** Recursos educativos recomendados para un tema. */
 export async function searchEducationalResources(topic: string): Promise<{
   videos: Array<{ title: string; description: string; url: string }>
   documents: Array<{ title: string; description: string; type: string }>
   websites: Array<{ title: string; description: string; url: string }>
 }> {
-  try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-    
-    const prompt = `Genera una lista de recursos educativos recomendados para estudiar el tema: "${topic}"
-
-Proporciona la respuesta en formato JSON:
-{
-  "videos": [
-    {
-      "title": "Título del video educativo",
-      "description": "Breve descripción de qué trata",
-      "url": "https://www.youtube.com/watch?v=ejemplo"
-    }
-  ],
-  "documents": [
-    {
-      "title": "Título del documento académico",
-      "description": "Descripción del contenido",
-      "type": "PDF | Article | Book"
-    }
-  ],
-  "websites": [
-    {
-      "title": "Nombre del sitio web educativo",
-      "description": "Qué tipo de información ofrece",
-      "url": "https://ejemplo.com"
-    }
-  ]
-}
-
-IMPORTANTE:
-- Sugiere recursos REALES y de calidad reconocida
-- Para videos, sugiere canales educativos conocidos (Khan Academy, CrashCourse, etc.)
-- Para documentos, sugiere artículos científicos, libros de texto reconocidos
-- Para websites, sugiere sitios educativos de prestigio (.edu, enciclopedias, etc.)
-- Incluye al menos 3 recursos de cada tipo
-- Las URLs deben ser reales y verificables`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-    
-    // Extraer JSON de la respuesta
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0])
-    }
-    
-    throw new Error('No se pudo parsear la respuesta de recursos')
-  } catch (error) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error buscando recursos educativos:', error)
-    throw new Error('No se pudieron obtener recursos educativos')
-  }
+  return guarded(
+    () => generateJSON(resourcesPrompt(topic), 'No se pudo parsear la respuesta de recursos'),
+    'Error buscando recursos educativos',
+    'No se pudieron obtener recursos educativos',
+  )
 }

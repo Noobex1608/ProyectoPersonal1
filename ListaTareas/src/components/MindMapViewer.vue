@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { logger } from '@/utils/logger'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { escapeHtml } from '../utils/html'
 import {
@@ -163,7 +164,7 @@ async function renderMermaid() {
         boundsPadding: 0.1
       })
       
-      console.log('✅ Zoom y pan habilitados en el mapa mental')
+      logger.debug('✅ Zoom y pan habilitados en el mapa mental')
     }
     
   } catch (error: any) {

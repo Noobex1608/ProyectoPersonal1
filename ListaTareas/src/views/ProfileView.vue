@@ -60,140 +60,21 @@
               :aria-labelledby="`step-${step.id}-head`"
             >
               <!-- 1. Nombre -->
-              <form v-if="step.id === 'name'" class="name-form" novalidate @submit.prevent="saveName">
-                <div class="field">
-                  <label for="full-name">Nombre</label>
-                  <input id="full-name" v-model.trim="fullName" type="text" autocomplete="name" placeholder="Cómo quieres que te llamemos" />
-                </div>
-                <div class="field">
-                  <label for="email">Correo</label>
-                  <input id="email" type="email" :value="profile?.email" disabled aria-describedby="email-help" />
-                  <p id="email-help" class="help">El correo con el que entras no se puede cambiar.</p>
-                </div>
-                <div class="form-actions">
-                  <button type="submit" class="btn btn-primary" :disabled="savingName || !nameChanged">
-                    {{ savingName ? 'Guardando…' : 'Guardar nombre' }}
-                  </button>
-                </div>
-              </form>
+              <NameStep v-if="step.id === 'name'" />
 
               <!-- 2. Telegram -->
               <TelegramIntegration v-else-if="step.id === 'telegram'" v-model:telegram-id="telegramId" />
 
               <!-- 3. Moodle -->
-              <template v-else-if="step.id === 'moodle'">
-                <form v-if="!isMoodleConfigured" class="moodle-form" novalidate @submit.prevent="connectMoodle">
-                  <div class="how">
-                    <p class="how-title">Dónde está el enlace</p>
-                    <ol class="how-steps">
-                      <li>Entra en tu Moodle y abre <strong>Calendario</strong></li>
-                      <li>Pulsa <strong>Exportar calendario</strong> (o «iCal»)</li>
-                      <li>Elige todos los eventos y copia la URL que te da</li>
-                    </ol>
-                  </div>
-                  <div class="field">
-                    <label for="moodle-url">Enlace del calendario</label>
-                    <input
-                      id="moodle-url"
-                      v-model.trim="moodleUrlInput"
-                      type="url"
-                      inputmode="url"
-                      placeholder="https://campus.tu-universidad.edu/calendar/export_execute.php?…"
-                    />
-                  </div>
-                  <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" :disabled="!moodleUrlInput || moodleSyncing">
-                      {{ moodleSyncing ? 'Conectando…' : 'Conectar y traer entregas' }}
-                    </button>
-                  </div>
-                </form>
-
-                <div v-else class="moodle-on">
-                  <dl class="facts">
-                    <div>
-                      <dt>Calendario</dt>
-                      <dd class="url" :title="moodleUrl ?? ''">{{ moodleHost }}</dd>
-                    </div>
-                    <div>
-                      <dt>Última sincronización</dt>
-                      <dd>{{ lastSyncDate ? formatDateTime(lastSyncDate) : 'En esta sesión, todavía no' }}</dd>
-                    </div>
-                  </dl>
-
-                  <p v-if="syncResult" class="note" :class="syncResult.errors.length ? 'is-error' : 'is-ok'" role="status">
-                    <ExclamationTriangleIcon v-if="syncResult.errors.length" class="note-icon" aria-hidden="true" />
-                    <CheckCircleIcon v-else class="note-icon" aria-hidden="true" />
-                    <span>
-                      {{ syncSummary }}
-                      <template v-if="syncResult.errors.length"> {{ syncResult.errors[0] }}</template>
-                    </span>
-                  </p>
-
-                  <div v-if="!confirmingMoodle" class="form-actions">
-                    <button type="button" class="btn btn-primary" :disabled="moodleSyncing" @click="syncMoodleTasks()">
-                      <ArrowPathIcon class="btn-icon" :class="{ 'is-spinning': moodleSyncing }" aria-hidden="true" />
-                      {{ moodleSyncing ? 'Sincronizando…' : 'Sincronizar ahora' }}
-                    </button>
-                    <button type="button" class="btn-text is-danger" :disabled="moodleSyncing" @click="confirmingMoodle = true">
-                      Desconectar Moodle
-                    </button>
-                  </div>
-                  <div v-else class="confirm" role="alertdialog" aria-labelledby="moodle-off-title" aria-describedby="moodle-off-text">
-                    <p id="moodle-off-title" class="confirm-title">¿Desconectar Moodle?</p>
-                    <p id="moodle-off-text" class="confirm-text">Las tareas que ya importaste se quedan; solo dejarán de llegar las nuevas.</p>
-                    <div class="confirm-actions">
-                      <button ref="moodleCancel" type="button" class="btn btn-secondary" @click="confirmingMoodle = false">Cancelar</button>
-                      <button type="button" class="btn btn-danger" @click="disconnectMoodle">Desconectar</button>
-                    </div>
-                  </div>
-                </div>
-              </template>
+              <MoodleStep v-else-if="step.id === 'moodle'" />
 
               <!-- 4. Avisos -->
-              <div v-else-if="step.id === 'alerts'" class="alerts">
-                <div class="switch-row">
-                  <div class="switch-text">
-                    <label for="alerts-switch" class="switch-label">Avisarme por Telegram</label>
-                    <p class="help">
-                      Una vez por cada tarea urgente, cuando falten menos de 72 horas. Y el domingo por la noche,
-                      el resumen de tus gastos y de las entregas de la semana siguiente.
-                    </p>
-                  </div>
-                  <button
-                    id="alerts-switch"
-                    type="button"
-                    role="switch"
-                    class="switch"
-                    :aria-checked="alertsOn"
-                    :disabled="savingAlerts"
-                    @click="toggleAlerts"
-                  >
-                    <span class="switch-knob"></span>
-                  </button>
-                </div>
-
-                <p v-if="alertsOn && telegramId === null" class="note is-info">
-                  <InformationCircleIcon class="note-icon" aria-hidden="true" />
-                  <span>
-                    Los avisos salen por Telegram: no te llegará ninguno hasta que lo vincules.
-                    <button type="button" class="btn-text inline" @click="openStep = 'telegram'">Vincular Telegram</button>
-                  </span>
-                </p>
-
-                <div class="budget">
-                  <p class="budget-text">
-                    <template v-if="weeklyBudget !== null">
-                      Presupuesto semanal: <strong>{{ formatMoney(weeklyBudget) }}</strong>. El resumen del domingo compara tus gastos con él.
-                    </template>
-                    <template v-else>
-                      Sin presupuesto semanal. Si pones uno, el resumen del domingo te dice cuánto te queda.
-                    </template>
-                  </p>
-                  <RouterLink to="/expenses" class="btn-text">
-                    {{ weeklyBudget !== null ? 'Cambiar en Gastos' : 'Ponerlo en Gastos' }}
-                  </RouterLink>
-                </div>
-              </div>
+              <AlertsStep
+                v-else-if="step.id === 'alerts'"
+                :telegram-linked="telegramId !== null"
+                :weekly-budget="weeklyBudget"
+                @link-telegram="openStep = 'telegram'"
+              />
             </div>
           </Transition>
         </li>
@@ -219,53 +100,35 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ArrowPathIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  InformationCircleIcon
-} from '@heroicons/vue/24/outline'
+import { CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { useMoodleSync } from '../composables/useMoodleSync'
 import { supabase } from '../lib/supabase'
 import { formatMoney } from '../utils/expenses'
+import { urlHost } from '../utils/text'
 import NavBar from '../components/NavBar.vue'
 import TelegramIntegration from '../components/TelegramIntegration.vue'
+import NameStep from '../components/profile/NameStep.vue'
+import MoodleStep from '../components/profile/MoodleStep.vue'
+import AlertsStep from '../components/profile/AlertsStep.vue'
 
 type StepId = 'name' | 'telegram' | 'moodle' | 'alerts'
 type StepState = 'done' | 'next' | 'pending'
 
 const authStore = useAuthStore()
-const { success, error } = useToast()
+const { success } = useToast()
 
-const {
-  syncing: moodleSyncing,
-  lastSyncDate,
-  syncResult,
-  moodleUrl,
-  isMoodleConfigured,
-  saveMoodleUrl,
-  removeMoodleConfig,
-  syncMoodleTasks
-} = useMoodleSync()
+// Solo para el resumen del paso: la conexión se gestiona en MoodleStep
+const { moodleUrl, isMoodleConfigured } = useMoodleSync()
 
 const profile = computed(() => authStore.profile)
 
-const fullName = ref(profile.value?.full_name ?? '')
-const savingName = ref(false)
 const telegramId = ref<number | null>(null)
-const moodleUrlInput = ref('')
-const confirmingMoodle = ref(false)
-const moodleCancel = ref<HTMLButtonElement | null>(null)
-const savingAlerts = ref(false)
 const showDelete = ref(false)
 const deleteClose = ref<HTMLButtonElement | null>(null)
 const openStep = ref<StepId | null>(null)
 
-const nameChanged = computed(() => fullName.value !== (profile.value?.full_name ?? ''))
 const alertsOn = computed(() => !!profile.value?.notification_enabled)
 const weeklyBudget = computed(() => {
   const value = profile.value?.weekly_budget
@@ -274,14 +137,7 @@ const weeklyBudget = computed(() => {
 
 const firstName = computed(() => (profile.value?.full_name ?? '').trim().split(/\s+/)[0] ?? '')
 
-const moodleHost = computed(() => {
-  if (!moodleUrl.value) return ''
-  try {
-    return new URL(moodleUrl.value).host
-  } catch {
-    return moodleUrl.value
-  }
-})
+const moodleHost = computed(() => urlHost(moodleUrl.value))
 
 const steps = computed(() => {
   const name = profile.value?.full_name?.trim()
@@ -360,15 +216,6 @@ const memberSince = computed(() => {
   return new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' }).format(new Date(created))
 })
 
-const syncSummary = computed(() => {
-  const r = syncResult.value
-  if (!r) return ''
-  if (r.errors.length) return 'La sincronización falló.'
-  if (r.added > 0) return `${r.added} ${r.added === 1 ? 'entrega nueva' : 'entregas nuevas'}; ${r.skipped} ya estaban.`
-  if (r.skipped > 0) return `Nada nuevo: las ${r.skipped} entregas ya estaban.`
-  return 'No había entregas en el calendario.'
-})
-
 onMounted(async () => {
   if (authStore.user) {
     const { data } = await supabase
@@ -381,23 +228,11 @@ onMounted(async () => {
   openStep.value = steps.value.find(s => s.state === 'next')?.id ?? null
 })
 
-// Si el perfil llega después de montar la vista, se rellena el nombre
-watch(() => profile.value?.full_name, (value) => {
-  if (!savingName.value) fullName.value = value ?? ''
-})
-
 // Al vincular Telegram, la vista pasa sola al siguiente paso pendiente
 watch(telegramId, (value, previous) => {
   if (previous === null && value !== null && openStep.value === 'telegram') {
     success('Telegram vinculado')
     openStep.value = steps.value.find(s => s.state === 'next')?.id ?? null
-  }
-})
-
-watch(confirmingMoodle, async (open) => {
-  if (open) {
-    await nextTick()
-    moodleCancel.value?.focus()
   }
 })
 
@@ -412,52 +247,8 @@ function toggleStep(id: StepId) {
   openStep.value = openStep.value === id ? null : id
 }
 
-async function saveName() {
-  savingName.value = true
-  try {
-    const result = await authStore.updateProfile({ full_name: fullName.value || null })
-    if (result?.error) {
-      error('No se pudo guardar el nombre. Inténtalo de nuevo.')
-      return
-    }
-    success('Nombre guardado')
-  } finally {
-    savingName.value = false
-  }
-}
-
-async function toggleAlerts() {
-  savingAlerts.value = true
-  try {
-    const result = await authStore.updateProfile({ notification_enabled: !alertsOn.value })
-    if (result?.error) {
-      error('No se pudo cambiar los avisos. Inténtalo de nuevo.')
-      return
-    }
-    success(alertsOn.value ? 'Avisos activados' : 'Avisos desactivados')
-  } finally {
-    savingAlerts.value = false
-  }
-}
-
-async function connectMoodle() {
-  if (!moodleUrlInput.value) return
-  const saved = await saveMoodleUrl(moodleUrlInput.value)
-  if (saved) {
-    moodleUrlInput.value = ''
-    await syncMoodleTasks()
-  }
-}
-
-async function disconnectMoodle() {
-  const removed = await removeMoodleConfig()
-  if (removed) confirmingMoodle.value = false
-}
-
-function formatDateTime(date: Date): string {
-  return new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-}
 </script>
+<style scoped src="../components/profile/profile-ui.css"></style>
 
 <style scoped>
 .profile-view {
@@ -691,285 +482,6 @@ function formatDateTime(date: Date): string {
   transform: translateY(-4px);
 }
 
-/* Formularios */
-.name-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem 1.5rem;
-}
-
-.name-form .form-actions {
-  grid-column: 1 / -1;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.field label,
-.switch-label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-gray-800);
-}
-
-.field input {
-  width: 100%;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--color-gray-300);
-  border-radius: 8px;
-  background: #fff;
-  font-size: 1rem;
-  color: var(--color-gray-900);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.field input::placeholder {
-  color: var(--color-gray-500);
-}
-
-.field input:focus {
-  outline: none;
-  border-color: var(--color-primary-strong);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
-}
-
-.field input:disabled {
-  background: var(--color-gray-50);
-  color: var(--color-gray-600);
-  cursor: not-allowed;
-}
-
-.help {
-  margin: 0;
-  max-width: 62ch;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-gray-600);
-}
-
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-/* Moodle */
-.moodle-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.how {
-  padding: 0.875rem 1rem;
-  border-radius: 8px;
-  background: var(--color-gray-50);
-  border: 1px solid var(--color-line);
-}
-
-.how-title {
-  margin: 0 0 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.how-steps {
-  margin: 0;
-  padding-left: 1.25rem;
-  list-style: decimal;
-  font-size: 0.875rem;
-  line-height: 1.7;
-  color: var(--color-gray-600);
-}
-
-.how-steps strong {
-  color: var(--color-gray-900);
-}
-
-.moodle-on {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.75rem 1.5rem;
-  margin: 0;
-}
-
-.facts dt {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-gray-500);
-}
-
-.facts dd {
-  margin: 0.125rem 0 0;
-  font-size: 1rem;
-  color: var(--color-gray-900);
-}
-
-.facts .url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Avisos */
-.alerts {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.switch-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.switch-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.switch {
-  position: relative;
-  flex-shrink: 0;
-  width: 2.75rem;
-  height: 1.5rem;
-  margin-top: 0.125rem;
-  border: none;
-  border-radius: 9999px;
-  background: var(--color-gray-300);
-  cursor: pointer;
-  transition: background var(--transition-base);
-}
-
-.switch[aria-checked='true'] {
-  background: var(--color-primary-strong);
-}
-
-.switch:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.switch:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
-  outline-offset: 2px;
-}
-
-.switch-knob {
-  position: absolute;
-  top: 0.1875rem;
-  left: 0.1875rem;
-  width: 1.125rem;
-  height: 1.125rem;
-  border-radius: 9999px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(26, 28, 29, 0.2);
-  transition: transform var(--transition-base);
-}
-
-.switch[aria-checked='true'] .switch-knob {
-  transform: translateX(1.25rem);
-}
-
-.budget {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-line);
-}
-
-.budget-text {
-  margin: 0;
-  max-width: 56ch;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-gray-600);
-}
-
-.budget-text strong {
-  color: var(--color-gray-900);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Avisos en línea */
-.note {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0.625rem 0.875rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.note.is-ok {
-  background: var(--color-success-wash);
-  color: var(--color-success-ink);
-}
-
-.note.is-info {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
-}
-
-.note.is-error {
-  background: var(--color-error-wash);
-  color: var(--color-error-ink);
-}
-
-.note-icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  flex-shrink: 0;
-  margin-top: 0.0625rem;
-}
-
-/* Confirmaciones en la página */
-.confirm {
-  max-width: 40rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--color-error-tint);
-  border-radius: 8px;
-  background: var(--color-error-wash);
-}
-
-.confirm-title {
-  margin: 0;
-  font-weight: 600;
-  color: var(--color-error-ink);
-}
-
-.confirm-text {
-  margin: 0.25rem 0 0.875rem;
-  max-width: 62ch;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-error-ink);
-}
-
-.confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 /* Pie de cuenta */
 .account {
   display: flex;
@@ -989,119 +501,6 @@ function formatDateTime(date: Date): string {
 
 .delete {
   margin-top: 1rem;
-}
-
-/* Botones */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.btn-primary {
-  background: var(--color-primary-strong);
-  color: #fff;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-ink);
-}
-
-.btn-secondary {
-  background: #fff;
-  border-color: var(--color-gray-300);
-  color: var(--color-gray-800);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
-}
-
-.btn-danger {
-  background: var(--color-error-ink);
-  color: #fff;
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: #7f1d1d;
-}
-
-.btn-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  white-space: nowrap;
-  border: none;
-  background: none;
-  padding: 0.25rem 0.375rem;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-primary-ink);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.btn-text:hover {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
-  text-decoration: none;
-}
-
-.btn-text:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-text.inline {
-  padding: 0 0.25rem;
-  margin-left: 0.125rem;
-}
-
-.btn-text.is-danger {
-  color: var(--color-error-ink);
-}
-
-.btn-text.is-danger:hover {
-  background: var(--color-error-wash);
-}
-
-.btn-icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  flex-shrink: 0;
-}
-
-.is-spinning {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.btn:focus-visible,
-.btn-text:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
-  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -1130,23 +529,13 @@ function formatDateTime(date: Date): string {
   .step-body {
     padding: 0.25rem 1rem 1.25rem;
   }
-
-  .switch-row {
-    gap: 1rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .progress-fill,
   .reveal-enter-active,
-  .step-chevron,
-  .switch,
-  .switch-knob {
+  .step-chevron {
     transition: none;
-  }
-
-  .is-spinning {
-    animation-duration: 2s;
   }
 }
 </style>

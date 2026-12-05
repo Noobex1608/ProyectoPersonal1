@@ -14,7 +14,6 @@ import {
   GroqError
 } from '@/services/groq'
 import { 
-  splitTextIntoChunks,
   searchEducationalResources,
   studyTopic as studyTopicWithGemini,
   generateExamFromContent as generateExamWithGemini,
@@ -23,8 +22,11 @@ import {
   generateEmbedding
 } from '@/services/gemini'
 import { AIDailyLimitError } from '@/services/aiProxy'
+import { withFallback } from '@/services/aiFallback'
+import { splitTextIntoChunks } from '@/utils/text'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
+import { logger } from '@/utils/logger'
 
 export interface FreeStudyContent {
   explanation: string
@@ -103,27 +105,6 @@ export interface PomodoroSession {
   sessionCount: number
 }
 
-/**
- * Ejecuta la llamada principal (Gemini) y, si falla, la de respaldo (Groq).
- * Si el usuario llegó a su límite diario no se intenta el respaldo: comparten cupo.
- */
-async function withGroqFallback<T>(primary: () => Promise<T>, fallback: () => Promise<T>, task: string): Promise<T> {
-  try {
-    return await primary()
-  } catch (geminiError) {
-    if (geminiError instanceof AIDailyLimitError) throw geminiError
-    console.warn(`⚠️ Gemini falló al ${task}, usando Groq como respaldo...`, geminiError)
-    try {
-      return await fallback()
-    } catch (groqError) {
-      if (groqError instanceof AIDailyLimitError) throw groqError
-      console.error(`❌ Gemini y Groq fallaron al ${task}:`, groqError)
-      // Se muestra el error de Gemini: suele ser el más descriptivo (p. ej. cuota)
-      throw geminiError
-    }
-  }
-}
-
 export function useStudyMode() {
   const authStore = useAuthStore()
 
@@ -170,9 +151,9 @@ export function useStudyMode() {
 
     try {
       // Intentar primero con Groq (más rápido)
-      console.log('🚀 Intentando generar con Groq...')
+      logger.debug('🚀 Intentando generar con Groq...')
       const result = await studyTopicWithGroq(topic)
-      console.log('✅ Generado con Groq exitosamente')
+      logger.debug('✅ Generado con Groq exitosamente')
       freeStudyContent.value = result
     } catch (groqError) {
       if (groqError instanceof AIDailyLimitError) {
@@ -209,14 +190,14 @@ export function useStudyMode() {
     pdfAnalysis.value = null
 
     try {
-      console.log('🚀 Iniciando análisis con RAG...')
+      logger.debug('🚀 Iniciando análisis con RAG...')
       
       // 1. Dividir texto en chunks
       const chunks = splitTextIntoChunks(extractedText, 1000, 200)
-      console.log(`📄 Texto dividido en ${chunks.length} chunks`)
+      logger.debug(`📄 Texto dividido en ${chunks.length} chunks`)
 
       // 2. Generar análisis preliminar (solo con muestra): Gemini y, si falla, Groq
-      const analysis = await withGroqFallback(
+      const analysis = await withFallback(
         () => analyzePDFWithRAG(chunks, file.name),
         () => analyzePDFWithGroq(chunks, file.name),
         'analizar el PDF'
@@ -338,7 +319,7 @@ export function useStudyMode() {
       }
 
       // 5. Generar embeddings y guardar chunks (en background) usando Gemini
-      console.log('🧠 Generando embeddings de chunks...')
+      logger.debug('🧠 Generando embeddings de chunks...')
       
       // Procesar chunks en lotes pequeños
       const batchSize = 5
@@ -363,7 +344,7 @@ export function useStudyMode() {
                 })
               }
               
-              console.log(`✅ Chunk ${chunkIndex + 1}/${chunks.length} procesado`)
+              logger.debug(`✅ Chunk ${chunkIndex + 1}/${chunks.length} procesado`)
             } catch (chunkError) {
               console.error(`❌ Error procesando chunk ${i + localIndex}:`, chunkError)
             }
@@ -376,7 +357,7 @@ export function useStudyMode() {
         }
       }
       
-      console.log('✨ Análisis RAG completado exitosamente')
+      logger.debug('✨ Análisis RAG completado exitosamente')
     } catch (err) {
       errorPDF.value = err instanceof Error ? err.message : 'Error al analizar el PDF'
       console.error('❌ Error analizando PDF:', err)
@@ -404,14 +385,14 @@ export function useStudyMode() {
 
       try {
         // Intento 1: Usar Groq (más rápido)
-        console.log('Intentando generar examen con Groq...')
+        logger.debug('Intentando generar examen con Groq...')
         exam = await generateExamWithGroq({
           topic: params.topic,
           content: params.content,
           difficulty: params.difficulty || 'medium',
           questionCount: params.questionCount || 10
         })
-        console.log('✓ Examen generado con Groq')
+        logger.debug('✓ Examen generado con Groq')
       } catch (groqError) {
         if (groqError instanceof AIDailyLimitError) throw groqError
         console.warn('Groq falló, usando Gemini como respaldo:', groqError)
@@ -424,7 +405,7 @@ export function useStudyMode() {
           difficulty: params.difficulty || 'medium',
           questionCount: params.questionCount || 10
         })
-        console.log('✓ Examen generado con Gemini (respaldo)')
+        logger.debug('✓ Examen generado con Gemini (respaldo)')
       }
 
       currentExam.value = {
@@ -437,7 +418,7 @@ export function useStudyMode() {
         createdAt: new Date().toISOString()
       }
 
-      console.log(`Examen creado con ${usedService}: ${exam.questions.length} preguntas, ${currentExam.value.totalPoints} puntos`)
+      logger.debug(`Examen creado con ${usedService}: ${exam.questions.length} preguntas, ${currentExam.value.totalPoints} puntos`)
 
       // Guardar examen en base de datos y obtener el UUID real
       if (authStore.user) {
@@ -749,7 +730,7 @@ export function useStudyMode() {
       }
 
       // 3. Generar respuesta con los chunks relevantes
-      const answer = await withGroqFallback(
+      const answer = await withFallback(
         () => answerQuestionWithRAG(question, relevantChunks),
         () => answerQuestionWithGroq(question, relevantChunks),
         'responder la pregunta'

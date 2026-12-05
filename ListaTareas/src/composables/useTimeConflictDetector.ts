@@ -2,11 +2,12 @@ import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTodosStore } from '../stores/todos'
 import { detectTimeConflicts } from '../services/gemini'
+import { findConflictCandidates } from '../utils/conflicts'
 
 export interface TimeConflict {
   date: string
   tasks: {
-    id: number
+    id: string
     title: string
     priority: string
   }[]
@@ -28,31 +29,8 @@ export function useTimeConflictDetector() {
     conflicts.value = []
     
     try {
-      // Agrupar tareas por fecha
-      const tasksByDate = new Map<string, typeof todos.value>()
-      
-      todos.value.forEach(task => {
-        if (task.due_date && task.status !== 'completed') {
-          const date = task.due_date
-          if (!tasksByDate.has(date)) {
-            tasksByDate.set(date, [])
-          }
-          tasksByDate.get(date)!.push(task)
-        }
-      })
-
-      // Analizar días con múltiples tareas
-      const potentialConflicts = Array.from(tasksByDate.entries())
-        .filter(([_, tasks]) => tasks.length > 2)
-        .map(([date, tasks]) => ({
-          date,
-          tasks: tasks.map(t => ({
-            id: t.id,
-            title: t.title,
-            priority: t.priority,
-            description: t.description
-          }))
-        }))
+      // Días con 3 o más tareas pendientes: candidatos a conflicto para la IA
+      const potentialConflicts = findConflictCandidates(todos.value)
 
       if (potentialConflicts.length > 0) {
         const detected = await detectTimeConflicts(potentialConflicts)

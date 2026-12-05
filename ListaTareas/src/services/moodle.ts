@@ -246,30 +246,3 @@ export function moodleEventToTask(event: MoodleEvent) {
     course_name: courseName
   }
 }
-
-/**
- * Obtiene y parsea un calendario iCal desde una URL
- * Nota: Esto debe ejecutarse desde el servidor debido a CORS
- */
-export async function fetchAndParseICalFromServer(icalUrl: string): Promise<ParsedICalResult> {
-  try {
-    // Esta función está diseñada para ser llamada desde Edge Functions
-    // donde no hay restricciones de CORS
-    const response = await fetch(icalUrl)
-    
-    if (!response.ok) {
-      return {
-        events: [],
-        errors: [`Error al obtener calendario: ${response.status} ${response.statusText}`]
-      }
-    }
-    
-    const content = await response.text()
-    return parseICalContent(content)
-  } catch (error) {
-    return {
-      events: [],
-      errors: [`Error de conexión: ${error instanceof Error ? error.message : 'Error desconocido'}`]
-    }
-  }
-}

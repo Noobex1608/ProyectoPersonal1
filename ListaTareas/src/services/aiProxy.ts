@@ -27,10 +27,6 @@ export class AIDailyLimitError extends AIProxyError {
   }
 }
 
-export function isDailyLimitError(error: unknown): error is AIDailyLimitError {
-  return error instanceof AIDailyLimitError
-}
-
 export async function callAIProxy<T = any>(payload: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) {

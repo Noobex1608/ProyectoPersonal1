@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { logger } from '@/utils/logger'
 import { ref } from 'vue'
 import {
   DocumentArrowUpIcon,
@@ -165,7 +166,7 @@ async function extractTextFromPDF(file: File): Promise<string> {
   extractionProgress.value = 0
 
   try {
-    console.log('Extrayendo texto del PDF...')
+    logger.debug('Extrayendo texto del PDF...')
     
     // Leer archivo como ArrayBuffer
     const arrayBuffer = await file.arrayBuffer()
@@ -185,7 +186,7 @@ async function extractTextFromPDF(file: File): Promise<string> {
       // Si el texto no está corrupto, usarlo
       if (text && !isTextCorrupted(text)) {
         extractionProgress.value = 100
-        console.log(`✅ Texto extraído con unpdf: ${text.length} caracteres`)
+        logger.debug(`✅ Texto extraído con unpdf: ${text.length} caracteres`)
         return text.trim()
       } else {
         console.warn('⚠️ Texto de unpdf está corrupto, intentando PDF.js...')
@@ -196,7 +197,7 @@ async function extractTextFromPDF(file: File): Promise<string> {
     
     // ESTRATEGIA 2: PDF.js con extracción página por página
     extractionProgress.value = 50
-    console.log('Usando PDF.js como fallback...')
+    logger.debug('Usando PDF.js como fallback...')
     
     const pdfjsLib = await import('pdfjs-dist')
     const pdfjsWorker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
@@ -238,7 +239,7 @@ async function extractTextFromPDF(file: File): Promise<string> {
       throw new Error('No se pudo extraer texto. El PDF podría ser una imagen escaneada sin OCR.')
     }
     
-    console.log(`✅ Texto extraído con PDF.js: ${fullText.length} caracteres`)
+    logger.debug(`✅ Texto extraído con PDF.js: ${fullText.length} caracteres`)
     return fullText.trim()
     
   } catch (err) {
