@@ -1,157 +1,181 @@
 <template>
-  <div class="telegram-integration">
-    <div class="integration-card">
-      <div class="card-header">
-        <div class="header-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="telegram-icon">
-            <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.161l-1.84 8.673c-.138.613-.5.76-1.013.474l-2.8-2.062-1.35 1.3c-.15.15-.275.275-.563.275l.2-2.85 5.188-4.687c.225-.2-.05-.312-.35-.112l-6.4 4.037-2.763-.863c-.6-.187-.612-.6.125-.887l10.8-4.162c.5-.187.938.112.775.887z"/>
-          </svg>
-        </div>
-        <div class="header-content">
-          <h3>Integración con Telegram</h3>
-          <p>Crea tareas enviando audios a tu bot personal</p>
-        </div>
-      </div>
-
-      <div v-if="!telegramLinked" class="link-section">
-        <div class="info-box">
-          <p>📱 Vincula tu cuenta de Telegram para poder crear tareas mediante mensajes de voz.</p>
-        </div>
-
-        <!-- Opción 1: Deep Link (requiere Telegram Desktop) -->
-        <div class="link-option">
-          <h4>Método 1: Abrir directamente</h4>
-          <p class="method-description">Si tienes Telegram Desktop instalado</p>
-          <button @click="linkTelegramAccount" class="link-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="icon">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
-            </svg>
+  <div class="telegram">
+    <template v-if="!linked">
+      <div class="ways">
+        <section class="way" aria-labelledby="tg-way-direct">
+          <h4 id="tg-way-direct" class="way-title">Desde este dispositivo</h4>
+          <p class="way-text">Abre el bot con tu enlace y pulsa <strong>Iniciar</strong>. La cuenta se vincula sola.</p>
+          <button type="button" class="btn btn-primary" :disabled="busy" @click="openDeepLink">
+            <ArrowTopRightOnSquareIcon class="btn-icon" aria-hidden="true" />
             Abrir Telegram
           </button>
-        </div>
+        </section>
 
-        <!-- Opción 2: Código de vinculación (funciona siempre) -->
-        <div class="link-option">
-          <h4>Método 2: Código de vinculación</h4>
-          <p class="method-description">Funciona en cualquier dispositivo</p>
-          
-          <div v-if="!linkCode" class="code-generate">
-            <button @click="generateLinkCode" class="secondary-btn" :disabled="generatingCode">
-              {{ generatingCode ? 'Generando...' : 'Generar código de vinculación' }}
+        <section class="way" aria-labelledby="tg-way-code">
+          <h4 id="tg-way-code" class="way-title">Con un código</h4>
+          <template v-if="!activeCode">
+            <p class="way-text">Si Telegram está en otro dispositivo, genera un código de un solo uso.</p>
+            <button type="button" class="btn btn-secondary" :disabled="busy" @click="generateLinkCode">
+              {{ generatingCode ? 'Generando…' : 'Generar código' }}
             </button>
-          </div>
-
-          <div v-else class="code-display">
-            <div class="code-box">
-              <span class="code-label">Tu código:</span>
-              <span class="code-value">{{ linkCode }}</span>
-              <button @click="copyCode" class="copy-btn" title="Copiar">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="icon-sm">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
-                </svg>
+          </template>
+          <template v-else>
+            <div class="code-row">
+              <span class="code" :aria-label="`Código ${activeCode.split('').join(' ')}`">
+                {{ activeCode.slice(0, 3) }}&thinsp;{{ activeCode.slice(3) }}
+              </span>
+              <button type="button" class="btn-text" @click="copyCode">
+                <CheckIcon v-if="copied" class="btn-icon" aria-hidden="true" />
+                <ClipboardDocumentIcon v-else class="btn-icon" aria-hidden="true" />
+                {{ copied ? 'Copiado' : 'Copiar' }}
               </button>
             </div>
-            
             <ol class="code-steps">
-              <li>Abre Telegram en tu dispositivo</li>
-              <li>Busca el bot: <strong>@{{ TELEGRAM_BOT_USERNAME }}</strong></li>
-              <li>Envía el comando: <code>/link {{ linkCode }}</code></li>
+              <li>Busca <strong>@{{ TELEGRAM_BOT_USERNAME }}</strong> en Telegram</li>
+              <li>Envía <code>/link {{ activeCode }}</code></li>
             </ol>
-
-            <button @click="checkLinkStatus" class="check-btn" :disabled="checkingStatus">
-              {{ checkingStatus ? 'Verificando...' : '🔄 Verificar vinculación' }}
-            </button>
-          </div>
-        </div>
+            <div class="check-row">
+              <button type="button" class="btn btn-secondary" :disabled="checkingStatus" @click="checkLinkStatus">
+                {{ checkingStatus ? 'Comprobando…' : 'Ya lo envié' }}
+              </button>
+              <span class="expiry">Caduca en {{ countdown }}</span>
+            </div>
+          </template>
+        </section>
       </div>
 
-      <div v-else class="linked-section">
-        <div class="success-box">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="success-icon">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <h4>¡Cuenta vinculada!</h4>
-          <p>Telegram ID: <code>{{ telegramId }}</code></p>
-        </div>
+      <p v-if="waiting" class="note" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        Esperando a que confirmes en Telegram…
+      </p>
+      <p v-if="message" class="note" :class="`is-${message.tone}`" role="status">
+        <ExclamationTriangleIcon v-if="message.tone === 'error'" class="note-icon" aria-hidden="true" />
+        <InformationCircleIcon v-else class="note-icon" aria-hidden="true" />
+        {{ message.text }}
+      </p>
+    </template>
 
-        <div class="usage-info">
-          <h4>Cómo usar:</h4>
-          <ul>
-            <li>🎤 Graba un mensaje de voz describiendo tu tarea</li>
-            <li>📤 Envíalo al bot de Telegram</li>
-            <li>⚡ La tarea se creará automáticamente aquí</li>
-          </ul>
-          
-          <div class="examples">
-            <p><strong>Ejemplos:</strong></p>
-            <ul class="example-list">
-              <li>"Comprar leche mañana"</li>
-              <li>"Llamar al doctor el viernes, es urgente"</li>
-              <li>"Estudiar para el examen de matemáticas"</li>
-            </ul>
-          </div>
-        </div>
+    <template v-else>
+      <p class="way-text">
+        Escribe o manda un audio al bot y se crea la tarea aquí, con su fecha. También puedes mandarle
+        una foto de la pizarra, un ticket o un PDF de apuntes.
+      </p>
+      <ul class="commands">
+        <li><code>/hoy</code> lo que vence hoy y lo atrasado</li>
+        <li><code>/semana</code> los próximos 7 días</li>
+        <li><code>/gastos</code> lo gastado esta semana</li>
+        <li><code>/quiz</code> preguntas del último PDF</li>
+      </ul>
 
-        <button @click="unlinkTelegramAccount" class="unlink-btn">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="icon">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-          </svg>
-          Desvincular cuenta
-        </button>
+      <div v-if="!confirmingUnlink" class="linked-foot">
+        <button type="button" class="btn-text is-danger" @click="confirmingUnlink = true">Desvincular Telegram</button>
       </div>
-    </div>
+      <div v-else class="confirm" role="alertdialog" aria-labelledby="tg-unlink-title" aria-describedby="tg-unlink-text">
+        <p id="tg-unlink-title" class="confirm-title">¿Desvincular Telegram?</p>
+        <p id="tg-unlink-text" class="confirm-text">Dejarás de recibir avisos y el bot no podrá crear tareas en tu cuenta hasta que vuelvas a vincularlo.</p>
+        <div class="confirm-actions">
+          <button ref="unlinkCancel" type="button" class="btn btn-secondary" @click="confirmingUnlink = false">Cancelar</button>
+          <button type="button" class="btn btn-danger" :disabled="unlinking" @click="unlinkTelegramAccount">
+            {{ unlinking ? 'Desvinculando…' : 'Desvincular' }}
+          </button>
+        </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
+import {
+  ArrowTopRightOnSquareIcon,
+  ClipboardDocumentIcon,
+  CheckIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon
+} from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { supabase } from '@/lib/supabase'
 
+const props = defineProps<{ telegramId: number | null }>()
+const emit = defineEmits<{ 'update:telegramId': [value: number | null] }>()
+
 const authStore = useAuthStore()
-const telegramId = ref<number | null>(null)
-const linkCode = ref<string | null>(null)
-const generatingCode = ref(false)
-const checkingStatus = ref(false)
 
 const TELEGRAM_BOT_USERNAME = import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'tu_bot_username'
+const CODE_TTL_MS = 10 * 60 * 1000
+const POLL_EVERY_MS = 4000
+const POLL_FOR_MS = 2 * 60 * 1000
 
-const userId = computed(() => authStore.user?.id)
-const telegramLinked = computed(() => telegramId.value !== null)
+const linkCode = ref<{ code: string; expiresAt: number } | null>(null)
+const generatingCode = ref(false)
+const checkingStatus = ref(false)
+const copied = ref(false)
+const waiting = ref(false)
+const message = ref<{ tone: 'info' | 'error'; text: string } | null>(null)
+const confirmingUnlink = ref(false)
+const unlinking = ref(false)
+const unlinkCancel = ref<HTMLButtonElement | null>(null)
+const now = ref(Date.now())
 
-onMounted(async () => {
-  await checkTelegramLink()
+const linked = computed(() => props.telegramId !== null)
+const busy = computed(() => generatingCode.value)
+
+const activeCode = computed(() =>
+  linkCode.value && linkCode.value.expiresAt > now.value ? linkCode.value.code : null
+)
+
+const countdown = computed(() => {
+  if (!linkCode.value) return ''
+  const left = Math.max(0, Math.ceil((linkCode.value.expiresAt - now.value) / 1000))
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 })
 
-async function checkTelegramLink() {
-  if (!authStore.user) return
-  
+// Reloj de la cuenta atrás del código
+const clock = window.setInterval(() => { now.value = Date.now() }, 1000)
+
+let pollTimer: number | undefined
+let pollUntil = 0
+
+onUnmounted(() => {
+  window.clearInterval(clock)
+  stopWaiting()
+})
+
+watch(confirmingUnlink, async (open) => {
+  if (open) {
+    await nextTick()
+    unlinkCancel.value?.focus()
+  }
+})
+
+async function fetchTelegramId(): Promise<number | null> {
+  if (!authStore.user) return null
   const { data, error } = await supabase
     .from('profiles')
     .select('telegram_id')
     .eq('id', authStore.user.id)
     .single()
-  
-  if (data && !error) {
-    telegramId.value = data.telegram_id
-  }
+  if (error || !data) return props.telegramId
+  const id = data.telegram_id === null ? null : Number(data.telegram_id)
+  if (id !== props.telegramId) emit('update:telegramId', id)
+  return id
 }
 
-async function linkTelegramAccount() {
-  if (!userId.value) return
+/** Comprueba cada pocos segundos si el bot ya vinculó la cuenta, durante un rato. */
+function startWaiting() {
+  stopWaiting()
+  waiting.value = true
+  pollUntil = Date.now() + POLL_FOR_MS
+  pollTimer = window.setInterval(async () => {
+    const id = await fetchTelegramId()
+    if (id !== null || Date.now() > pollUntil) stopWaiting()
+  }, POLL_EVERY_MS)
+}
 
-  // El deep link lleva un código temporal de un solo uso, nunca el ID del usuario:
-  // con el ID, cualquiera que lo conociera podría vincular su Telegram a esta cuenta.
-  const code = linkCode.value ?? await createLinkCode()
-  if (!code) return
-
-  const deepLink = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${code}`
-  window.open(deepLink, '_blank')
-
-  // Recargar después de 5 segundos para verificar la vinculación
-  setTimeout(() => {
-    checkTelegramLink()
-  }, 5000)
+function stopWaiting() {
+  if (pollTimer !== undefined) window.clearInterval(pollTimer)
+  pollTimer = undefined
+  waiting.value = false
 }
 
 /** Crea un código de 6 dígitos válido 10 minutos y lo guarda en Supabase. */
@@ -162,301 +186,370 @@ async function createLinkCode(): Promise<string | null> {
   const random = new Uint32Array(1)
   crypto.getRandomValues(random)
   const code = (100000 + (random[0]! % 900000)).toString()
+  const expiresAt = Date.now() + CODE_TTL_MS
 
   const { error } = await supabase
     .from('telegram_link_codes')
     .insert({
       user_id: authStore.user.id,
-      code: code,
-      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      code,
+      expires_at: new Date(expiresAt).toISOString()
     })
 
   if (error) {
     console.error('Error generando código:', error)
-    alert('Error al generar código. Intenta de nuevo.')
+    message.value = { tone: 'error', text: 'No se pudo generar el código. Inténtalo de nuevo en unos segundos.' }
     return null
   }
 
-  linkCode.value = code
+  linkCode.value = { code, expiresAt }
+  now.value = Date.now()
   return code
 }
 
+async function openDeepLink() {
+  message.value = null
+  // El deep link lleva un código temporal de un solo uso, nunca el ID del usuario:
+  // con el ID, cualquiera que lo conociera podría vincular su Telegram a esta cuenta.
+  const code = activeCode.value ?? await createLinkCode()
+  if (!code) return
+
+  window.open(`https://t.me/${TELEGRAM_BOT_USERNAME}?start=${code}`, '_blank', 'noopener')
+  startWaiting()
+}
+
 async function generateLinkCode() {
-  if (!authStore.user) return
-
+  message.value = null
   generatingCode.value = true
-
   try {
-    await createLinkCode()
-  } catch (error) {
-    console.error('Error:', error)
-    alert('Error al generar código')
+    const code = await createLinkCode()
+    if (code) startWaiting()
   } finally {
     generatingCode.value = false
   }
 }
 
 async function copyCode() {
-  if (!linkCode.value) return
-  
+  if (!activeCode.value) return
   try {
-    await navigator.clipboard.writeText(linkCode.value)
-    alert('Código copiado al portapapeles')
+    await navigator.clipboard.writeText(activeCode.value)
+    copied.value = true
+    window.setTimeout(() => { copied.value = false }, 2000)
   } catch (error) {
     console.error('Error copiando:', error)
+    message.value = { tone: 'error', text: 'No se pudo copiar. Escribe el código a mano.' }
   }
 }
 
 async function checkLinkStatus() {
   checkingStatus.value = true
-  await checkTelegramLink()
-  checkingStatus.value = false
-  
-  if (!telegramLinked.value) {
-    alert('Aún no vinculado. Asegúrate de enviar el código al bot.')
+  message.value = null
+  try {
+    const id = await fetchTelegramId()
+    if (id === null) {
+      message.value = {
+        tone: 'info',
+        text: `Todavía no aparece. Comprueba que enviaste /link ${activeCode.value ?? ''} a @${TELEGRAM_BOT_USERNAME}.`
+      }
+    }
+  } finally {
+    checkingStatus.value = false
   }
 }
 
 async function unlinkTelegramAccount() {
   if (!authStore.user) return
-  
-  const confirmed = confirm('¿Estás seguro de que quieres desvincular tu cuenta de Telegram?')
-  if (!confirmed) return
-  
-  const { error } = await supabase
-    .from('profiles')
-    .update({ telegram_id: null })
-    .eq('id', authStore.user.id)
-  
-  if (!error) {
-    telegramId.value = null
+  unlinking.value = true
+  try {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ telegram_id: null })
+      .eq('id', authStore.user.id)
+    if (error) {
+      message.value = { tone: 'error', text: 'No se pudo desvincular. Inténtalo de nuevo.' }
+      return
+    }
+    linkCode.value = null
+    confirmingUnlink.value = false
+    emit('update:telegramId', null)
+  } finally {
+    unlinking.value = false
   }
 }
 </script>
 
 <style scoped>
-.telegram-integration {
-  max-width: 600px;
-  margin: 0 auto;
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem 2rem;
 }
 
-.integration-card {
-  background: white;
-  border-radius: 16px;
-  border: 2px solid var(--color-line);
-  overflow: hidden;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
-.card-header {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  padding: 2rem;
+.way-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.way-text {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-gray-600);
+}
+
+.way .btn {
+  margin-top: 0.25rem;
+}
+
+.code-row {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 0.75rem;
 }
 
-.header-icon {
-  width: 4rem;
-  height: 4rem;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(8px);
-}
-
-.telegram-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-}
-
-.header-content h3 {
-  margin: 0 0 0.5rem 0;
+.code {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-gray-50);
   font-size: 1.5rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--color-gray-900);
 }
 
-.header-content p {
-  margin: 0;
-  opacity: 0.9;
-  font-size: 1rem;
-}
-
-.link-section,
-.linked-section {
-  padding: 2rem;
-}
-
-.info-box {
-  background: var(--color-primary-wash);
-  border: 2px solid var(--color-primary-wash);
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.info-box p {
-  margin: 0 0 0.75rem 0;
-  color: var(--color-primary-ink);
-}
-
-.info-box p:last-child {
-  margin-bottom: 0;
-}
-
-.info-small {
+.code-steps {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
   font-size: 0.875rem;
-  color: var(--color-gray-500);
+  line-height: 1.7;
+  color: var(--color-gray-600);
+}
+
+.code-steps strong {
+  color: var(--color-gray-900);
 }
 
 code {
-  background: var(--color-gray-100);
-  padding: 0.25rem 0.5rem;
+  padding: 0.125rem 0.375rem;
   border-radius: 6px;
+  background: var(--color-surface-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
-  color: var(--color-primary);
+  color: var(--color-gray-900);
 }
 
-.link-btn,
-.unlink-btn {
-  width: 100%;
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  margin-top: 0.25rem;
+}
+
+.check-row .btn {
+  margin-top: 0;
+}
+
+.expiry {
+  margin: 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray-500);
+}
+
+.note {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  border: none;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.2s;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  font-size: 0.875rem;
+  color: var(--color-gray-700);
 }
 
-.link-btn {
-  background: var(--color-primary-strong);
-  color: white;
+.note.is-info {
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
-.link-btn:hover {
-  background: var(--color-primary-ink);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.3);
-}
-
-.unlink-btn {
+.note.is-error {
   background: var(--color-error-wash);
-  color: var(--color-error-deep);
-  margin-top: 1.5rem;
+  color: var(--color-error-ink);
 }
 
-.unlink-btn:hover {
-  background: var(--color-error-tint);
+.note-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
 }
 
-.icon {
-  width: 1.5rem;
-  height: 1.5rem;
+.commands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
 }
 
-.steps {
-  margin-top: 2rem;
-  padding: 1.5rem;
-  background: var(--color-gray-50);
-  border-radius: 12px;
+.commands code {
+  margin-right: 0.375rem;
 }
 
-.steps h4 {
-  margin: 0 0 1rem 0;
-  color: var(--color-gray-700);
-  font-size: 1rem;
+.linked-foot {
+  margin-top: 1.25rem;
 }
 
-.steps ol {
+.confirm {
+  max-width: 40rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-error-tint);
+  border-radius: 8px;
+  background: var(--color-error-wash);
+}
+
+.confirm-title {
   margin: 0;
-  padding-left: 1.5rem;
+  font-weight: 600;
+  color: var(--color-error-ink);
 }
 
-.steps li {
-  margin-bottom: 0.75rem;
-  color: var(--color-gray-500);
-  line-height: 1.6;
+.confirm-text {
+  margin: 0.25rem 0 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-error-ink);
 }
 
-.steps li:last-child {
-  margin-bottom: 0;
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.success-box {
-  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-tint) 100%);
-  border: 2px solid var(--color-success-tint);
-  border-radius: 12px;
-  padding: 2rem;
-  text-align: center;
-  margin-bottom: 2rem;
+/* Botones: mismo sistema que la vista que lo aloja */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
-.success-icon {
-  width: 4rem;
-  height: 4rem;
-  color: var(--color-success-strong);
-  margin: 0 auto 1rem;
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
-.success-box h4 {
-  margin: 0 0 0.5rem 0;
-  color: var(--color-success-strong);
-  font-size: 1.25rem;
+.btn-primary {
+  background: var(--color-primary-strong);
+  color: #fff;
 }
 
-.success-box p {
-  margin: 0;
-  color: var(--color-success-ink);
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-ink);
 }
 
-.usage-info {
-  background: var(--color-gray-50);
-  padding: 1.5rem;
-  border-radius: 12px;
+.btn-secondary {
+  background: #fff;
+  border-color: var(--color-gray-300);
+  color: var(--color-gray-800);
 }
 
-.usage-info h4 {
-  margin: 0 0 1rem 0;
-  color: var(--color-gray-700);
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary-tint);
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
 }
 
-.usage-info ul {
-  margin: 0;
-  padding-left: 1.5rem;
+.btn-danger {
+  background: var(--color-error-ink);
+  color: #fff;
 }
 
-.usage-info li {
-  margin-bottom: 0.75rem;
-  color: var(--color-gray-500);
-  line-height: 1.6;
+.btn-danger:hover:not(:disabled) {
+  background: #7f1d1d;
 }
 
-.examples {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 2px solid var(--color-line);
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  padding: 0.25rem 0.375rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary-ink);
+  cursor: pointer;
 }
 
-.examples p {
-  margin: 0 0 0.75rem 0;
-  color: var(--color-gray-700);
+.btn-text:hover {
+  background: var(--color-primary-wash);
 }
 
-.example-list {
-  padding-left: 1.5rem;
+.btn-text.is-danger {
+  color: var(--color-error-ink);
 }
 
-.example-list li {
-  font-style: italic;
-  color: var(--color-primary);
+.btn-text.is-danger:hover {
+  background: var(--color-error-wash);
+}
+
+.btn-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.btn:focus-visible,
+.btn-text:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border: 2px solid var(--color-gray-300);
+  border-top-color: var(--color-primary-strong);
+  border-radius: 9999px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2s; }
 }
 </style>
