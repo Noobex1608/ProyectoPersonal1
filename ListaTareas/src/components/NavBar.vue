@@ -59,6 +59,7 @@
         </button>
       </div>
     </div>
+    <OfflineBanner />
   </nav>
 </template>
 
@@ -68,6 +69,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { useEscapeKey } from '../composables/useEscapeKey'
+import OfflineBanner from './OfflineBanner.vue'
 import { 
   ClipboardDocumentListIcon,
   ChartBarIcon,

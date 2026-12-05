@@ -27,6 +27,11 @@
           </span>
           
           <span class="priority-badge">{{ priorityLabel }}</span>
+
+          <span v-if="isLocalTodoId(todo.id)" class="pending-badge" title="Se subirá cuando vuelva la conexión">
+            <CloudArrowUpIcon class="meta-icon" aria-hidden="true" />
+            Sin subir
+          </span>
         </div>
 
         <div v-if="todo.tags && todo.tags.length" class="tags">
@@ -59,7 +64,8 @@
 import { computed } from 'vue'
 import type { TodoWithRelations } from '../interfaces'
 import { useDate } from '../composables/useDate'
-import { PencilIcon, TrashIcon, CalendarIcon } from '@heroicons/vue/24/outline'
+import { PencilIcon, TrashIcon, CalendarIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
+import { isLocalTodoId } from '../utils/offlineTodos'
 import CategoryIcon from './CategoryIcon.vue'
 
 interface Props {
@@ -212,6 +218,15 @@ const subtasksProgress = computed(() => {
 .due-date.due-soon {
   background: var(--color-amber-wash);
   color: var(--color-amber);
+}
+
+.pending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-amber-ink);
 }
 
 .priority-badge {

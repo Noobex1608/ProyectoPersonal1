@@ -28,6 +28,10 @@
           {{ subtaskDone }}/{{ subtaskTotal }}
         </span>
         <span v-if="todo.moodle_uid" class="meta-item">Moodle</span>
+        <span v-if="isLocal" class="meta-item meta-pending" title="Se subirá cuando vuelva la conexión">
+          <CloudArrowUpIcon class="meta-icon" aria-hidden="true" />
+          Sin subir
+        </span>
       </span>
     </button>
 
@@ -51,7 +55,8 @@
 import { computed } from 'vue'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CheckIcon, PencilSquareIcon, TrashIcon, ListBulletIcon } from '@heroicons/vue/24/outline'
+import { CheckIcon, PencilSquareIcon, TrashIcon, ListBulletIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
+import { isLocalTodoId } from '@/utils/offlineTodos'
 import type { TodoWithRelations, Priority } from '../interfaces'
 
 const props = defineProps<{ todo: TodoWithRelations }>()
@@ -77,8 +82,11 @@ const showPriority = computed(() => !isDone.value && (props.todo.priority === 'h
 const subtaskTotal = computed(() => props.todo.subtasks?.length ?? 0)
 const subtaskDone = computed(() => props.todo.subtasks?.filter(s => s.completed).length ?? 0)
 
+// Apuntada sin conexión: aún no está en Supabase
+const isLocal = computed(() => isLocalTodoId(props.todo.id))
+
 const hasMeta = computed(() =>
-  props.todo.status === 'in_progress' || showPriority.value || !!props.todo.category || subtaskTotal.value > 0 || !!props.todo.moodle_uid
+  props.todo.status === 'in_progress' || showPriority.value || !!props.todo.category || subtaskTotal.value > 0 || !!props.todo.moodle_uid || isLocal.value
 )
 
 // La cuenta atrás: cuántos días faltan, en la columna de la derecha
@@ -212,6 +220,11 @@ const countdown = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+}
+
+.meta-pending {
+  color: var(--color-amber-ink);
+  font-weight: 600;
 }
 
 .meta-icon {

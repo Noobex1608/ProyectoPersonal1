@@ -33,7 +33,7 @@ import type { TodoInsert } from '@/interfaces'
 const props = defineProps<{ categoryId: string | null }>()
 
 const todosStore = useTodosStore()
-const { success, error } = useToast()
+const { success, error, info } = useToast()
 
 const title = ref('')
 const when = ref<'none' | 'today' | 'tomorrow'>('none')
@@ -59,7 +59,8 @@ async function add() {
 
   if (result.success) {
     title.value = ''
-    success('Tarea apuntada')
+    if (result.queued) info('Sin conexión: la tarea queda en el teléfono y se subirá al volver la red')
+    else success('Tarea apuntada')
   } else {
     error(result.error || 'No se pudo guardar la tarea')
   }

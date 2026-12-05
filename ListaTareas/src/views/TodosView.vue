@@ -141,7 +141,7 @@ const todosStore = useTodosStore()
 const categoriesStore = useCategoriesStore()
 const route = useRoute()
 const router = useRouter()
-const { success, error } = useToast()
+const { success, error, info } = useToast()
 
 const aiPanel = ref<InstanceType<typeof AIAssistantPanel> | null>(null)
 const showForm = ref(false)
@@ -328,7 +328,8 @@ async function handleSubmit(data: TodoInsert | TodoUpdate) {
       : await todosStore.createTodo(data as TodoInsert)
 
     if (result.success) {
-      success(editing ? 'Tarea actualizada' : 'Tarea creada')
+      if (result.queued) info('Sin conexión: la tarea queda en el teléfono y se subirá al volver la red')
+      else success(editing ? 'Tarea actualizada' : 'Tarea creada')
       closeForm()
     } else {
       error(result.error || 'No se pudo guardar la tarea')

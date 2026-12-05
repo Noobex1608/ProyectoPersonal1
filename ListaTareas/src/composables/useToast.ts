@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { OFFLINE_SAVE_MESSAGE, isNetworkError } from '@/utils/networkError'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
@@ -63,6 +64,8 @@ function remove(id: number) {
 
 function show(message: string, options: ToastOptions = {}) {
   const type = options.type ?? 'info'
+  // Sin red, cualquier fallo es por eso: se dice claro en vez del texto técnico o genérico
+  if (type === 'error' && isNetworkError(message)) message = OFFLINE_SAVE_MESSAGE
   const duration = options.duration ?? DEFAULT_DURATION[type]
 
   // El mismo aviso repetido no se apila: se reinicia el que ya está

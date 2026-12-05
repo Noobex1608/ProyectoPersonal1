@@ -10,6 +10,7 @@
 :root {
   /* Hueco de la barra de estado del sistema (app instalada) */
   --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   /* Paleta de colores principal */
   --color-tomato: #F06543;
@@ -189,4 +190,11 @@ button:disabled {
 /* Android instalada: si el sistema no informa el hueco, se reserva el alto típico de la barra */
 html.android-standalone {
   --safe-top: max(env(safe-area-inset-top, 0px), 28px);
+  /* Igual con la barra de navegación (la de tres botones mide ~48px) */
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 48px);
+}
+
+/* :where() sin especificidad: el hueco extra del Pomodoro (body.has-pomodoro-dock) manda */
+:where(html.android-standalone) body {
+  padding-bottom: var(--safe-bottom);
 }

@@ -59,7 +59,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 .pomodoro-dock {
   position: fixed;
   right: 1.25rem;
-  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(1.25rem + var(--safe-bottom));
   z-index: 60;
   display: flex;
   align-items: center;
@@ -188,13 +188,13 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 
 @media (max-width: 640px) {
   :global(body.has-pomodoro-dock) {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(5rem + var(--safe-bottom));
   }
 
   .pomodoro-dock {
     right: 0.75rem;
     left: 0.75rem;
-    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(0.75rem + var(--safe-bottom));
     max-width: none;
   }
 }
