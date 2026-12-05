@@ -101,6 +101,25 @@ SELECT cron.schedule(
 );
 ```
 
+El resumen semanal de gastos y entregas sale el domingo a las 20:00 (hora de Ecuador, UTC-5, es decir, el lunes a la 01:00 UTC). Usa la misma función con otro cuerpo:
+
+```sql
+SELECT cron.schedule(
+  'weekly-expense-summary',
+  '0 1 * * 1',
+  $$
+  SELECT net.http_post(
+    url := 'https://<ref>.supabase.co/functions/v1/telegram-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key')
+    ),
+    body := '{"job": "weekly-summary"}'::jsonb
+  );
+  $$
+);
+```
+
 ## 8. Conectar el frontend
 
 En `.env` (local) y en las variables de entorno de Vercel:

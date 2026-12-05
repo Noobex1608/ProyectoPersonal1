@@ -21,6 +21,10 @@
           <AcademicCapIcon class="nav-icon" />
           Modo Estudio
         </router-link>
+        <router-link to="/expenses" class="nav-link" @click="closeMenu">
+          <BanknotesIcon class="nav-icon" />
+          Gastos
+        </router-link>
         <router-link to="/categories" class="nav-link" @click="closeMenu">
           <FolderIcon class="nav-icon" />
           Categorías
@@ -55,6 +59,7 @@ import {
   ChartBarIcon,
   CheckCircleIcon,
   FolderIcon,
+  BanknotesIcon,
   AcademicCapIcon,
   UserCircleIcon,
   ArrowRightOnRectangleIcon,
