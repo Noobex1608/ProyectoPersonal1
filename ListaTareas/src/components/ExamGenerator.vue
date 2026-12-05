@@ -1,248 +1,181 @@
 <template>
   <div class="exam-generator">
-    <!-- Vista de examen activo -->
-    <div v-if="exam && !showResults" class="exam-container">
-      <div class="exam-header">
-        <div class="header-content">
-          <ClipboardDocumentCheckIcon class="exam-icon" />
-          <div>
-            <h2 class="exam-title">{{ exam.topic }}</h2>
-            <p class="exam-meta">
-              {{ exam.questions.length }} preguntas • {{ exam.totalPoints }} puntos totales
-            </p>
-          </div>
+    <!-- Examen en curso -->
+    <div v-if="exam && !showResults" class="exam">
+      <div class="exam-head">
+        <div class="exam-heading">
+          <h3 class="exam-title">{{ exam.topic }}</h3>
+          <p class="exam-meta">{{ exam.questions.length }} preguntas · {{ exam.totalPoints }} puntos</p>
         </div>
-        
-        <!-- Temporizador -->
-        <div v-if="exam.timeLimit && isTimerActive" class="timer" :class="{ warning: timeRemaining < 300 }">
+        <span
+          v-if="exam.timeLimit && isTimerActive"
+          class="exam-timer"
+          :class="{ warning: timeRemaining < 300 }"
+          role="timer"
+          :aria-label="`Quedan ${formatTime(timeRemaining)}`"
+        >
           <ClockIcon class="timer-icon" />
-          <span>{{ formatTime(timeRemaining) }}</span>
-        </div>
+          {{ formatTime(timeRemaining) }}
+        </span>
       </div>
 
-      <!-- Progreso -->
       <div class="exam-progress">
-        <div class="progress-bar">
-          <div class="progress-fill" :style="{ width: `${progressPercentage}%` }"></div>
+        <div class="progress-bar" aria-hidden="true">
+          <div class="progress-fill" :style="{ transform: `scaleX(${progressPercentage / 100})` }"></div>
         </div>
-        <p class="progress-text">
-          {{ answeredCount }} de {{ exam.questions.length }} respondidas
-        </p>
+        <span class="progress-text">{{ answeredCount }} de {{ exam.questions.length }} respondidas</span>
       </div>
 
-      <!-- Preguntas -->
-      <div class="questions-container">
-        <div 
-          v-for="(question, index) in exam.questions" 
-          :key="question.id"
-          class="question-card"
-        >
-          <div class="question-header">
-            <span class="question-number">Pregunta {{ index + 1 }}</span>
-            <span class="question-points">{{ question.points }} pts</span>
-            <span class="question-difficulty" :class="question.difficulty">
-              {{ difficultyLabels[question.difficulty] }}
-            </span>
-          </div>
+      <ol class="questions">
+        <li v-for="(question, index) in exam.questions" :key="question.id" class="question">
+          <fieldset>
+            <legend class="question-text">
+              <span class="question-num">{{ index + 1 }}.</span>
+              {{ question.question }}
+            </legend>
+            <p class="question-meta">
+              {{ question.points }} pts · {{ difficultyLabels[question.difficulty] ?? 'Media' }}
+            </p>
 
-          <h3 class="question-text">{{ question.question }}</h3>
+            <div v-if="question.type === 'multiple-choice'" class="options">
+              <label
+                v-for="(option, optionIndex) in question.options"
+                :key="optionIndex"
+                class="option"
+                :class="{ chosen: answers[question.id] === option }"
+              >
+                <input
+                  v-model="answers[question.id]"
+                  type="radio"
+                  :name="`question-${question.id}`"
+                  :value="option"
+                  class="option-input"
+                />
+                <span class="option-label">{{ option }}</span>
+              </label>
+            </div>
 
-          <!-- Opción múltiple -->
-          <div v-if="question.type === 'multiple-choice'" class="options-list">
-            <label 
-              v-for="(option, optionIndex) in question.options" 
-              :key="optionIndex"
-              class="option-item"
-            >
-              <input
-                type="radio"
-                :name="`question-${question.id}`"
-                :value="option"
-                v-model="answers[question.id]"
-                class="option-input"
-              />
-              <span class="option-label">{{ option }}</span>
-            </label>
-          </div>
+            <div v-else-if="question.type === 'true-false'" class="options options-two">
+              <label class="option" :class="{ chosen: answers[question.id] === 'true' }">
+                <input v-model="answers[question.id]" type="radio" :name="`question-${question.id}`" value="true" class="option-input" />
+                <span class="option-label">Verdadero</span>
+              </label>
+              <label class="option" :class="{ chosen: answers[question.id] === 'false' }">
+                <input v-model="answers[question.id]" type="radio" :name="`question-${question.id}`" value="false" class="option-input" />
+                <span class="option-label">Falso</span>
+              </label>
+            </div>
 
-          <!-- Verdadero/Falso -->
-          <div v-else-if="question.type === 'true-false'" class="true-false-options">
-            <label class="option-item">
-              <input
-                type="radio"
-                :name="`question-${question.id}`"
-                value="true"
-                v-model="answers[question.id]"
-                class="option-input"
-              />
-              <span class="option-label">✓ Verdadero</span>
-            </label>
-            <label class="option-item">
-              <input
-                type="radio"
-                :name="`question-${question.id}`"
-                value="false"
-                v-model="answers[question.id]"
-                class="option-input"
-              />
-              <span class="option-label">✗ Falso</span>
-            </label>
-          </div>
-
-          <!-- Respuesta corta -->
-          <div v-else-if="question.type === 'short-answer'" class="short-answer">
             <input
+              v-else-if="question.type === 'short-answer'"
+              v-model="answers[question.id]"
               type="text"
-              v-model="answers[question.id]"
-              placeholder="Escribe tu respuesta..."
               class="answer-input"
+              placeholder="Tu respuesta"
+              :aria-label="`Respuesta a la pregunta ${index + 1}`"
             />
-          </div>
 
-          <!-- Ensayo -->
-          <div v-else-if="question.type === 'essay'" class="essay-answer">
             <textarea
+              v-else-if="question.type === 'essay'"
               v-model="answers[question.id]"
-              placeholder="Desarrolla tu respuesta aquí..."
-              rows="6"
-              class="essay-textarea"
+              rows="5"
+              class="answer-input answer-essay"
+              placeholder="Desarrolla tu respuesta"
+              :aria-label="`Respuesta a la pregunta ${index + 1}`"
             ></textarea>
-          </div>
-        </div>
-      </div>
+          </fieldset>
+        </li>
+      </ol>
 
-      <!-- Acciones del examen -->
       <div class="exam-actions">
-        <button @click.prevent="handleClose" class="action-btn secondary">
-          <XMarkIcon class="btn-icon" />
-          Cancelar
-        </button>
-        <button 
-          @click="submitExam" 
-          :disabled="!canSubmit || loading"
-          class="action-btn primary"
-        >
-          <CheckCircleIcon v-if="!loading" class="btn-icon" />
-          <span class="spinner-sm" v-else></span>
-          {{ loading ? 'Evaluando...' : 'Enviar examen' }}
+        <button type="button" class="btn btn-ghost" @click.prevent="handleClose">Salir</button>
+        <span v-if="!canSubmit" class="submit-hint">Te faltan {{ exam.questions.length - answeredCount }}</span>
+        <button type="button" class="btn btn-primary" :disabled="!canSubmit || loading" @click="submitExam()">
+          <span v-if="loading" class="spinner-sm" aria-hidden="true"></span>
+          <CheckCircleIcon v-else class="btn-icon" />
+          {{ loading ? 'Corrigiendo…' : 'Enviar y corregir' }}
         </button>
       </div>
     </div>
 
-    <!-- Resultados del examen -->
-    <div v-else-if="showResults && examResult" class="results-container">
-      <div class="results-header">
-        <div class="score-card" :class="getScoreClass(examResult.percentage)">
-          <div class="score-circle">
-            <svg class="score-svg" viewBox="0 0 120 120">
-              <circle
-                cx="60"
-                cy="60"
-                r="50"
-                class="score-bg"
-              />
-              <circle
-                cx="60"
-                cy="60"
-                r="50"
-                class="score-progress"
-                :stroke-dasharray="`${examResult.percentage * 3.14}, 314`"
-              />
-            </svg>
-            <div class="score-value">
-              <span class="score-number">{{ examResult.percentage }}</span>
-              <span class="score-percent">%</span>
-            </div>
-          </div>
-          <h2 class="score-label">{{ getScoreLabel(examResult.percentage) }}</h2>
-          <p class="score-description">
+    <!-- Resultados -->
+    <div v-else-if="showResults && examResult" class="results">
+      <div class="score" :class="getScoreClass(examResult.percentage)">
+        <span class="score-number">{{ examResult.percentage }}<small>%</small></span>
+        <div class="score-text">
+          <span class="score-label">{{ getScoreLabel(examResult.percentage) }}</span>
+          <span class="score-detail">
             {{ examResult.correctAnswers }} de {{ examResult.details?.length || 0 }} correctas
-          </p>
+          </span>
         </div>
       </div>
 
-      <!-- Detalles de las respuestas -->
-      <div class="answers-review">
-        <h3 class="review-title">Revisión de respuestas</h3>
-        
-        <div 
-          v-for="(detail, index) in examResult.details" 
+      <h3 class="review-title">Revisión</h3>
+      <ol class="review">
+        <li
+          v-for="(detail, index) in examResult.details"
           :key="detail.questionId"
-          class="answer-card"
-          :class="{ correct: detail.isCorrect, incorrect: !detail.isCorrect }"
+          class="review-item"
+          :class="detail.isCorrect ? 'correct' : 'incorrect'"
         >
-          <div class="answer-header">
-            <span class="answer-number">Pregunta {{ index + 1 }}</span>
-            <span class="answer-status">
-              <CheckCircleIcon v-if="detail.isCorrect" class="status-icon correct" />
-              <XCircleIcon v-else class="status-icon incorrect" />
+          <div class="review-head">
+            <span class="review-num">Pregunta {{ index + 1 }}</span>
+            <span class="review-status">
+              <CheckCircleIcon v-if="detail.isCorrect" class="status-icon" />
+              <XCircleIcon v-else class="status-icon" />
               {{ detail.isCorrect ? 'Correcta' : 'Incorrecta' }}
             </span>
           </div>
-
-          <p class="answer-question">{{ getQuestion(detail.questionId)?.question || 'Pregunta no disponible' }}</p>
-
-          <div class="answer-details">
-            <div class="detail-row">
-              <span class="detail-label">Tu respuesta:</span>
-              <span class="detail-value user-answer">
-                {{ formatAnswer(detail.userAnswer) }}
-              </span>
+          <p class="review-question">{{ getQuestion(detail.questionId)?.question || 'Pregunta no disponible' }}</p>
+          <dl class="review-answers">
+            <div>
+              <dt>Tu respuesta</dt>
+              <dd>{{ formatAnswer(detail.userAnswer) || 'Sin responder' }}</dd>
             </div>
-            <div v-if="!detail.isCorrect" class="detail-row">
-              <span class="detail-label">Respuesta correcta:</span>
-              <span class="detail-value correct-answer">
-                {{ formatAnswer(detail.correctAnswer) }}
-              </span>
+            <div v-if="!detail.isCorrect">
+              <dt>Correcta</dt>
+              <dd class="right">{{ formatAnswer(detail.correctAnswer) }}</dd>
             </div>
-          </div>
+          </dl>
+          <p v-if="getQuestion(detail.questionId)?.explanation" class="review-why">
+            <LightBulbIcon class="why-icon" />
+            {{ getQuestion(detail.questionId)?.explanation }}
+          </p>
+        </li>
+      </ol>
 
-          <div v-if="getQuestion(detail.questionId)?.explanation" class="explanation-box">
-            <LightBulbIcon class="explanation-icon" />
-            <p class="explanation-text">{{ getQuestion(detail.questionId)?.explanation }}</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Acciones de resultados -->
-      <div class="results-actions">
-        <button @click.prevent="handleClose" class="action-btn primary" >
-          <ArrowLeftIcon class="btn-icon" />
-          Volver al modo estudio
-        </button>
+      <div class="exam-actions">
+        <button type="button" class="btn btn-primary" @click.prevent="handleClose">Cerrar revisión</button>
       </div>
     </div>
 
-    <!-- Estado vacío -->
-    <div v-else-if="!loading" class="empty-state">
-      <ClipboardDocumentListIcon class="empty-icon" />
-      <h3>No hay examen activo</h3>
-      <p>Genera un examen desde el modo de estudio libre o con PDF</p>
+    <!-- Preparando -->
+    <div v-else-if="loading" class="loading-state" role="status">
+      <span class="spinner-lg" aria-hidden="true"></span>
+      <p>Preparando tus preguntas…</p>
     </div>
 
-    <!-- Loading -->
-    <div v-if="loading && !exam" class="loading-state">
-      <div class="spinner-large"></div>
-      <p>Generando examen...</p>
+    <!-- Sin examen -->
+    <div v-else class="empty-state">
+      <p>No hay ningún examen abierto.</p>
     </div>
 
-    <!-- Modal de confirmación para salir -->
+    <!-- Confirmación de salida: protege respuestas sin enviar -->
     <div v-if="showExitModal" class="modal-overlay" @click="showExitModal = false">
-      <div class="modal-content" @click.stop>
-        <div class="modal-header">
-          <h3 class="modal-title">¿Salir del examen?</h3>
-        </div>
-        <div class="modal-body">
-          <p>¿Estás seguro de que quieres salir?</p>
-          <p class="modal-warning">Se perderán todas las respuestas no enviadas.</p>
-        </div>
+      <div
+        class="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="exit-title"
+        aria-describedby="exit-desc"
+        @click.stop
+        @keydown.esc="showExitModal = false"
+      >
+        <h3 id="exit-title" class="modal-title">¿Salir del examen?</h3>
+        <p id="exit-desc" class="modal-text">{{ answeredCount === 1 ? 'Perderás la respuesta que llevas.' : `Perderás las ${answeredCount} respuestas que llevas.` }} La nota no se guardará.</p>
         <div class="modal-actions">
-          <button @click="showExitModal = false" class="modal-btn secondary">
-            Cancelar
-          </button>
-          <button @click="confirmExit" class="modal-btn primary">
-            Sí, salir
-          </button>
+          <button ref="stayButton" type="button" class="btn btn-ghost" @click="showExitModal = false">Seguir con el examen</button>
+          <button type="button" class="btn btn-danger" @click="confirmExit">Salir sin guardar</button>
         </div>
       </div>
     </div>
@@ -250,16 +183,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
 import {
-  ClipboardDocumentCheckIcon,
-  ClipboardDocumentListIcon,
   ClockIcon,
-  XMarkIcon,
   CheckCircleIcon,
   XCircleIcon,
-  LightBulbIcon,
-  ArrowLeftIcon
+  LightBulbIcon
 } from '@heroicons/vue/24/outline'
 import type { Exam, ExamQuestion, ExamResult } from '@/composables/useStudyMode'
 
@@ -288,11 +217,12 @@ const examResult = ref<ExamResult | null>(null)
 const isTimerActive = ref(false)
 const timeRemaining = ref(0)
 const showExitModal = ref(false)
+const stayButton = ref<HTMLButtonElement | null>(null)
 const cachedExam = ref<Exam | null>(null) // Guardar examen para mostrar resultados
 let timerInterval: number | null = null
 
 // Labels
-const difficultyLabels = {
+const difficultyLabels: Record<string, string> = {
   easy: 'Fácil',
   medium: 'Media',
   hard: 'Difícil'
@@ -339,7 +269,8 @@ watch(() => props.exam, (newExam, oldExam) => {
       startTimer(newExam.timeLimit * 60) // Convertir minutos a segundos
     }
   }
-})
+// El componente puede montarse con el examen ya cargado
+}, { immediate: true })
 
 // Watcher para el resultado precargado
 watch(() => props.preloadedResult, (newResult, oldResult) => {
@@ -391,9 +322,9 @@ function stopTimer() {
   isTimerActive.value = false
 }
 
+// Al acabarse el tiempo se envía lo que haya, aunque falten respuestas
 function autoSubmitExam() {
-  alert('¡Tiempo agotado! El examen se enviará automáticamente.')
-  submitExam()
+  submitExam(true)
 }
 
 function formatTime(seconds: number): string {
@@ -402,8 +333,8 @@ function formatTime(seconds: number): string {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-function submitExam() {
-  if (!props.exam || !canSubmit.value) return
+function submitExam(force = false) {
+  if (!props.exam || (!canSubmit.value && !force)) return
   
   stopTimer()
   emit('submit-exam', answers.value)
@@ -432,8 +363,8 @@ function handleClose() {
   
   // Si hay respuestas en progreso, mostrar modal de confirmación
   if (Object.keys(answers.value).length > 0) {
-    console.log('Mostrando modal de confirmación')
     showExitModal.value = true
+    nextTick(() => stayButton.value?.focus())
     return
   }
   
@@ -460,6 +391,8 @@ function formatAnswer(answer: string | string[]): string {
   if (Array.isArray(answer)) {
     return answer.join(', ')
   }
+  if (answer === 'true') return 'Verdadero'
+  if (answer === 'false') return 'Falso'
   return answer
 }
 
@@ -471,10 +404,10 @@ function getScoreClass(percentage: number): string {
 }
 
 function getScoreLabel(percentage: number): string {
-  if (percentage >= 90) return '¡Excelente!'
+  if (percentage >= 90) return 'Excelente'
   if (percentage >= 70) return 'Bien hecho'
-  if (percentage >= 50) return 'Puedes mejorar'
-  return 'Sigue practicando'
+  if (percentage >= 50) return 'Casi: repasa los fallos'
+  return 'Toca repasar'
 }
 
 // Cleanup
@@ -492,726 +425,557 @@ onUnmounted(() => {
   width: 100%;
 }
 
-/* Exam Container */
-.exam-container {
-  max-width: 900px;
-  margin: 0 auto;
-}
+/* ---------- Examen ---------- */
 
-.exam-header {
+.exam-head {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 2rem;
-  padding: 1.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  border-radius: 16px;
-  color: var(--color-gray-900);
-}
-
-.header-content {
-  display: flex;
+  justify-content: space-between;
   gap: 1rem;
 }
 
-.exam-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  flex-shrink: 0;
-}
-
 .exam-title {
-  margin: 0 0 0.5rem 0;
-  font-size: 1.5rem;
+  font-size: 1.125rem;
   font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 
 .exam-meta {
-  margin: 0;
-  opacity: 0.9;
+  margin: 0.125rem 0 0;
   font-size: 0.875rem;
+  color: var(--color-gray-600);
 }
 
-/* Timer */
-.timer {
-  display: flex;
+.exam-timer {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 1.125rem;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-surface-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray-800);
 }
 
-.timer.warning {
+.exam-timer.warning {
   background: var(--color-amber-wash);
   color: var(--color-amber-ink);
-  animation: pulse 1s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
 }
 
 .timer-icon {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1rem;
+  height: 1rem;
 }
 
-/* Progress */
 .exam-progress {
-  margin-bottom: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0 1.25rem;
 }
 
 .progress-bar {
-  width: 100%;
-  height: 0.75rem;
-  background: var(--color-line);
+  flex: 1;
+  height: 4px;
   border-radius: 9999px;
+  background: var(--color-surface-muted);
   overflow: hidden;
-  margin-bottom: 0.5rem;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  transition: width 0.3s;
+  background: var(--color-primary-strong);
+  transform-origin: left center;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .progress-text {
-  margin: 0;
-  text-align: right;
-  color: var(--color-gray-500);
-  font-size: 0.875rem;
-  font-weight: 600;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray-600);
 }
 
-/* Questions */
-.questions-container {
+.questions {
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  gap: 0.75rem;
 }
 
-.question-card {
-  padding: 2rem;
-  background: white;
-  border: 2px solid var(--color-line);
-  border-radius: 16px;
-  transition: all 0.2s;
-}
-
-.question-card:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-}
-
-.question-header {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.question-number {
-  padding: 0.25rem 0.75rem;
-  background: var(--color-surface-muted);
-  border-radius: 9999px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--color-gray-700);
-}
-
-.question-points {
-  padding: 0.25rem 0.75rem;
-  background: var(--color-primary-wash);
-  border-radius: 9999px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--color-primary-ink);
-}
-
-.question-difficulty {
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-.question-difficulty.easy {
-  background: var(--color-success-wash);
-  color: var(--color-success-ink);
-}
-
-.question-difficulty.medium {
-  background: var(--color-amber-wash);
-  color: var(--color-amber-ink);
-}
-
-.question-difficulty.hard {
-  background: var(--color-error-wash);
-  color: var(--color-error-ink);
+.question fieldset {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0.875rem 1rem 1rem;
+  min-width: 0;
 }
 
 .question-text {
-  margin: 0 0 1.5rem 0;
-  font-size: 1.125rem;
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.45;
   color: var(--color-gray-900);
-  line-height: 1.6;
 }
 
-/* Options */
-.options-list,
-.true-false-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.question-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray-600);
 }
 
-.option-item {
+.question-meta {
+  clear: both;
+  margin: 0.25rem 0 0.75rem;
+  padding-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--color-gray-600);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.375rem;
+}
+
+.options-two {
+  flex-direction: row;
+}
+
+.options-two .option {
+  flex: 1;
+}
+
+.option {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--color-gray-50);
-  border: 2px solid var(--color-line);
+  gap: 0.625rem;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--color-gray-300);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
-.option-item:hover {
-  background: var(--color-surface-muted);
-  border-color: var(--color-gray-300);
+.option:hover {
+  border-color: var(--color-gray-400);
 }
 
-.option-item:has(.option-input:checked) {
+.option.chosen {
+  border-color: var(--color-primary-tint);
   background: var(--color-primary-wash);
-  border-color: var(--color-primary);
 }
 
 .option-input {
-  width: 1.25rem;
-  height: 1.25rem;
-  cursor: pointer;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--color-primary-strong);
+}
+
+.option-input:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
 }
 
 .option-label {
-  flex: 1;
-  color: var(--color-gray-700);
-  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-gray-800);
 }
 
-/* Short Answer & Essay */
-.short-answer,
-.essay-answer {
-  margin-top: 1rem;
+.option.chosen .option-label {
+  font-weight: 600;
+  color: var(--color-primary-ink);
 }
 
-.answer-input,
-.essay-textarea {
+.answer-input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--color-line);
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--color-gray-300);
   border-radius: 8px;
-  font-family: inherit;
+  font: inherit;
   font-size: 1rem;
-  transition: border-color 0.2s;
+  color: var(--color-gray-900);
+  background: #fff;
 }
 
-.answer-input:focus,
-.essay-textarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
+.answer-input::placeholder {
+  color: var(--color-gray-500);
 }
 
-.essay-textarea {
+.answer-input:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+.answer-essay {
   resize: vertical;
-  min-height: 150px;
+  min-height: 7rem;
+  line-height: 1.55;
 }
 
-/* Exam Actions */
 .exam-actions {
-  display: flex;
-  gap: 1rem;
-  justify-content: flex-end;
-  padding: 1.5rem;
-  background: var(--color-gray-50);
-  border-radius: 16px;
-}
-
-.action-btn {
+  position: sticky;
+  bottom: 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  border: none;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  background: linear-gradient(to bottom, transparent, var(--color-gray-50) 30%);
+}
+
+.exam-actions .btn-ghost {
+  margin-right: auto;
+}
+
+.submit-hint {
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+}
+
+/* ---------- Botones ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5625rem 1rem;
+  border: 1px solid transparent;
   border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
-.action-btn.primary {
-  background: var(--color-success-strong);
-  color: white;
-}
-
-.action-btn.primary:hover:not(:disabled) {
-  background: var(--color-success-strong);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
-}
-
-.action-btn.secondary {
-  background: white;
-  color: var(--color-gray-500);
-  border: 2px solid var(--color-line);
-}
-
-.action-btn.secondary:hover {
-  background: var(--color-gray-50);
-  color: var(--color-gray-700);
-}
-
-.action-btn:disabled {
+.btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--color-primary-strong);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-ink);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-gray-700);
+}
+
+.btn-ghost:hover {
+  background: var(--color-surface-muted);
+}
+
+.btn-danger {
+  background: var(--color-error-deep);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: var(--color-error-ink);
+}
+
 .btn-icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.spinner-sm,
+.spinner-lg {
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 
 .spinner-sm {
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+}
+
+.spinner-lg {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 3px solid var(--color-primary-wash);
+  border-top-color: var(--color-primary-strong);
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-/* Results */
-.results-container {
-  max-width: 900px;
-  margin: 0 auto;
+/* ---------- Resultados ---------- */
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.125rem;
+  border-radius: 12px;
+  border: 1px solid;
 }
 
-.results-header {
-  margin-bottom: 3rem;
+.score.excellent,
+.score.good {
+  background: var(--color-success-wash);
+  border-color: var(--color-success-tint);
+  color: var(--color-success-ink);
 }
 
-.score-card {
-  padding: 3rem;
-  background: white;
-  border-radius: 16px;
-  text-align: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+.score.regular {
+  background: var(--color-amber-wash);
+  border-color: var(--color-amber-tint);
+  color: var(--color-amber-ink);
 }
 
-.score-circle {
-  position: relative;
-  width: 200px;
-  height: 200px;
-  margin: 0 auto 2rem;
-}
-
-.score-svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.score-bg {
-  fill: none;
-  stroke: var(--color-line);
-  stroke-width: 10;
-}
-
-.score-progress {
-  fill: none;
-  stroke-width: 10;
-  stroke-linecap: round;
-  transition: stroke-dasharray 1s;
-}
-
-.score-card.excellent .score-progress {
-  stroke: var(--color-success);
-}
-
-.score-card.good .score-progress {
-  stroke: var(--color-primary);
-}
-
-.score-card.regular .score-progress {
-  stroke: var(--color-amber);
-}
-
-.score-card.poor .score-progress {
-  stroke: var(--color-error);
-}
-
-.score-value {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-weight: 700;
+.score.poor {
+  background: var(--color-error-wash);
+  border-color: var(--color-error-tint);
+  color: var(--color-error-ink);
 }
 
 .score-number {
   font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
-.score-percent {
-  font-size: 2rem;
+.score-number small {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-left: 0.125rem;
 }
 
-.score-card.excellent .score-value {
-  color: var(--color-success);
-}
-
-.score-card.good .score-value {
-  color: var(--color-primary-ink);
-}
-
-.score-card.regular .score-value {
-  color: var(--color-amber);
-}
-
-.score-card.poor .score-value {
-  color: var(--color-error);
+.score-text {
+  display: flex;
+  flex-direction: column;
 }
 
 .score-label {
-  margin: 0 0 0.5rem 0;
-  font-size: 2rem;
+  font-size: 1rem;
   font-weight: 700;
-  color: var(--color-gray-900);
 }
 
-.score-description {
-  margin: 0;
-  color: var(--color-gray-500);
-  font-size: 1.125rem;
-}
-
-/* Answers Review */
-.answers-review {
-  margin-bottom: 2rem;
+.score-detail {
+  font-size: 0.875rem;
 }
 
 .review-title {
-  margin: 0 0 1.5rem 0;
-  font-size: 1.5rem;
+  margin: 1.5rem 0 0.625rem;
+  font-size: 1rem;
   font-weight: 700;
-  color: var(--color-gray-900);
 }
 
-.answer-card {
-  margin-bottom: 1.5rem;
-  padding: 1.5rem;
-  background: white;
-  border: 2px solid var(--color-line);
-  border-radius: 16px;
-}
-
-.answer-card.correct {
-  border-color: var(--color-success);
-  background: var(--color-success-wash);
-}
-
-.answer-card.incorrect {
-  border-color: var(--color-error);
-  background: var(--color-error-wash);
-}
-
-.answer-header {
+.review {
+  list-style: none;
   display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.review-item {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.review-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.answer-number {
-  font-weight: 600;
-  color: var(--color-gray-500);
-}
-
-.answer-status {
-  display: flex;
-  align-items: center;
   gap: 0.5rem;
+}
+
+.review-num {
+  font-size: 0.75rem;
   font-weight: 600;
+  color: var(--color-gray-600);
+}
+
+.review-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.correct .review-status {
+  background: var(--color-success-wash);
+  color: var(--color-success-ink);
+}
+
+.incorrect .review-status {
+  background: var(--color-error-wash);
+  color: var(--color-error-ink);
 }
 
 .status-icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
-.status-icon.correct {
-  color: var(--color-success);
-}
-
-.status-icon.incorrect {
-  color: var(--color-error);
-}
-
-.answer-question {
-  margin: 0 0 1rem 0;
+.review-question {
+  margin: 0.375rem 0 0.5rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.45;
   color: var(--color-gray-900);
 }
 
-.answer-details {
+.review-answers {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.25rem;
+  font-size: 0.875rem;
 }
 
-.detail-row {
+.review-answers div {
   display: flex;
   gap: 0.5rem;
 }
 
-.detail-label {
-  font-weight: 600;
-  color: var(--color-gray-500);
-}
-
-.detail-value {
-  flex: 1;
-}
-
-.user-answer {
-  color: var(--color-gray-700);
-}
-
-.correct-answer {
-  color: var(--color-success);
-  font-weight: 500;
-}
-
-.explanation-box {
-  display: flex;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: rgba(240, 101, 67, 0.1);
-  border-radius: 8px;
-  border: 1px solid rgba(240, 101, 67, 0.25);
-}
-
-.explanation-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--color-primary-ink);
+.review-answers dt {
   flex-shrink: 0;
+  width: 6.5rem;
+  color: var(--color-gray-600);
 }
 
-.explanation-text {
+.review-answers dd {
   margin: 0;
-  color: var(--color-gray-700);
-  line-height: 1.6;
+  color: var(--color-gray-800);
 }
 
-/* Results Actions */
-.results-actions {
-  display: flex;
-  justify-content: center;
-  padding: 1.5rem;
-}
-
-/* Empty State */
-.empty-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: var(--color-gray-400);
-}
-
-.empty-icon {
-  width: 4rem;
-  height: 4rem;
-  margin: 0 auto 1rem;
-  color: var(--color-gray-300);
-}
-
-.empty-state h3 {
-  color: var(--color-gray-500);
-  margin-bottom: 0.5rem;
-}
-
-/* Loading State */
-.loading-state {
-  text-align: center;
-  padding: 4rem 2rem;
-}
-
-.spinner-large {
-  width: 4rem;
-  height: 4rem;
-  margin: 0 auto 1rem;
-  border: 4px solid var(--color-line);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-.loading-state p {
-  color: var(--color-gray-500);
+.review-answers dd.right {
   font-weight: 600;
+  color: var(--color-success-ink);
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .exam-header {
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .timer {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .question-card {
-    padding: 1.5rem;
-  }
-
-  .exam-actions {
-    flex-direction: column;
-  }
-
-  .action-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .score-circle {
-    width: 150px;
-    height: 150px;
-  }
-
-  .score-number {
-    font-size: 2rem;
-  }
-
-  .score-percent {
-    font-size: 1.5rem;
-  }
+.review-why {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: 8px;
+  background: var(--color-gray-50);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-gray-700);
 }
 
-/* Modal */
+.why-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--color-amber-ink);
+}
+
+/* ---------- Estados ---------- */
+
+.loading-state,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+
+.loading-state p,
+.empty-state p {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-gray-600);
+}
+
+/* ---------- Confirmación ---------- */
+
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  animation: fadeIn 0.2s ease;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(26, 28, 29, 0.45);
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.modal-content {
-  background: white;
-  border-radius: 16px;
-  max-width: 450px;
-  width: 90%;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  animation: slideUp 0.3s ease;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.modal-header {
-  padding: 1.5rem 1.5rem 1rem 1.5rem;
-  border-bottom: 1px solid var(--color-line);
+.modal {
+  width: min(26rem, 100%);
+  padding: 1.25rem 1.25rem 1rem;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 40px -12px rgba(26, 28, 29, 0.35);
 }
 
 .modal-title {
-  margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 700;
-  color: var(--color-gray-900);
 }
 
-.modal-body {
-  padding: 1.5rem;
-}
-
-.modal-body p {
-  margin: 0 0 0.5rem 0;
-  color: var(--color-gray-600);
+.modal-text {
+  margin: 0.5rem 0 1.25rem;
   font-size: 1rem;
-}
-
-.modal-warning {
-  color: var(--color-error-deep) !important;
-  font-weight: 600;
-  font-size: 0.875rem !important;
+  line-height: 1.55;
+  color: var(--color-gray-700);
 }
 
 .modal-actions {
   display: flex;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem 1.5rem 1.5rem;
-  border-top: 1px solid var(--color-line);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.modal-btn {
-  flex: 1;
-  padding: 0.75rem 1rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: all 0.2s;
+@media (max-width: 480px) {
+  .options-two {
+    flex-direction: column;
+  }
+
+  .review-answers div {
+    flex-direction: column;
+    gap: 0;
+  }
 }
 
-.modal-btn.secondary {
-  background: var(--color-surface-muted);
-  color: var(--color-gray-600);
-}
+@media (prefers-reduced-motion: reduce) {
+  .spinner-sm,
+  .spinner-lg {
+    animation: none;
+  }
 
-.modal-btn.secondary:hover {
-  background: var(--color-line);
-}
-
-.modal-btn.primary {
-  background: var(--color-error-deep);
-  color: white;
-}
-
-.modal-btn.primary:hover {
-  background: var(--color-error-ink);
+  .progress-fill {
+    transition: none;
+  }
 }
 </style>

@@ -1,265 +1,340 @@
 <template>
-  <div class="study-mode-view">
+  <div class="study-view">
     <NavBar />
-    <div class="container">
-      <!-- Header -->
-      <div class="page-header">
-        <div class="header-content">
-          <AcademicCapIcon class="page-icon" />
-          <div>
-            <h1 class="page-title">Modo Estudio</h1>
-            <p class="page-subtitle">Aprende con ayuda de IA y exámenes personalizados</p>
-          </div>
-        </div>
+
+    <!-- Cabecera de la mesa: qué se estudia y el pomodoro -->
+    <header class="desk-head">
+      <div class="head-title">
+        <h1>Mesa de estudio</h1>
+        <p class="head-context">
+          <template v-if="selectedTodo">
+            <span class="head-task">{{ selectedTodo.title }}</span>
+            <span v-if="selectedTodo.category" class="head-sep">{{ selectedTodo.category.name }}</span>
+            <span class="status-chip" :class="dueInfo(selectedTodo).tone">{{ dueInfo(selectedTodo).long }}</span>
+          </template>
+          <template v-else-if="selectedId === OTHER">
+            <span class="head-task">Otro tema</span>
+            <span class="head-sep">Sin entrega asociada</span>
+          </template>
+          <template v-else>Elige una entrega para empezar</template>
+        </p>
       </div>
 
-      <!-- Tabs - Segmented Control -->
-      <div class="tabs-wrapper">
-        <div class="tabs-container">
-          <button 
-            @click="activeTab = 'free'"
-            :class="['tab', { active: activeTab === 'free' }]"
-          >
-            <ChatBubbleLeftRightIcon class="tab-icon" />
-            Estudio Libre
+      <div class="pomo" :class="{ 'is-break': pomodoro.isBreak }" role="group" aria-label="Pomodoro">
+        <div class="pomo-readout">
+          <span class="pomo-phase">
+            {{ pomodoro.running || !pomodoro.started ? pomodoro.phaseLabel : 'En pausa' }}
+            <template v-if="!pomodoro.isBreak"> · bloque {{ pomodoro.cycleBlock }} de 4</template>
+          </span>
+          <span class="pomo-time" aria-live="off">{{ pomodoro.display }}</span>
+        </div>
+        <span class="pomo-meter" aria-hidden="true">
+          <span class="pomo-track">
+            <span class="pomo-fill" :style="{ transform: `scaleX(${pomodoro.progress})` }"></span>
+          </span>
+          <span class="pomo-ticks">
+            <span
+              v-for="n in 4"
+              :key="n"
+              class="pomo-tick"
+              :class="{ done: n <= pomodoro.completed, current: !pomodoro.isBreak && n === pomodoro.completed + 1 }"
+            ></span>
+          </span>
+        </span>
+        <div class="pomo-actions">
+          <button type="button" class="btn btn-primary" @click="togglePomodoro">
+            <PauseIcon v-if="pomodoro.running" class="btn-icon" />
+            <PlayIcon v-else class="btn-icon" />
+            {{ pomodoro.running ? 'Pausar' : pomodoro.started ? 'Reanudar' : 'Iniciar' }}
           </button>
-          <button 
-            @click="activeTab = 'pdf'"
-            :class="['tab', { active: activeTab === 'pdf' }]"
+          <button
+            type="button"
+            class="btn-icon-only"
+            :aria-label="pomodoro.isBreak ? 'Saltar el descanso' : 'Terminar el bloque'"
+            :title="pomodoro.isBreak ? 'Saltar el descanso' : 'Terminar el bloque'"
+            @click="pomodoro.skip()"
           >
-            <DocumentTextIcon class="tab-icon" />
-            Estudio con PDF
+            <ForwardIcon class="btn-icon" />
           </button>
-          <button 
-            @click="activeTab = 'exams'"
-            :class="['tab', { active: activeTab === 'exams' }]"
+          <button
+            type="button"
+            class="btn-icon-only"
+            aria-label="Reiniciar el ciclo"
+            title="Reiniciar el ciclo"
+            :disabled="!pomodoro.started && pomodoro.completed === 0"
+            @click="pomodoro.reset()"
           >
-            <ClipboardDocumentCheckIcon class="tab-icon" />
-            Mis Exámenes
+            <ArrowPathIcon class="btn-icon" />
           </button>
         </div>
       </div>
+    </header>
 
-      <!-- Dashboard Layout: 2 Columnas -->
-      <div class="dashboard-layout">
-        <!-- Columna Principal (Izquierda - 70%) -->
-        <div class="main-content">
-          <!-- Contenido de Tabs -->
-          <div class="tab-content">
-            <!-- Tab: Estudio Libre -->
-            <div v-if="activeTab === 'free'" class="free-study-tab">
-              <div class="study-card">
-                <div class="card-header-content">
-                  <div class="header-with-icon">
-                    <div class="icon-circle">
-                      <AcademicCapIcon class="birrete-icon" />
-                    </div>
-                    <div class="text-content">
-                      <h2 class="card-title">Estudia cualquier tema</h2>
-                      <p class="card-description">
-                    Pregúntale al tutor de IA sobre cualquier concepto que necesites aprender
-                  </p>
-                </div>
-              </div>
-            </div>
+    <!-- Móvil: una columna de trabajo a la vez -->
+    <div class="pane-switch" role="tablist" aria-label="Columna visible">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobilePane === 'material'"
+        :class="['pane-tab', { active: mobilePane === 'material' }]"
+        @click="mobilePane = 'material'"
+      >
+        Material
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobilePane === 'practice'"
+        :class="['pane-tab', { active: mobilePane === 'practice' }]"
+        @click="mobilePane = 'practice'"
+      >
+        Práctica
+        <span v-if="currentExam && !viewingExamResult" class="pane-dot" aria-label="examen en curso"></span>
+      </button>
+    </div>
 
-            <div class="input-section">
-              <label for="topic" class="input-label">¿Qué quieres estudiar?</label>
-              <div class="input-wrapper">
-                <SparklesIcon class="input-icon" />
-                <input
-                  id="topic"
-                  v-model="freeTopic"
-                  type="text"
-                  :placeholder="currentPlaceholder"
-                  class="topic-input"
-                  @keyup.enter="startFreeStudy"
-                />
-              </div>
-              <button
-                @click="startFreeStudy"
-                :disabled="!freeTopic.trim() || loadingFreeStudy"
-                class="start-button"
-              >
-                <SparklesIcon v-if="!loadingFreeStudy" class="button-icon" />
-                <span class="spinner" v-else></span>
-                {{ loadingFreeStudy ? 'Generando...' : 'Comenzar estudio' }}
-              </button>
-              
-              <!-- Chips de tareas pendientes del usuario -->
-              <div v-if="!freeStudyContent && pendingTodos.length > 0" class="suggestions-chips">
-                <p class="chips-label">Mis tareas pendientes:</p>
-                <div class="chips-container">
-                  <button 
-                    v-for="todo in pendingTodos.slice(0, 6)" 
-                    :key="todo.id"
-                    @click="selectTaskTopic(todo)"
-                    class="chip task-chip"
-                    :class="`priority-${todo.priority}`"
-                  >
-                    <span class="chip-emoji">📚</span>
-                    {{ todo.title }}
-                  </button>
-                </div>
-              </div>
-            </div>
+    <div class="desk" :data-pane="mobilePane">
+      <!-- Columna 1: entregas -->
+      <section class="col col-deliveries" aria-labelledby="col-deliveries">
+        <header class="col-head">
+          <h2 id="col-deliveries">Entregas</h2>
+          <span class="col-count">{{ deliveries.length }}</span>
+        </header>
 
-            <!-- Explicación generada -->
-            <div v-if="freeStudyContent" class="study-content">
-              <div class="content-header">
-                <h3>Explicación del tema</h3>
-                <button @click="clearFreeStudy" class="clear-button">
-                  <XMarkIcon class="icon-sm" />
-                  Limpiar
-                </button>
-              </div>
-              
-              <!-- Explicación principal -->
-              <div class="explanation-content" v-html="formatContent(processedContent?.explanation || '')"></div>
-              
-              <!-- Puntos clave -->
-              <div v-if="processedContent?.keyPoints && processedContent.keyPoints.length > 0" class="key-points-section">
-                <h4 class="section-title">💡 Puntos Clave</h4>
-                <ul class="key-points-list">
-                  <li v-for="(point, index) in processedContent.keyPoints" :key="index">
-                    {{ point }}
-                  </li>
-                </ul>
-              </div>
-              
-              <!-- Ejemplos -->
-              <div v-if="processedContent?.examples && processedContent.examples.length > 0" class="examples-section">
-                <h4 class="section-title">📝 Ejemplos</h4>
-                <ul class="examples-list">
-                  <li v-for="(example, index) in processedContent.examples" :key="index">
-                    {{ example }}
-                  </li>
-                </ul>
-              </div>
-              
-              <!-- Generar examen desde estudio libre -->
-              <div class="exam-actions">
-                <button
-                  @click="generateExamFromFreeStudy"
-                  :disabled="loadingExam"
-                  class="exam-button"
-                >
-                  <ClipboardDocumentListIcon class="button-icon" />
-                  {{ loadingExam ? 'Generando examen...' : 'Generar examen sobre este tema' }}
-                </button>
-                <button
-                  @click="generateMindMapFromFreeStudy(freeTopic)"
-                  :disabled="loadingMindMap"
-                  class="mindmap-button"
-                >
-                  <MapIcon class="button-icon" />
-                  {{ loadingMindMap ? 'Generando mapa...' : 'Generar Mapa Mental' }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <div v-if="todosStore.loading && !deliveries.length" class="col-note">Cargando tus tareas…</div>
 
-        <!-- Tab: Estudio con PDF -->
-        <div v-if="activeTab === 'pdf'" class="pdf-study-tab">
-          <PDFUploader
-            @pdf-uploaded="handlePDFUploaded"
-            @pdf-analyzed="handlePDFAnalyzed"
-            :loading="loadingPDF"
-          />
+        <ul v-else class="delivery-list">
+          <li v-for="todo in deliveries" :key="todo.id">
+            <button
+              type="button"
+              class="delivery"
+              :class="{ selected: selectedId === todo.id }"
+              :aria-pressed="selectedId === todo.id"
+              @click="selectDelivery(todo.id)"
+            >
+              <span class="delivery-title">{{ todo.title }}</span>
+              <span class="delivery-meta">
+                <span class="delivery-sub">{{ todo.category?.name ?? dueInfo(todo).date }}</span>
+                <span class="status-chip" :class="dueInfo(todo).tone">{{ dueInfo(todo).short }}</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="delivery delivery-other"
+              :class="{ selected: selectedId === OTHER }"
+              :aria-pressed="selectedId === OTHER"
+              @click="selectDelivery(OTHER)"
+            >
+              <PlusIcon class="other-icon" />
+              <span class="delivery-title">Otro tema</span>
+            </button>
+          </li>
+        </ul>
 
-          <!-- Mensaje de error -->
-          <div v-if="errorPDF" class="error-message">
-            <ExclamationCircleIcon class="error-icon" />
-            <div class="error-content">
-              <h4>Error al analizar el PDF</h4>
-              <p style="white-space: pre-line">{{ errorPDF }}</p>
-            </div>
-            <button @click="errorPDF = null" class="close-error">
-              <XMarkIcon class="icon-sm" />
+        <p v-if="!todosStore.loading && !deliveries.length" class="col-note">
+          No tienes entregas pendientes. Estudia cualquier tema con «Otro tema» o
+          <RouterLink to="/todos">apunta una tarea</RouterLink>.
+        </p>
+      </section>
+
+      <!-- Columna 2: material -->
+      <section class="col col-material" aria-labelledby="col-material">
+        <header class="col-head">
+          <h2 id="col-material">Material</h2>
+          <span v-if="materialSource" class="col-aside">{{ materialSource }}</span>
+        </header>
+
+        <div class="col-body">
+          <div class="segmented" role="tablist" aria-label="Tipo de material">
+            <button
+              v-for="tab in materialTabs"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="materialTab === tab.id"
+              :class="['seg', { active: materialTab === tab.id }]"
+              @click="materialTab = tab.id"
+            >
+              <component :is="tab.icon" class="seg-icon" />
+              {{ tab.label }}
             </button>
           </div>
 
-          <!-- Contenido del PDF analizado -->
-          <div v-if="pdfAnalysis" class="pdf-analysis-section">
-            <div class="analysis-card">
-              <div class="card-header">
-                <DocumentCheckIcon class="header-icon" />
-                <div>
-                  <h3>Análisis del documento</h3>
-                  <p class="text-sm text-gray-500">{{ pdfAnalysis.fileName }}</p>
-                </div>
+          <!-- Explicación -->
+          <div v-show="materialTab === 'explain'" class="tool">
+            <form class="ask" @submit.prevent="startFreeStudy">
+              <label for="study-topic" class="sr-only">Tema a explicar</label>
+              <input
+                id="study-topic"
+                v-model="freeTopic"
+                type="text"
+                class="ask-input"
+                placeholder="¿Qué no te queda claro? Ej: cuándo elegir u y dv"
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary" :disabled="!freeTopic.trim() || loadingFreeStudy">
+                <span v-if="loadingFreeStudy" class="spinner" aria-hidden="true"></span>
+                <SparklesIcon v-else class="btn-icon" />
+                {{ loadingFreeStudy ? 'Explicando…' : 'Explicar' }}
+              </button>
+            </form>
+
+            <div v-if="errorFreeStudy" class="notice notice-error" role="alert">
+              <ExclamationCircleIcon class="notice-icon" />
+              <p>No se pudo generar la explicación. {{ errorFreeStudy }} Inténtalo de nuevo en un momento.</p>
+            </div>
+
+            <div v-if="loadingFreeStudy" class="skeleton" aria-hidden="true">
+              <span></span><span></span><span></span><span class="short"></span>
+            </div>
+
+            <article v-else-if="processedContent" class="explanation">
+              <div class="explanation-head">
+                <h3>{{ explainedTopic }}</h3>
+                <button type="button" class="btn-text" @click="clearFreeStudy">Borrar</button>
               </div>
+              <div class="prose" v-html="formatContent(processedContent.explanation || '')"></div>
 
-              <div class="analysis-content">
-                <div class="summary-section">
-                  <h4 class="section-title">📝 Resumen</h4>
-                  <p class="summary-text">{{ pdfAnalysis.summary }}</p>
-                </div>
+              <template v-if="processedContent.keyPoints?.length">
+                <h4 class="sub-head">Puntos clave</h4>
+                <ul class="dot-list">
+                  <li v-for="(point, i) in processedContent.keyPoints" :key="i">{{ point }}</li>
+                </ul>
+              </template>
 
-                <div class="topics-section">
-                  <h4 class="section-title">📚 Temas principales</h4>
-                  <ul class="topics-list">
-                    <li v-for="(topic, index) in pdfAnalysis.mainTopics" :key="index">
-                      <CheckCircleIcon class="topic-icon" />
-                      {{ topic }}
-                    </li>
-                  </ul>
-                </div>
+              <template v-if="processedContent.examples?.length">
+                <h4 class="sub-head">Ejemplos</h4>
+                <ul class="example-list">
+                  <li v-for="(example, i) in processedContent.examples" :key="i">{{ example }}</li>
+                </ul>
+              </template>
 
-                <div class="concepts-section">
-                  <h4 class="section-title">💡 Conceptos clave</h4>
-                  <div class="concepts-grid">
-                    <div 
-                      v-for="(concept, index) in pdfAnalysis.keyConcepts" 
-                      :key="index"
-                      class="concept-card"
-                    >
-                      <h5>{{ concept.term }}</h5>
-                      <p>{{ concept.definition }}</p>
-                    </div>
+              <div class="tool-actions">
+                <button type="button" class="btn btn-secondary" :disabled="loadingExam" @click="generateExamFromFreeStudy">
+                  <ClipboardDocumentCheckIcon class="btn-icon" />
+                  Practicar con esto
+                </button>
+                <button type="button" class="btn btn-ghost" :disabled="loadingMindMap" @click="mindMapFromExplanation">
+                  <MapIcon class="btn-icon" />
+                  Mapa mental
+                </button>
+              </div>
+            </article>
+
+            <p v-else-if="!errorFreeStudy" class="tool-empty">
+              Escribe lo que quieras entender, o pulsa «Explicar» para repasar la entrega elegida desde cero.
+            </p>
+          </div>
+
+          <!-- PDF -->
+          <div v-show="materialTab === 'pdf'" class="tool">
+            <PDFUploader
+              v-if="!pdfAnalysis"
+              :loading="loadingPDF"
+              @pdf-analyzed="handlePDFAnalyzed"
+            />
+
+            <div v-if="errorPDF" class="notice notice-error" role="alert">
+              <ExclamationCircleIcon class="notice-icon" />
+              <p class="pre-line">No se pudo analizar el PDF. {{ errorPDF }}</p>
+              <button type="button" class="btn-icon-only small" aria-label="Cerrar aviso" @click="errorPDF = null">
+                <XMarkIcon class="btn-icon" />
+              </button>
+            </div>
+
+            <article v-if="pdfAnalysis" class="explanation">
+              <div class="explanation-head">
+                <h3>Resumen de {{ pdfName }}</h3>
+                <button type="button" class="btn-text" @click="clearPDFAnalysis">Cambiar PDF</button>
+              </div>
+              <p class="lead">{{ pdfAnalysis.summary }}</p>
+
+              <template v-if="pdfAnalysis.mainTopics.length">
+                <h4 class="sub-head">Temas</h4>
+                <ul class="tag-list">
+                  <li v-for="(topic, i) in pdfAnalysis.mainTopics" :key="i">{{ topic }}</li>
+                </ul>
+              </template>
+
+              <template v-if="pdfAnalysis.keyConcepts.length">
+                <h4 class="sub-head">Conceptos clave</h4>
+                <dl class="concepts">
+                  <div v-for="(concept, i) in pdfAnalysis.keyConcepts" :key="i" class="concept">
+                    <dt>{{ concept.term }}</dt>
+                    <dd>{{ concept.definition }}</dd>
                   </div>
-                </div>
+                </dl>
+              </template>
 
-                <div class="explanation-section">
-                  <h4 class="section-title">📖 Explicación detallada</h4>
-                  <div class="explanation-text" v-html="formatContent(pdfAnalysis.explanation)"></div>
-                </div>
-              </div>
+              <details class="more">
+                <summary>
+                  <ChevronRightIcon class="summary-icon" />
+                  Explicación detallada
+                </summary>
+                <div class="prose" v-html="formatContent(pdfAnalysis.explanation)"></div>
+              </details>
 
-              <!-- Acciones con el PDF -->
-              <div class="pdf-actions">
-                <button
-                  @click="generateExamFromPDF"
-                  :disabled="loadingExam"
-                  class="action-button primary"
-                >
-                  <ClipboardDocumentCheckIcon class="button-icon" />
-                  {{ loadingExam ? 'Generando examen...' : 'Generar examen' }}
+              <div class="tool-actions">
+                <button type="button" class="btn btn-secondary" :disabled="loadingExam" @click="generateExamFromPDF">
+                  <ClipboardDocumentCheckIcon class="btn-icon" />
+                  Practicar con este PDF
                 </button>
-                <button
-                  @click="generateMindMapFromPDF"
-                  :disabled="loadingMindMap"
-                  class="action-button mindmap"
-                >
-                  <MapIcon class="button-icon" />
-                  {{ loadingMindMap ? 'Generando mapa...' : 'Generar Mapa Mental' }}
-                </button>
-                <button
-                  @click="clearPDFAnalysis"
-                  class="action-button secondary"
-                >
-                  <ArrowPathIcon class="button-icon" />
-                  Subir otro PDF
+                <button type="button" class="btn btn-ghost" :disabled="loadingMindMap" @click="mindMapFromPDF">
+                  <MapIcon class="btn-icon" />
+                  Mapa mental
                 </button>
               </div>
+            </article>
+          </div>
+
+          <!-- Mapa mental -->
+          <div v-show="materialTab === 'map'" class="tool">
+            <MindMapViewer
+              v-if="currentMindMap || currentMindMapImage || loadingMindMap || errorMindMap"
+              :mermaid-code="currentMindMap ?? undefined"
+              :image-url="currentMindMapImage ?? undefined"
+              :loading="loadingMindMap"
+              :error="errorMindMap"
+              :service="mindMapService"
+              @close="clearMindMap"
+              @retry="retryMindMap"
+            />
+            <div v-else class="tool-empty">
+              <p>Convierte tu material en un mapa de conceptos.</p>
+              <div class="tool-actions">
+                <button type="button" class="btn btn-secondary" :disabled="!freeStudyContent" @click="mindMapFromExplanation">
+                  Desde la explicación
+                </button>
+                <button type="button" class="btn btn-secondary" :disabled="!pdfAnalysis" @click="mindMapFromPDF">
+                  Desde el PDF
+                </button>
+              </div>
+              <p v-if="!freeStudyContent && !pdfAnalysis" class="hint">Primero pide una explicación o analiza un PDF.</p>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Tab: Mis Exámenes -->
-        <div v-if="activeTab === 'exams'" class="exams-tab">
+      <!-- Columna 3: práctica -->
+      <section ref="practiceCol" class="col col-practice" aria-labelledby="col-practice">
+        <header class="col-head">
+          <h2 id="col-practice">Práctica</h2>
+          <span v-if="lastAttempt" class="col-aside">
+            Último intento
+            <span class="status-chip" :class="scoreTone(lastAttempt.score)">{{ lastAttempt.score }} %</span>
+          </span>
+        </header>
+
+        <div class="col-body">
+          <div v-if="errorExam" class="notice notice-error" role="alert">
+            <ExclamationCircleIcon class="notice-icon" />
+            <p>No se pudo generar el examen. {{ errorExam }}</p>
+          </div>
+
           <ExamGenerator
+            v-if="currentExam || loadingExam"
             :exam="currentExam"
             :loading="loadingExam"
             :preloaded-result="viewingExamResult"
@@ -267,207 +342,99 @@
             @close-exam="handleCloseExam"
           />
 
-          <!-- Historial de exámenes -->
-          <div v-if="examHistory.length > 0" class="exam-history">
-            <h3 class="history-title">
-              <ClockIcon class="title-icon" />
-              Historial de exámenes
-            </h3>
-            <div class="history-grid">
-              <div 
-                v-for="exam in examHistory" 
-                :key="exam.id"
-                class="history-card"
-              >
-                <div class="exam-info">
-                  <h4>{{ exam.topic }}</h4>
-                  <p class="exam-date">{{ formatDate(exam.date) }}</p>
-                </div>
-                <div class="exam-score" :class="getScoreClass(exam.score)">
-                  <span class="score-number">{{ exam.score }}%</span>
-                  <span class="score-label">{{ getScoreLabel(exam.score) }}</span>
-                </div>
-                <button 
-                  @click="viewExamResults(exam)"
-                  class="view-button"
-                >
-                  Ver detalles
+          <template v-else>
+            <div class="practice-start">
+              <h3>Ponte a prueba</h3>
+              <p>Un examen de 10 preguntas hecho con tu material. Te lo corrige al momento y guarda la nota.</p>
+              <div class="tool-actions">
+                <button type="button" class="btn btn-primary" :disabled="!freeStudyContent" @click="generateExamFromFreeStudy">
+                  De la explicación
+                </button>
+                <button type="button" class="btn btn-secondary" :disabled="!pdfAnalysis" @click="generateExamFromPDF">
+                  Del PDF
                 </button>
               </div>
+              <p v-if="!freeStudyContent && !pdfAnalysis" class="hint">Necesitas una explicación o un PDF en la columna Material.</p>
             </div>
-          </div>
 
-          <div v-else-if="!currentExam" class="empty-state">
-            <ClipboardDocumentListIcon class="empty-icon" />
-            <h3>No hay exámenes disponibles</h3>
-            <p>Genera un examen desde el modo de estudio libre o con PDF</p>
-          </div>
+            <div class="history">
+              <h3 class="history-head">Intentos anteriores</h3>
+              <ul v-if="examHistory.length" class="history-list">
+                <li v-for="attempt in examHistory" :key="attempt.id + attempt.date" class="attempt">
+                  <div class="attempt-text">
+                    <span class="attempt-topic">{{ attempt.topic }}</span>
+                    <span class="attempt-date">{{ formatDate(attempt.date) }}</span>
+                  </div>
+                  <span class="status-chip" :class="scoreTone(attempt.score)">{{ attempt.score }} %</span>
+                  <button type="button" class="btn-text" @click="viewExamResults(attempt)">Revisar</button>
+                </li>
+              </ul>
+              <p v-else class="hint">Aún no has hecho exámenes. Tus notas aparecerán aquí.</p>
+            </div>
+          </template>
         </div>
-      </div>
-        </div><!-- .main-content -->
-
-        <!-- Columna de Herramientas (Derecha - 30%) -->
-        <aside class="tools-sidebar">
-          <h3 class="sidebar-title">Herramientas</h3>
-          
-          <!-- Widget Pomodoro -->
-          <div class="pomodoro-card">
-            <div class="pomodoro-header">
-              <span class="pomodoro-title">🍅 Técnica Pomodoro</span>
-            </div>
-            <div class="timer-display" :class="{ 'break-time': pomodoroSession.isBreak }">
-              <span class="time">{{ formatTime(pomodoroSession.timeRemaining) }}</span>
-              <span class="session-label">
-                {{ pomodoroSession.isBreak ? 'Descanso' : 'Estudio' }}
-                ({{ pomodoroSession.sessionCount }}/4)
-              </span>
-            </div>
-            <div class="pomodoro-controls">
-              <button @click="startPomodoro" :disabled="pomodoroSession.isActive" class="pomodoro-btn start">
-                Iniciar
-              </button>
-              <button @click="togglePomodoro" :disabled="!pomodoroSession.isActive" class="pomodoro-btn pause">
-                {{ pomodoroSession.isPaused ? 'Reanudar' : 'Pausar' }}
-              </button>
-              <button @click="resetPomodoro" class="pomodoro-btn reset">
-                Reset
-              </button>
-            </div>
-          </div>
-          
-          <!-- Placeholder para futuras herramientas -->
-          <div class="future-tools">
-            <p class="placeholder-text">Más herramientas próximamente...</p>
-          </div>
-        </aside>
-      </div><!-- .dashboard-layout -->
-
-      <!-- Modal de Mapa Mental -->
-      <Transition name="modal">
-        <div v-if="currentMindMap || currentMindMapImage" class="modal-overlay" @click="clearMindMap">
-          <div class="modal-content" @click.stop>
-            <MindMapViewer
-              :mermaid-code="currentMindMap ?? undefined"
-              :image-url="currentMindMapImage ?? undefined"
-              :loading="loadingMindMap"
-              :error="errorMindMap"
-              :service="mindMapService"
-              @close="clearMindMap"
-              @retry="currentMindMap ? null : null"
-            />
-          </div>
-        </div>
-      </Transition>
-    </div><!-- .container -->
-  </div><!-- .study-mode-view -->
+      </section>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { escapeHtml } from '../utils/html'
-import { 
-  AcademicCapIcon, 
-  ChatBubbleLeftRightIcon,
-  DocumentTextIcon,
-  ClipboardDocumentCheckIcon,
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { differenceInCalendarDays, format } from 'date-fns'
+import { es } from 'date-fns/locale'
+import {
   SparklesIcon,
   XMarkIcon,
   ExclamationCircleIcon,
-  ClipboardDocumentListIcon,
-  DocumentCheckIcon,
-  CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
   ArrowPathIcon,
-  ClockIcon,
-  MapIcon
+  ForwardIcon,
+  MapIcon,
+  PlusIcon,
+  ChevronRightIcon,
+  ChatBubbleLeftRightIcon,
+  DocumentTextIcon
 } from '@heroicons/vue/24/outline'
+import { PauseIcon, PlayIcon } from '@heroicons/vue/24/solid'
 import NavBar from '@/components/NavBar.vue'
 import PDFUploader from '@/components/PDFUploader.vue'
 import ExamGenerator from '@/components/ExamGenerator.vue'
 import MindMapViewer from '@/components/MindMapViewer.vue'
-import { useStudyMode } from '@/composables/useStudyMode'
+import { useStudyMode, type ExamResult, type ExamHistory } from '@/composables/useStudyMode'
 import { useTodosStore } from '@/stores/todos'
-import type { TodoWithRelations } from '@/interfaces'
+import { usePomodoroStore } from '@/stores/pomodoro'
+import { useToast } from '@/composables/useToast'
+import { escapeHtml } from '@/utils/html'
+import type { Priority, TodoWithRelations } from '@/interfaces'
 
-import { format } from 'date-fns'
-import { es } from 'date-fns/locale'
+const OTHER = 'other'
 
-
-const activeTab = ref<'free' | 'pdf' | 'exams'>('free')
 const todosStore = useTodosStore()
+const pomodoro = usePomodoroStore()
+const toast = useToast()
 
-// Cargar tareas al montar
-onMounted(() => {
-  todosStore.fetchTodos()
-})
-
-// Tareas pendientes del usuario
-const pendingTodos = computed(() => todosStore.pendingTodos)
-
-// Placeholder animado
-const placeholders = [
-  'Ej: Ecuaciones cuadráticas',
-  'Ej: Fotosíntesis',
-  'Ej: Sintaxis Python',
-  'Ej: Segunda Guerra Mundial',
-  'Ej: Tabla periódica'
-]
-const currentPlaceholder = ref(placeholders[0])
-let placeholderIndex = 0
-
-// Animar placeholder
-setInterval(() => {
-  placeholderIndex = (placeholderIndex + 1) % placeholders.length
-  currentPlaceholder.value = placeholders[placeholderIndex]
-}, 3000)
-
-// Computed para procesar el contenido y asegurar formato correcto
-const processedContent = computed(() => {
-  if (!freeStudyContent.value) return null
-  
-  // Si explanation es un string que parece JSON, intentar parsearlo
-  if (typeof freeStudyContent.value.explanation === 'string' && 
-      freeStudyContent.value.explanation.trim().startsWith('{')) {
-    try {
-      // El contenido completo es un JSON string, parsearlo
-      const parsed = JSON.parse(freeStudyContent.value.explanation)
-      return parsed
-    } catch (e) {
-      // Si falla, usar el contenido original
-      return freeStudyContent.value
-    }
-  }
-  
-  return freeStudyContent.value
-})
-
-// Composable
 const {
-  // Estados
   loadingFreeStudy,
   loadingPDF,
   loadingExam,
   loadingMindMap,
+  errorFreeStudy,
   errorPDF,
+  errorExam,
   errorMindMap,
   freeStudyContent,
   pdfAnalysis,
   currentExam,
   examHistory,
-  pomodoroSession,
   currentMindMap,
   currentMindMapImage,
   mindMapService,
-  
-  // Acciones
   studyFreeTopic,
   analyzePDF,
   generateExam,
   submitExam,
   getExamDetails,
   loadExamHistory,
-  startPomodoro,
-  togglePomodoro,
-  resetPomodoro,
   clearFreeStudy,
   clearPDFAnalysis,
   clearCurrentExam,
@@ -476,1529 +443,1374 @@ const {
   clearMindMap
 } = useStudyMode()
 
-// Estudio libre
-const freeTopic = ref('')
-const viewingExamResult = ref<any>(null)
+// ---------- Entregas ----------
 
-function selectTaskTopic(todo: TodoWithRelations) {
-  freeTopic.value = `${todo.title}${todo.description ? ': ' + todo.description : ''}`
-  startFreeStudy()
+const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3 }
+
+const deliveries = computed(() =>
+  todosStore.todos
+    .filter(t => t.status === 'pending' || t.status === 'in_progress')
+    .sort((a, b) => {
+      const da = a.due_date ? new Date(a.due_date).getTime() : Infinity
+      const db = b.due_date ? new Date(b.due_date).getTime() : Infinity
+      if (da !== db) return da - db
+      return PRIORITY_RANK[a.priority as Priority] - PRIORITY_RANK[b.priority as Priority]
+    })
+)
+
+const selectedId = ref<string | null>(null)
+const selectedTodo = computed(() => deliveries.value.find(t => t.id === selectedId.value) ?? null)
+
+type Tone = 'late' | 'soon' | 'later' | 'none'
+
+interface DueInfo {
+  short: string
+  long: string
+  date: string
+  tone: Tone
 }
+
+function dueInfo(todo: TodoWithRelations): DueInfo {
+  if (!todo.due_date) return { short: 'Sin fecha', long: 'Sin fecha de entrega', date: 'Sin fecha', tone: 'none' }
+  const due = new Date(todo.due_date)
+  const days = differenceInCalendarDays(due, new Date())
+  const date = format(due, "EEEE d 'de' MMMM", { locale: es })
+  if (days < 0) {
+    const n = -days
+    return { short: 'Atrasada', long: `Atrasada ${n} ${n === 1 ? 'día' : 'días'}`, date, tone: 'late' }
+  }
+  if (days === 0) return { short: 'Hoy', long: 'Vence hoy', date, tone: 'soon' }
+  if (days === 1) return { short: 'Mañana', long: 'Vence mañana', date, tone: 'soon' }
+  return {
+    short: `En ${days} días`,
+    long: `Vence en ${days} días`,
+    date,
+    tone: days <= 3 ? 'soon' : 'later'
+  }
+}
+
+function selectDelivery(id: string) {
+  if (selectedId.value === id) return
+  selectedId.value = id
+  const todo = deliveries.value.find(t => t.id === id)
+  freeTopic.value = todo ? todo.title : ''
+  // La explicación anterior era de otra entrega
+  if (freeStudyContent.value) clearFreeStudy()
+  pomodoro.setLabel(todo ? todo.title : null)
+  materialTab.value = 'explain'
+  revealSelected()
+}
+
+// En el móvil las entregas son una tira horizontal: la elegida debe quedar a la vista
+function revealSelected() {
+  nextTick(() => {
+    document.querySelector('.delivery.selected')?.scrollIntoView({ block: 'nearest', inline: 'start' })
+  })
+}
+
+// Al cargar las tareas, se abre la entrega más urgente
+watch(
+  deliveries,
+  list => {
+    if (selectedId.value === OTHER) return
+    if (selectedId.value && list.some(t => t.id === selectedId.value)) return
+    const first = list[0]
+    // Sin tareas todavía: no se elige nada hasta que lleguen o el usuario pulse «Otro tema»
+    selectedId.value = first ? first.id : null
+    if (first) {
+      freeTopic.value = first.title
+      pomodoro.setLabel(first.title)
+      revealSelected()
+    }
+  },
+  { immediate: true }
+)
+
+// ---------- Material ----------
+
+type MaterialTab = 'explain' | 'pdf' | 'map'
+const materialTab = ref<MaterialTab>('explain')
+const materialTabs = [
+  { id: 'explain' as const, label: 'Explicación', icon: ChatBubbleLeftRightIcon },
+  { id: 'pdf' as const, label: 'PDF', icon: DocumentTextIcon },
+  { id: 'map' as const, label: 'Mapa mental', icon: MapIcon }
+]
+
+const freeTopic = ref('')
+const explainedTopic = ref('')
+
+const pdfName = computed(() => pdfAnalysis.value?.fileName.replace(/\.pdf$/i, '') ?? '')
+
+const materialSource = computed(() => {
+  if (materialTab.value === 'pdf' && pdfAnalysis.value) return pdfAnalysis.value.fileName
+  if (materialTab.value === 'explain' && freeStudyContent.value) return 'Explicación de la IA'
+  return ''
+})
+
+// La IA a veces devuelve el objeto entero serializado dentro de explanation
+const processedContent = computed(() => {
+  const content = freeStudyContent.value
+  if (!content) return null
+  if (typeof content.explanation === 'string' && content.explanation.trim().startsWith('{')) {
+    try {
+      return JSON.parse(content.explanation) as typeof content
+    } catch {
+      return content
+    }
+  }
+  return content
+})
 
 async function startFreeStudy() {
-  if (!freeTopic.value.trim()) return
-  await studyFreeTopic(freeTopic.value)
-}
-
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
-
-async function generateExamFromFreeStudy() {
-  if (!freeStudyContent.value) return
-  await generateExam({
-    topic: freeTopic.value,
-    source: 'free',
-    content: freeStudyContent.value.explanation
-  })
-  activeTab.value = 'exams'
-}
-
-// Estudio con PDF
-async function handlePDFUploaded(file: File) {
-  console.log('PDF uploaded:', file.name)
+  const topic = freeTopic.value.trim()
+  if (!topic) return
+  // Si se estudia la entrega tal cual, la descripción da contexto a la IA
+  const todo = selectedTodo.value
+  const request = todo && topic === todo.title && todo.description ? `${topic}: ${todo.description}` : topic
+  explainedTopic.value = topic
+  await studyFreeTopic(request)
 }
 
 async function handlePDFAnalyzed(file: File, text: string) {
   await analyzePDF(file, text)
 }
 
+function mindMapFromExplanation() {
+  if (!freeStudyContent.value) return
+  materialTab.value = 'map'
+  generateMindMapFromFreeStudy(explainedTopic.value || freeTopic.value)
+}
+
+function mindMapFromPDF() {
+  if (!pdfAnalysis.value) return
+  materialTab.value = 'map'
+  generateMindMapFromPDF()
+}
+
+function retryMindMap() {
+  if (pdfAnalysis.value && !freeStudyContent.value) mindMapFromPDF()
+  else mindMapFromExplanation()
+}
+
+// ---------- Práctica ----------
+
+const mobilePane = ref<'material' | 'practice'>('material')
+const practiceCol = ref<HTMLElement | null>(null)
+const viewingExamResult = ref<ExamResult | null>(null)
+
+// Un examen nuevo reemplaza al que estuviera abierto
+function prepareNewExam() {
+  if (currentExam.value) clearCurrentExam()
+  viewingExamResult.value = null
+  showPractice()
+}
+
+function showPractice() {
+  mobilePane.value = 'practice'
+  practiceCol.value?.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+async function generateExamFromFreeStudy() {
+  if (!freeStudyContent.value) return
+  prepareNewExam()
+  await generateExam({
+    topic: explainedTopic.value || freeTopic.value,
+    source: 'free',
+    content: freeStudyContent.value.explanation
+  })
+}
+
 async function generateExamFromPDF() {
   if (!pdfAnalysis.value) return
+  prepareNewExam()
   await generateExam({
     topic: pdfAnalysis.value.fileName,
     source: 'pdf',
     content: pdfAnalysis.value.explanation
   })
-  activeTab.value = 'exams'
 }
 
-// Exámenes
 async function handleExamSubmit(answers: Record<number, string | string[]>) {
   if (!currentExam.value) return
   const result = await submitExam(currentExam.value.id, answers)
-  if (result) {
-    // Mostrar resultados
-    console.log('Exam results:', result)
-  }
+  if (result) viewingExamResult.value = result
+  else toast.error('No se pudo guardar la nota. Revisa tu conexión y vuelve a enviar.')
 }
 
-async function viewExamResults(exam: any) {
-  // Cargar el examen completo con sus detalles
-  const { exam: fullExam, result } = await getExamDetails(exam.id)
-  
-  if (fullExam && result) {
-    // Establecer el examen y resultado para que ExamGenerator lo muestre
-    currentExam.value = fullExam
+async function viewExamResults(attempt: ExamHistory) {
+  const { exam, result } = await getExamDetails(attempt.id)
+  if (exam && result) {
     viewingExamResult.value = result
-    
-    // Hacer scroll al examen
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    currentExam.value = exam
+    showPractice()
   } else {
-    alert('No se pudieron cargar los detalles del examen')
+    toast.error('No se pudo abrir ese examen. Inténtalo de nuevo.')
   }
 }
 
 function handleCloseExam() {
-  console.log('handleCloseExam llamado')
   clearCurrentExam()
   viewingExamResult.value = null
-  // Recargar historial para mostrar el examen actualizado si se completó
   loadExamHistory()
-  console.log('Examen cerrado y historial recargado')
 }
 
-// Utilidades
-function formatContent(content: string): string {
-  if (!content) return ''
-  
-  // Limpiar SOLO caracteres de control problemáticos (preservar caracteres normales)
-  // Eliminar: \u0000-\u0008, \u000B, \u000C, \u000E-\u001F, \u007F
-  // Preservar: \u0009 (tab), \u000A (line feed), \u000D (carriage return)
-  let text = escapeHtml(content)
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .trim()
-  
-  // Dividir en párrafos
-  const paragraphs = text.split(/\n\n+/)
-  let formatted = ''
-  
-  for (const para of paragraphs) {
-    const cleanPara = para.trim()
-    if (!cleanPara) continue
-    
-    // Detectar encabezados markdown
-    if (/^#{1,6}\s/.test(cleanPara)) {
-      const match = cleanPara.match(/^(#{1,6})\s+(.+)$/)
-      if (match && match[1] && match[2]) {
-        const level = match[1].length
-        const title = match[2]
-        formatted += `<h${level} class="markdown-heading">${title}</h${level}>`
-        continue
-      }
-    }
-    
-    // Detectar listas con viñetas, guiones o números
-    if (/^[-•*]\s/.test(cleanPara) || /^\d+[.)\s]/.test(cleanPara)) {
-      const lines = cleanPara.split(/\n/)
-      formatted += '<ul class="content-list">'
-      for (const line of lines) {
-        const cleanLine = line.replace(/^[-•*]\s+/, '').replace(/^\d+[.)\s]+/, '').trim()
-        if (cleanLine) {
-          // Aplicar formato inline en los items de lista
-          const formattedLine = cleanLine
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.*?)\*/g, '<em>$1</em>')
-          formatted += `<li>${formattedLine}</li>`
-        }
-      }
-      formatted += '</ul>'
-    } else {
-      // Aplicar formato markdown básico
-      const formattedPara = cleanPara
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em>$1</em>')
-        .replace(/\n/g, '<br>')
-      formatted += `<p class="content-paragraph">${formattedPara}</p>`
-    }
-  }
-  
-  return formatted
+// Nota más reciente de un examen que coincida con la entrega o el material actual
+const lastAttempt = computed(() => {
+  const keys = [selectedTodo.value?.title, explainedTopic.value, pdfAnalysis.value?.fileName]
+    .filter((k): k is string => !!k)
+    .map(k => k.toLowerCase())
+  if (!keys.length) return null
+  return examHistory.value.find(h => keys.some(k => h.topic.toLowerCase().includes(k))) ?? null
+})
+
+function scoreTone(score: number): string {
+  if (score >= 70) return 'good'
+  if (score >= 50) return 'soon'
+  return 'late'
 }
+
+// ---------- Pomodoro ----------
+
+function togglePomodoro() {
+  if (!pomodoro.running && selectedTodo.value) pomodoro.setLabel(selectedTodo.value.title)
+  pomodoro.toggle()
+}
+
+// ---------- Utilidades ----------
 
 function formatDate(date: string): string {
-  return format(new Date(date), "d 'de' MMMM 'a las' HH:mm", { locale: es })
+  return format(new Date(date), "d MMM yyyy, HH:mm", { locale: es })
 }
 
-function getScoreClass(score: number): string {
-  if (score >= 90) return 'excellent'
-  if (score >= 70) return 'good'
-  if (score >= 50) return 'regular'
-  return 'poor'
+// Markdown básico a HTML seguro: se escapa primero y luego se añaden etiquetas conocidas
+function formatContent(content: string): string {
+  if (!content) return ''
+  const text = escapeHtml(content)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+
+  const inline = (s: string) =>
+    s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>')
+
+  let html = ''
+  for (const block of text.split(/\n\n+/)) {
+    const para = block.trim()
+    if (!para) continue
+    const heading = para.match(/^(#{1,6})\s+(.+)$/)
+    if (heading && heading[2]) {
+      html += `<h4>${inline(heading[2])}</h4>`
+      continue
+    }
+    if (/^[-•*]\s/.test(para) || /^\d+[.)]\s/.test(para)) {
+      html += '<ul>'
+      for (const line of para.split('\n')) {
+        const item = line.replace(/^[-•*]\s+/, '').replace(/^\d+[.)]\s+/, '').trim()
+        if (item) html += `<li>${inline(item)}</li>`
+      }
+      html += '</ul>'
+      continue
+    }
+    html += `<p>${inline(para).replace(/\n/g, '<br>')}</p>`
+  }
+  return html
 }
 
-function getScoreLabel(score: number): string {
-  if (score >= 90) return 'Excelente'
-  if (score >= 70) return 'Bien'
-  if (score >= 50) return 'Regular'
-  return 'Necesita mejorar'
-}
-
-
+onMounted(() => {
+  todosStore.fetchTodos({ silent: todosStore.todos.length > 0 })
+  loadExamHistory()
+})
 </script>
 
 <style scoped>
-.study-mode-view {
+.study-view {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: var(--color-gray-50);
-  
 }
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-/* Header */
-.page-header {
-  position: relative;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 16px;
-  padding: 2rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.15),
-              0 8px 16px -8px rgba(240, 157, 81, 0.1);
-}
-
-.back-button {
+.sr-only {
   position: absolute;
-  top: 1.5rem;
-  left: 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  background: rgba(241, 245, 249, 0.8);
-  backdrop-filter: blur(10px);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-  z-index: 10;
-}
-
-.back-button:hover {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  transform: translateX(-2px);
-  box-shadow: 0 4px 12px rgba(240, 101, 67, 0.3);
-}
-
-.back-button:hover .back-icon {
-  color: white;
-}
-
-.back-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-gray-500);
-  transition: color 0.2s;
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.page-icon {
-  width: 3rem;
-  height: 3rem;
-  color: var(--color-primary);
-}
-
-.page-title {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--color-gray-900);
-  margin: 0;
-}
-
-.page-subtitle {
-  color: var(--color-gray-500);
-  margin: 0.25rem 0 0 0;
-}
-
-/* Dashboard Layout - 2 Columnas */
-.dashboard-layout {
-  display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 2rem;
-  align-items: start;
-}
-
-/* Columna Principal */
-.main-content {
-  min-width: 0; /* Para prevenir overflow en grid */
-}
-
-/* Sidebar de Herramientas */
-.tools-sidebar {
-  position: sticky;
-  top: 2rem;
-  background: white;
-  border-radius: 16px;
-  padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(240, 101, 67, 0.1);
-}
-
-.sidebar-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-gray-900);
-  margin: 0 0 1.5rem 0;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--color-surface-muted);
-}
-
-/* Widget Pomodoro en Sidebar */
-.pomodoro-card {
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(135deg, var(--color-error-wash) 0%, #FFFFFF 100%);
-  border: 2px solid var(--color-error);
-  border-radius: 16px;
-  padding: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.pomodoro-header {
-  margin-bottom: 1rem;
-}
-
-.pomodoro-title {
-  font-weight: 700;
-  color: var(--color-error);
-  font-size: 1.125rem;
-}
-
-.timer-display {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 1.5rem;
-  background: white;
-  border-radius: 12px;
-  margin-bottom: 1rem;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.timer-display.break-time {
-  background: linear-gradient(135deg, var(--color-success-wash) 0%, var(--color-success-wash) 100%);
-}
-
-.time {
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: var(--color-error);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.timer-display.break-time .time {
-  color: var(--color-success);
-}
-
-.session-label {
-  margin-top: 0.5rem;
-  color: var(--color-gray-500);
-  font-size: 0.875rem;
-  text-align: center;
-  font-weight: 500;
-}
-
-.pomodoro-controls {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.pomodoro-btn {
-  flex: 1;
-  padding: 0.625rem;
-  border-radius: 8px;
-  border: none;
-  font-weight: 600;
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.pomodoro-btn.start {
-  background: var(--color-success-strong);
-  color: white;
-}
-
-.pomodoro-btn.start:hover:not(:disabled) {
-  background: var(--color-success-strong);
-  transform: translateY(-1px);
-}
-
-.pomodoro-btn.pause {
-  background: var(--color-amber);
-  color: white;
-}
-
-.pomodoro-btn.pause:hover:not(:disabled) {
-  background: var(--color-amber);
-  transform: translateY(-1px);
-}
-
-.pomodoro-btn.reset {
-  background: var(--color-error);
-  color: white;
-}
-
-.pomodoro-btn.reset:hover:not(:disabled) {
-  background: var(--color-error-deep);
-  transform: translateY(-1px);
-}
-
-.pomodoro-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Placeholder para futuras herramientas */
-.future-tools {
-  padding: 1rem;
-  background: var(--color-gray-50);
-  border-radius: 12px;
-  text-align: center;
-}
-
-.placeholder-text {
-  color: var(--color-gray-400);
-  font-size: 0.875rem;
-  margin: 0;
-  font-style: italic;
-}
-
-/* Tabs - Segmented Control */
-.tabs-wrapper {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 2rem;
-}
-
-.tabs-container {
-  display: inline-flex;
-  gap: 0;
-  padding: 0.375rem;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(240, 101, 67, 0.12),
-              0 2px 6px rgba(240, 157, 81, 0.08);
-}
-
-.tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: transparent;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--color-gray-500);
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
-.tab:hover:not(.active) {
-  color: var(--color-primary-ink);
-  background: rgba(240, 101, 67, 0.05);
-}
+/* ---------- Cabecera ---------- */
 
-.tab.active {
-  background: white;
-  color: var(--color-primary-ink);
-  box-shadow: 0 2px 8px rgba(240, 101, 67, 0.15),
-              0 4px 16px rgba(240, 157, 81, 0.1);
-  transform: translateY(-1px);
-}
-
-.tab-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-  transition: transform 0.3s;
-}
-
-.tab.active .tab-icon {
-  transform: scale(1.1);
-}
-
-/* Tab Content */
-.tab-content {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 16px;
-  padding: 2rem;
-  box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.15),
-              0 8px 16px -8px rgba(240, 157, 81, 0.1);
-  min-height: 500px;
-}
-
-/* Estudio Libre */
-.study-card {
-  max-width: 900px;
-  margin: 0 auto;
-  border-radius: 12px;
-}
-
-.card-header-content {
-  margin-bottom: 2rem;
-}
-
-.header-with-icon {
+.desk-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 2rem;
+  padding: 1rem 2rem;
+  background: #fff;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.head-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.head-title h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.head-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+}
+
+.head-task {
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.head-sep::before {
+  content: '·';
+  margin-right: 0.75rem;
+  color: var(--color-gray-400);
+}
+
+.pomo {
+  display: grid;
+  grid-template-columns: auto 11rem auto;
+  align-items: center;
   gap: 1rem;
 }
 
-.icon-circle {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  background: var(--color-primary-tint);
-  border-radius: 50%;
+.pomo-readout {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
 }
 
-.birrete-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--color-primary);
+.pomo-phase {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-primary-ink);
 }
 
-.text-content {
-  flex: 1;
+.is-break .pomo-phase {
+  color: var(--color-success-ink);
 }
 
-
-
-.card-title {
-  font-size: 1.5rem;
+.pomo-time {
+  font-size: 2rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   color: var(--color-gray-900);
-  margin: 0 0 0.5rem 0;
 }
 
-.card-description {
-  color: var(--color-gray-500);
-  margin-bottom: 2rem;
-}
-
-.input-section {
-  margin-bottom: 2rem;
-}
-
-.input-label {
-  display: block;
-  font-weight: 600;
-  color: var(--color-gray-700);
-  margin-bottom: 0.75rem;
-  font-size: 1rem;
-}
-
-.input-wrapper {
-  position: relative;
-  margin-bottom: 1rem;
-}
-
-.input-icon {
-  position: absolute;
-  left: 1.25rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--color-primary);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.topic-input {
-  width: 100%;
-  padding: 1.25rem 1.25rem 1.25rem 3.5rem;
-  border: 2px solid var(--color-line);
-  border-radius: 12px;
-  font-size: 1rem;
-  transition: all 0.3s;
-  background: var(--color-gray-50);
-}
-
-.topic-input:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  background: white;
-  box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1),
-              0 4px 12px rgba(240, 101, 67, 0.15);
-}
-
-.start-button {
-  width: 100%;
+.pomo-meter {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.125rem 1.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 10px 25px -5px rgba(240, 101, 67, 0.5),
-              0 8px 16px -8px rgba(240, 157, 81, 0.4);
-  position: relative;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+/* Los cuatro bloques del ciclo: hechos en tomate, el actual con borde */
+.pomo-ticks {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.pomo-tick {
+  flex: 1;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-surface-muted);
+  transition: background 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pomo-tick.done {
+  background: var(--color-primary-strong);
+}
+
+.pomo-tick.current {
+  background: var(--color-primary-tint);
+}
+
+.pomo-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-surface-muted);
   overflow: hidden;
 }
 
-.start-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
+.pomo-fill {
+  display: block;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-  transition: left 0.5s;
+  background: linear-gradient(135deg, var(--color-tomato), var(--color-sandy));
+  transform-origin: left center;
+  transition: transform 1s linear, background 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.start-button:hover::before {
-  left: 100%;
+.is-break .pomo-fill {
+  background: var(--color-success-strong);
 }
 
-.start-button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 15px 35px -5px rgba(240, 101, 67, 0.6),
-              0 12px 24px -8px rgba(240, 157, 81, 0.5),
-              0 0 30px 0 rgba(240, 101, 67, 0.25);
-}
-
-.start-button:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.start-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  box-shadow: 0 4px 12px 0 rgba(240, 101, 67, 0.2);
-}
-
-.button-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-/* Chips de sugerencias */
-.suggestions-chips {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--color-line);
-}
-
-.chips-label {
-  margin: 0 0 1rem 0;
-  color: var(--color-gray-500);
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-
-.chips-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.chip {
+.pomo-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.125rem;
-  background: var(--chip-bg, var(--color-gray-50));
-  color: var(--chip-text, var(--color-gray-600));
-  border: 2px solid transparent;
-  border-radius: 9999px;
-  font-weight: 500;
+  gap: 0.25rem;
+}
+
+/* ---------- Botones ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5625rem 1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font: inherit;
   font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 4px rgba(240, 101, 67, 0.08);
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
-.chip:hover {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.btn-primary {
+  background: var(--color-primary-strong);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-ink);
+}
+
+.btn-secondary {
+  background: #fff;
+  border-color: var(--color-gray-300);
+  color: var(--color-gray-800);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary-tint);
+  background: var(--color-primary-wash);
+  color: var(--color-primary-ink);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-gray-700);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.btn-text {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  padding: 0.25rem 0.375rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary-ink);
+  cursor: pointer;
+}
+
+.btn-text:hover {
+  background: var(--color-primary-wash);
+}
+
+.btn-icon-only {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-gray-600);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.btn-icon-only:hover:not(:disabled) {
+  background: var(--color-surface-muted);
   color: var(--color-gray-900);
-  border-color: transparent;
-  transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 8px 20px rgba(240, 101, 67, 0.4),
-              0 4px 12px rgba(240, 157, 81, 0.2);
 }
 
-.chip-emoji {
-  font-size: 1.125rem;
+.btn-icon-only:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-icon-only.small {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+}
+
+.btn-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.btn:focus-visible,
+.btn-text:focus-visible,
+.btn-icon-only:focus-visible,
+.delivery:focus-visible,
+.seg:focus-visible,
+.pane-tab:focus-visible,
+.ask-input:focus-visible,
+.more summary:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
 }
 
 .spinner {
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-top-color: currentColor;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
   border-radius: 50%;
-  animation: spin 0.6s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-/* Contenido de estudio */
-.study-content {
-  margin-top: 2rem;
-  padding: 2rem;
-  background: var(--color-gray-50);
-  border-radius: 12px;
-  border: 2px solid var(--color-line);
+/* ---------- Mesa de tres columnas ---------- */
+
+.pane-switch {
+  display: none;
 }
 
-.content-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
-
-.content-header h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-gray-900);
-}
-
-.clear-button {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 1rem;
-  background: white;
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  color: var(--color-gray-500);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.clear-button:hover {
-  background: var(--color-surface-muted);
-  color: var(--color-gray-700);
-}
-
-.icon-sm {
-  width: 1rem;
-  height: 1rem;
-}
-
-.explanation-content {
-  color: var(--color-gray-700);
-  line-height: 1.8;
-  margin-bottom: 1.5rem;
-}
-
-.explanation-content :deep(p),
-.explanation-content :deep(.content-paragraph) {
-  margin-bottom: 1rem;
-  text-align: justify;
-}
-
-.explanation-content :deep(strong) {
-  color: var(--color-primary-ink);
-  font-weight: 600;
-}
-
-.explanation-content :deep(ul),
-.explanation-content :deep(.content-list) {
-  margin: 1rem 0;
-  padding-left: 1.5rem;
-  list-style-type: disc;
-}
-
-.explanation-content :deep(li) {
-  margin-bottom: 0.5rem;
-  line-height: 1.6;
-}
-
-.explanation-content :deep(.markdown-heading) {
-  color: var(--color-gray-900);
-  font-weight: 600;
-  margin-top: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.explanation-content :deep(h2.markdown-heading) {
-  font-size: 1.5rem;
-  color: var(--color-primary-ink);
-  border-bottom: 2px solid var(--color-primary);
-  padding-bottom: 0.5rem;
-}
-
-.explanation-content :deep(h3.markdown-heading) {
-  font-size: 1.25rem;
-  color: var(--color-primary);
-}
-
-.explanation-content :deep(h4.markdown-heading) {
-  font-size: 1.125rem;
-  color: var(--color-gray-600);
-}
-
-.explanation-content :deep(br) {
-  content: "";
-  display: block;
-  margin: 0.5rem 0;
-}
-
-/* Secciones de puntos clave y ejemplos */
-.key-points-section,
-.examples-section {
-  margin-top: 1.5rem;
-  padding: 1.5rem;
-  background: var(--color-primary-wash);
-  border: 1px solid var(--color-primary-tint);
-  border-radius: 12px;
-}
-
-.section-title {
-  margin: 0 0 1rem 0;
-  color: var(--color-primary-ink);
-  font-size: 1.125rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.key-points-list,
-.examples-list {
-  margin: 0;
-  padding-left: 1.5rem;
-  list-style-type: none;
-}
-
-.key-points-list li,
-.examples-list li {
-  position: relative;
-  margin-bottom: 0.75rem;
-  padding-left: 0.5rem;
-  color: var(--color-gray-700);
-  line-height: 1.6;
-}
-
-.key-points-list li::before {
-  content: "✓";
-  position: absolute;
-  left: -1.25rem;
-  color: var(--color-success);
-  font-weight: bold;
-}
-
-.examples-list li::before {
-  content: "→";
-  position: absolute;
-  left: -1.25rem;
-  color: var(--color-primary-ink);
-  font-weight: bold;
-}
-
-.examples-section {
-  background: var(--color-primary-wash);
-  border-color: var(--color-primary-tint);
-}
-
-.examples-section .section-title {
-  color: var(--color-primary-ink);
-}
-
-/* Chips de tareas */
-.task-chip {
-  border: 2px solid var(--color-line) !important;
-}
-
-.task-chip.priority-urgent {
-  border-color: var(--color-error) !important;
-  background: var(--color-error-wash) !important;
-  color: var(--color-error-ink) !important;
-}
-
-.task-chip.priority-high {
-  border-color: var(--color-amber) !important;
-  background: var(--color-amber-wash) !important;
-  color: var(--color-amber-ink) !important;
-}
-
-.task-chip.priority-medium {
-  border-color: var(--color-primary) !important;
-  background: var(--color-primary-wash) !important;
-  color: var(--color-primary-ink) !important;
-}
-
-.task-chip.priority-low {
-  border-color: var(--color-gray-500) !important;
-  background: var(--color-surface-muted) !important;
-  color: var(--color-gray-700) !important;
-}
-
-.exam-actions {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 2px solid var(--color-line);
-}
-
-.exam-button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  background: var(--color-success-strong);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.exam-button:hover:not(:disabled) {
-  background: var(--color-success-strong);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
-}
-
-.exam-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Análisis de PDF */
-.pdf-analysis-section {
-  margin-top: 2rem;
-}
-
-.error-message {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1.5rem;
-  background: var(--color-error-wash);
-  border: 2px solid var(--color-error-tint);
-  border-radius: 12px;
-  margin-bottom: 2rem;
-  position: relative;
-}
-
-.error-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--color-error-deep);
-  flex-shrink: 0;
-  margin-top: 0.125rem;
-}
-
-.error-content {
+.desk {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 20rem minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.error-content h4 {
-  margin: 0 0 0.5rem 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-error-ink);
+/* En escritorio la mesa ocupa la pantalla y cada columna hace scroll por su cuenta */
+@media (min-width: 900px) {
+  .study-view {
+    height: 100vh;
+  }
 }
 
-.error-content p {
-  margin: 0;
-  color: var(--color-error-ink);
-  line-height: 1.6;
-  font-size: 0.875rem;
+.col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gray-300) transparent;
 }
 
-.close-error {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--color-error-ink);
-  padding: 0.25rem;
-  border-radius: 6px;
-  transition: background 0.2s;
+.col:last-child {
+  border-right: none;
 }
 
-.close-error:hover {
-  background: rgba(220, 38, 38, 0.1);
+.col-deliveries {
+  background: #fff;
 }
 
-.icon-sm {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.analysis-card {
-  border: 2px solid var(--color-line);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.card-header {
+.col-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-}
-
-.header-icon {
-  width: 2rem;
-  height: 2rem;
-}
-
-.card-header h3 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.analysis-content {
-  padding: 2rem;
-}
-
-.section-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--color-gray-900);
-  margin-bottom: 1rem;
-}
-
-.summary-section,
-.topics-section,
-.concepts-section,
-.explanation-section {
-  margin-bottom: 2rem;
-  padding-bottom: 2rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.875rem;
+  padding: 0.625rem 1.25rem;
+  background: #fff;
   border-bottom: 1px solid var(--color-line);
 }
 
-.explanation-section {
-  border-bottom: none;
-}
-
-.summary-text {
-  color: var(--color-gray-600);
-  line-height: 1.8;
-}
-
-.topics-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-
-.topics-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-gray-700);
-  font-weight: 500;
-}
-
-.topic-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-success);
-  flex-shrink: 0;
-}
-
-.concepts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 1rem;
-}
-
-.concept-card {
-  padding: 1rem;
-  background: var(--color-gray-50);
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-}
-
-.concept-card h5 {
-  margin: 0 0 0.5rem 0;
-  color: var(--color-primary-ink);
-  font-weight: 600;
-}
-
-.concept-card p {
-  margin: 0;
-  color: var(--color-gray-500);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.explanation-text {
-  color: var(--color-gray-700);
-  line-height: 1.8;
-}
-
-.explanation-text :deep(p),
-.explanation-text :deep(.content-paragraph) {
-  margin-bottom: 1rem;
-  text-align: justify;
-}
-
-.explanation-text :deep(strong) {
-  color: var(--color-primary-ink);
-  font-weight: 600;
-}
-
-.explanation-text :deep(ul),
-.explanation-text :deep(.content-list) {
-  margin: 1rem 0;
-  padding-left: 1.5rem;
-  list-style-type: disc;
-}
-
-.explanation-text :deep(li) {
-  margin-bottom: 0.5rem;
-  line-height: 1.6;
-}
-
-.explanation-text :deep(.markdown-heading) {
-  color: var(--color-gray-900);
-  font-weight: 600;
-  margin-top: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.explanation-text :deep(h2.markdown-heading) {
-  font-size: 1.5rem;
-  color: var(--color-primary-ink);
-  border-bottom: 2px solid var(--color-primary);
-  padding-bottom: 0.5rem;
-}
-
-.explanation-text :deep(h3.markdown-heading) {
-  font-size: 1.25rem;
-  color: var(--color-primary);
-}
-
-.explanation-text :deep(h4.markdown-heading) {
-  font-size: 1.125rem;
-  color: var(--color-gray-600);
-}
-
-.explanation-text :deep(br) {
-  content: "";
-  display: block;
-  margin: 0.5rem 0;
-}
-
-.pdf-actions {
-  display: flex;
-  gap: 1rem;
-  padding: 1.5rem;
-  background: var(--color-gray-50);
-  border-top: 1px solid var(--color-line);
-}
-
-.action-button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.action-button.primary {
-  background: var(--color-success-strong);
-  color: white;
-}
-
-.action-button.primary:hover:not(:disabled) {
-  background: var(--color-success-strong);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
-}
-
-.action-button.secondary {
-  background: white;
-  color: var(--color-gray-500);
-  border: 2px solid var(--color-line);
-}
-
-.action-button.secondary:hover {
-  background: var(--color-gray-50);
-  color: var(--color-gray-700);
-}
-
-.action-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Historial de exámenes */
-.exam-history {
-  margin-top: 2rem;
-}
-
-.history-title {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 1.25rem;
+.col-head h2 {
+  font-size: 0.75rem;
   font-weight: 700;
-  color: var(--color-gray-900);
-  margin-bottom: 1.5rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-gray-600);
 }
 
-.title-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-}
-
-.history-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1rem;
-}
-
-.history-card {
-  padding: 1.5rem;
-  background: var(--color-gray-50);
-  border: 2px solid var(--color-line);
-  border-radius: 12px;
-  transition: all 0.2s;
-}
-
-.history-card:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-}
-
-.exam-info h4 {
-  margin: 0 0 0.25rem 0;
-  color: var(--color-gray-900);
-  font-weight: 600;
-}
-
-.exam-date {
-  margin: 0;
-  color: var(--color-gray-500);
+.col-count {
   font-size: 0.875rem;
-}
-
-.exam-score {
-  margin: 1rem 0;
-  padding: 1rem;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.exam-score.excellent {
-  background: var(--color-success-wash);
-  color: var(--color-success-ink);
-}
-
-.exam-score.good {
-  background: var(--color-primary-wash);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--color-primary-ink);
 }
 
-.exam-score.regular {
+.col-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-body {
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+.col-note {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+}
+
+/* Entregas */
+
+.delivery-list {
+  list-style: none;
+}
+
+.delivery {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+  padding: 0.875rem 1.25rem;
+  border: none;
+  border-bottom: 1px solid var(--color-line);
+  background: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.delivery:hover {
+  background: var(--color-gray-50);
+}
+
+.delivery.selected {
+  background: var(--color-primary-wash);
+}
+
+.delivery-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-gray-900);
+}
+
+.delivery.selected .delivery-title {
+  color: var(--color-primary-ink);
+}
+
+.delivery-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.delivery-sub {
+  font-size: 0.75rem;
+  color: var(--color-gray-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-other {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.delivery-other .delivery-title {
+  font-size: 0.875rem;
+  color: var(--color-primary-ink);
+}
+
+.other-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-primary-ink);
+}
+
+/* Estado con color y texto sobre su fondo */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status-chip.late {
+  background: var(--color-error-wash);
+  color: var(--color-error-ink);
+}
+
+.status-chip.soon {
   background: var(--color-amber-wash);
   color: var(--color-amber-ink);
 }
 
-.exam-score.poor {
+.status-chip.later,
+.status-chip.none {
+  background: var(--color-surface-muted);
+  color: var(--color-gray-700);
+}
+
+.status-chip.good {
+  background: var(--color-success-wash);
+  color: var(--color-success-ink);
+}
+
+/* Segmentado de herramientas */
+
+.segmented {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1.25rem;
+  background: var(--color-surface-muted);
+  border-radius: 8px;
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-gray-600);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.seg:hover {
+  color: var(--color-gray-900);
+}
+
+.seg.active {
+  background: #fff;
+  color: var(--color-primary-ink);
+  box-shadow: 0 1px 3px rgba(26, 28, 29, 0.12);
+}
+
+.seg-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Herramienta */
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ask {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ask-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--color-gray-900);
+  transition: border-color var(--transition-fast);
+}
+
+.ask-input::placeholder {
+  color: var(--color-gray-500);
+}
+
+.ask-input:hover {
+  border-color: var(--color-gray-400);
+}
+
+.tool-empty,
+.tool-empty p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-gray-600);
+  max-width: 60ch;
+}
+
+.tool-empty .tool-actions {
+  margin-top: 1rem;
+}
+
+.hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-error-tint);
   background: var(--color-error-wash);
+}
+
+.notice p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--color-error-ink);
 }
 
-.score-number {
-  display: block;
-  font-size: 2rem;
-  font-weight: 700;
+.notice .pre-line {
+  white-space: pre-line;
 }
 
-.score-label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
-  margin-top: 0.25rem;
+.notice-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  color: var(--color-error-ink);
 }
 
-.view-button {
-  width: 100%;
-  padding: 0.625rem;
-  background: white;
-  border: 2px solid var(--color-line);
-  border-radius: 8px;
-  font-weight: 600;
-  color: var(--color-primary-ink);
-  cursor: pointer;
-  transition: all 0.2s;
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-top: 0.5rem;
 }
 
-.view-button:hover {
-  background: var(--color-primary-strong);
-  color: white;
-  border-color: var(--color-primary);
+.skeleton span {
+  height: 0.875rem;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-surface-muted), #fff, var(--color-surface-muted));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
-/* Empty State */
-.empty-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: var(--color-gray-400);
+.skeleton .short {
+  width: 60%;
 }
 
-.empty-icon {
-  width: 4rem;
-  height: 4rem;
-  margin: 0 auto 1rem;
-  color: var(--color-gray-300);
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
 }
 
-.empty-state h3 {
-  color: var(--color-gray-500);
+/* Contenido leído */
+
+.explanation {
+  display: flex;
+  flex-direction: column;
+}
+
+.explanation-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 0.5rem;
 }
 
-.empty-state p {
-  color: var(--color-gray-400);
+.explanation-head h3 {
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 
-/* Responsive */
-@media (max-width: 1024px) {
-  .dashboard-layout {
-    grid-template-columns: 1fr;
+.lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--color-gray-700);
+  max-width: 68ch;
+}
+
+.prose {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--color-gray-700);
+  max-width: 68ch;
+}
+
+.prose :deep(p) {
+  margin: 0 0 0.875rem;
+}
+
+.prose :deep(h4) {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-gray-900);
+}
+
+.prose :deep(ul) {
+  list-style: disc;
+  margin: 0 0 0.875rem;
+  padding-left: 1.25rem;
+}
+
+.prose :deep(li) {
+  margin-bottom: 0.25rem;
+}
+
+.prose :deep(li::marker) {
+  color: var(--color-tomato);
+}
+
+.prose :deep(strong) {
+  color: var(--color-gray-900);
+}
+
+.sub-head {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-gray-900);
+}
+
+.dot-list,
+.example-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 68ch;
+}
+
+.dot-list li {
+  position: relative;
+  padding-left: 1rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--color-gray-700);
+}
+
+.dot-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-tomato);
+}
+
+.example-list li {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-gray-700);
+}
+
+.tag-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.tag-list li {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 9999px;
+  background: #fff;
+  font-size: 0.875rem;
+  color: var(--color-gray-800);
+}
+
+.concepts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-line);
+  max-width: 68ch;
+}
+
+.concept {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.concept dt {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-gray-900);
+}
+
+.concept dd {
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-gray-700);
+}
+
+.more {
+  margin-top: 1rem;
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  list-style: none;
+  width: fit-content;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary-ink);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.more[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary-icon {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.more[open] .summary-icon {
+  transform: rotate(90deg);
+}
+
+.tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* Práctica */
+
+.practice-start h3,
+.history-head {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.practice-start p {
+  margin: 0.375rem 0 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-gray-600);
+  max-width: 52ch;
+}
+
+.practice-start .hint {
+  font-size: 0.875rem;
+}
+
+.history {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.history-head {
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.history-list {
+  list-style: none;
+}
+
+.attempt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.attempt-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.attempt-topic {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attempt-date {
+  font-size: 0.75rem;
+  color: var(--color-gray-600);
+}
+
+/* ---------- Pantallas medianas ---------- */
+
+@media (max-width: 1279px) {
+  .desk {
+    grid-template-columns: 16rem minmax(0, 1fr) minmax(0, 1fr);
   }
-  
-  .tools-sidebar {
-    position: relative;
-    top: 0;
-    order: 2;
+
+  .col-body {
+    padding: 1rem 1.125rem 2rem;
   }
-  
-  .main-content {
-    order: 1;
+
+  .pomo {
+    grid-template-columns: auto 7rem auto;
   }
 }
 
-@media (max-width: 768px) {
-  .study-mode-view {
-    padding: 1rem 0.5rem;
-  }
+/* ---------- Móvil y tableta: una columna de trabajo ---------- */
 
-  .page-header {
-    padding: 1.5rem;
-  }
-
-  .header-content {
+@media (max-width: 899px) {
+  .desk-head {
     flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .head-title h1 {
+    font-size: 1.25rem;
+  }
+
+  .pomo {
+    grid-template-columns: auto 1fr auto;
+    gap: 0.75rem;
+  }
+
+  .pomo-readout {
     align-items: flex-start;
   }
 
-  .page-title {
+  .pomo-time {
     font-size: 1.5rem;
   }
 
-  .page-icon {
-    width: 2rem;
-    height: 2rem;
+  .desk {
+    display: block;
+    height: auto;
   }
 
-  .tabs-container {
-    flex-direction: column;
-    width: 100%;
+  .col {
+    overflow: visible;
+    border-right: none;
   }
 
-  .tab {
-    width: 100%;
-    justify-content: center;
-  }
-  
-  .pomodoro-card {
-    padding: 1rem;
-  }
-  
-  .time {
-    font-size: 2rem;
+  .col-head {
+    position: static;
+    padding: 0.625rem 1rem;
   }
 
-  .header-with-icon {
-    flex-direction: column;
+  /* Entregas como tira horizontal */
+  .col-deliveries {
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .delivery-list {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+
+  .delivery-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .delivery-list > li {
+    flex: 0 0 15rem;
+    scroll-snap-align: start;
+  }
+
+  .delivery-list > li:last-child {
+    flex-basis: auto;
+  }
+
+  .delivery {
+    height: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+  }
+
+  .delivery.selected {
+    border-color: var(--color-primary-tint);
+  }
+
+  .delivery-other {
+    padding: 0.75rem 1rem;
+  }
+
+  .pane-switch {
+    display: flex;
+    padding: 0 1rem;
+    background: #fff;
+    border-bottom: 1px solid var(--color-line);
+    order: 3;
+  }
+
+  .pane-tab {
+    flex: 1;
+    display: inline-flex;
     align-items: center;
-    text-align: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.75rem 0.5rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-gray-600);
+    cursor: pointer;
   }
 
-  .icon-circle {
-    width: 48px;
-    height: 48px;
+  .pane-tab.active {
+    color: var(--color-primary-ink);
+    border-bottom-color: var(--color-primary-strong);
   }
 
-  .birrete-icon {
-    width: 28px;
-    height: 28px;
+  .pane-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-primary-strong);
   }
 
-  .chips-container {
+  .desk[data-pane='material'] .col-practice,
+  .desk[data-pane='practice'] .col-material {
+    display: none;
+  }
+
+  .col-material .col-head,
+  .col-practice .col-head {
+    display: none;
+  }
+
+  .col-body {
+    padding: 1rem 1rem 6rem;
+  }
+
+  .segmented {
+    display: flex;
+  }
+
+  .seg {
+    flex: 1;
     justify-content: center;
   }
+}
 
-  .tab-content {
-    padding: 1.5rem;
+@media (max-width: 899px) {
+  /* El interruptor va entre las entregas y la columna de trabajo */
+  .study-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 
-  .pdf-actions {
+  .desk {
+    display: contents;
+  }
+
+  .col-deliveries { order: 2; }
+  .col-material,
+  .col-practice { order: 4; }
+  .desk-head { order: 1; }
+}
+
+@media (max-width: 480px) {
+  .seg {
+    padding: 0.375rem 0.5rem;
+    white-space: nowrap;
+  }
+
+  .seg-icon {
+    display: none;
+  }
+
+  .pomo-actions .btn {
+    padding: 0.5625rem 0.75rem;
+  }
+
+  .ask {
     flex-direction: column;
   }
+}
 
-  .input-wrapper {
-    margin-bottom: 1rem;
+@media (prefers-reduced-motion: reduce) {
+  .pomo-fill,
+  .pomo-tick,
+  .summary-icon,
+  .skeleton span,
+  .spinner {
+    transition: none;
+    animation: none;
   }
-
-  .topic-input {
-    padding: 1rem 1rem 1rem 3.25rem;
-    font-size: 1rem;
-  }
-
-  .concepts-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .history-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Modal de Mapa Mental */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 2rem;
-}
-
-.modal-content {
-  max-width: 90vw;
-  max-height: 90vh;
-  width: 100%;
-  overflow: auto;
-}
-
-/* Transición del modal */
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.modal-enter-active .modal-content,
-.modal-leave-active .modal-content {
-  transition: transform 0.3s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal-content,
-.modal-leave-to .modal-content {
-  transform: scale(0.9);
-}
-
-/* Botón de Mapa Mental */
-.mindmap-button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  margin-top: 0.75rem;
-}
-
-.mindmap-button:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--color-primary-strong) 0%, var(--color-primary-ink) 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.4);
-}
-
-.mindmap-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.action-button.mindmap {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-}
-
-.action-button.mindmap:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--color-primary-strong) 0%, var(--color-primary-ink) 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(240, 101, 67, 0.4);
-}
-
-.action-button.mindmap:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 </style>
