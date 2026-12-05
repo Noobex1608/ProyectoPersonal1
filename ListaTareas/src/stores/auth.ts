@@ -109,6 +109,8 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       profile.value = null
       session.value = null
+      // Las lecturas guardadas para usar sin conexión son de esta cuenta: fuera
+      if ('caches' in window) void caches.delete('supabase-data')
     } catch (error) {
       console.error('Error signing out:', error)
       throw error

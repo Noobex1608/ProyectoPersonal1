@@ -12,7 +12,7 @@
 
     <!-- Ventana de chat -->
     <transition name="slide-up">
-      <div v-if="isOpen" class="chat-window">
+      <div v-if="isOpen" class="chat-window" role="dialog" aria-label="Asistente de tareas">
         <div class="chat-header">
           <div class="header-content">
             <div class="bot-avatar">🤖</div>
@@ -24,8 +24,8 @@
               </p>
             </div>
           </div>
-          <button @click="toggleChat" class="close-button">
-            <XMarkIcon class="icon" />
+          <button type="button" @click="toggleChat" class="close-button" aria-label="Cerrar el asistente">
+            <XMarkIcon class="icon" aria-hidden="true" />
           </button>
         </div>
 
@@ -153,6 +153,7 @@
               v-model="userInput"
               @keydown.enter="handleSend"
               placeholder="Escribe el nombre de la tarea..."
+              aria-label="Nombre de la tarea"
               :disabled="isTyping"
               ref="titleInput"
             />
@@ -160,8 +161,9 @@
               @click="handleSend" 
               :disabled="!userInput.trim() || isTyping"
               class="send-button"
+              aria-label="Enviar"
             >
-              <PaperAirplaneIcon class="icon" />
+              <PaperAirplaneIcon class="icon" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -172,6 +174,7 @@
 
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
+import { useEscapeKey } from '../composables/useEscapeKey'
 import { escapeHtml } from '../utils/html'
 import { useTodosStore } from '../stores/todos'
 import { ChatBubbleLeftRightIcon, XMarkIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
@@ -209,6 +212,9 @@ onMounted(() => {
   // Mensaje de bienvenida
   addMessage('assistant', '👋 ¡Hola! Soy tu asistente de tareas.\n\nSelecciona una opción de los botones de abajo para comenzar:')
 })
+
+// Escape cierra la ventana del asistente
+useEscapeKey(() => toggleChat(), () => isOpen.value)
 
 function toggleChat() {
   isOpen.value = !isOpen.value
@@ -912,6 +918,7 @@ function formatTime(date: Date): string {
 .chat-input input:focus {
   outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-wash);
 }
 
 .chat-input input:disabled {

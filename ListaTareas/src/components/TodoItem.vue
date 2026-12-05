@@ -44,11 +44,11 @@
       </div>
 
       <div class="todo-actions">
-        <button @click="$emit('edit', todo)" class="btn-icon" title="Editar">
-          <PencilIcon class="action-icon" />
+        <button type="button" @click="$emit('edit', todo)" class="btn-icon" title="Editar" :aria-label="`Editar ${todo.title}`">
+          <PencilIcon class="action-icon" aria-hidden="true" />
         </button>
-        <button @click="$emit('delete', todo.id)" class="btn-icon btn-danger" title="Eliminar">
-          <TrashIcon class="action-icon" />
+        <button type="button" @click="$emit('delete', todo.id)" class="btn-icon btn-danger" title="Eliminar" :aria-label="`Eliminar ${todo.title}`">
+          <TrashIcon class="action-icon" aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -1,48 +1,56 @@
 <template>
-  <nav class="navbar">
+  <nav class="navbar" aria-label="Principal">
     <div class="nav-container">
       <div class="nav-brand">
         <router-link to="/">
-          <ClipboardDocumentListIcon class="logo-icon" />
+          <ClipboardDocumentListIcon class="logo-icon" aria-hidden="true" />
           <h1>Apunta</h1>
         </router-link>
       </div>
 
-      <div class="nav-menu" :class="{ active: menuOpen }">
+      <div id="nav-menu" class="nav-menu" :class="{ active: menuOpen }">
         <router-link to="/" class="nav-link" @click="closeMenu">
-          <ChartBarIcon class="nav-icon" />
+          <ChartBarIcon class="nav-icon" aria-hidden="true" />
           Dashboard
         </router-link>
         <router-link to="/todos" class="nav-link" @click="closeMenu">
-          <CheckCircleIcon class="nav-icon" />
+          <CheckCircleIcon class="nav-icon" aria-hidden="true" />
           Tareas
         </router-link>
         <router-link to="/study-mode" class="nav-link" @click="closeMenu">
-          <AcademicCapIcon class="nav-icon" />
+          <AcademicCapIcon class="nav-icon" aria-hidden="true" />
           Modo Estudio
         </router-link>
         <router-link to="/expenses" class="nav-link" @click="closeMenu">
-          <BanknotesIcon class="nav-icon" />
+          <BanknotesIcon class="nav-icon" aria-hidden="true" />
           Gastos
         </router-link>
         <router-link to="/categories" class="nav-link" @click="closeMenu">
-          <FolderIcon class="nav-icon" />
+          <FolderIcon class="nav-icon" aria-hidden="true" />
           Categorías
         </router-link>
         <router-link to="/profile" class="nav-link" @click="closeMenu">
-          <UserCircleIcon class="nav-icon" />
+          <UserCircleIcon class="nav-icon" aria-hidden="true" />
           Perfil
         </router-link>
       </div>
 
       <div class="nav-actions">
         <button v-if="user" @click="handleSignOut" class="btn-signout">
-          <ArrowRightOnRectangleIcon class="btn-icon" />
+          <ArrowRightOnRectangleIcon class="btn-icon" aria-hidden="true" />
           Cerrar Sesión
         </button>
-        <button class="menu-toggle" @click="toggleMenu">
-          <Bars3Icon v-if="!menuOpen" class="menu-icon" />
-          <XMarkIcon v-else class="menu-icon" />
+        <button
+          ref="menuToggle"
+          type="button"
+          class="menu-toggle"
+          :aria-label="menuOpen ? 'Cerrar el menú' : 'Abrir el menú'"
+          :aria-expanded="menuOpen"
+          aria-controls="nav-menu"
+          @click="toggleMenu"
+        >
+          <Bars3Icon v-if="!menuOpen" class="menu-icon" aria-hidden="true" />
+          <XMarkIcon v-else class="menu-icon" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -54,6 +62,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { useEscapeKey } from '../composables/useEscapeKey'
 import { 
   ClipboardDocumentListIcon,
   ChartBarIcon,
@@ -72,6 +81,13 @@ const authStore = useAuthStore()
 const { success, error } = useToast()
 
 const menuOpen = ref(false)
+const menuToggle = ref<HTMLButtonElement | null>(null)
+
+// En el móvil, Escape cierra el menú y devuelve el foco al botón que lo abrió
+useEscapeKey(() => {
+  closeMenu()
+  menuToggle.value?.focus()
+}, () => menuOpen.value)
 
 const user = computed(() => authStore.user)
 

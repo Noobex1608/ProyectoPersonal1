@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { expandTask } from '../services/gemini'
 
 export interface ExpandedTask {
@@ -12,19 +13,18 @@ export interface ExpandedTask {
 export function useTaskExpander() {
   const isExpanding = ref(false)
   const expandedTask = ref<ExpandedTask | null>(null)
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const expand = async (vagueTask: string) => {
     isExpanding.value = true
-    error.value = null
+    clearError()
     expandedTask.value = null
     
     try {
       const result = await expandTask(vagueTask)
       expandedTask.value = result
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al expandir tarea'
-      console.error('Error expandiendo tarea:', err)
+      setError(err, 'No se pudo expandir la tarea')
     } finally {
       isExpanding.value = false
     }
@@ -32,13 +32,14 @@ export function useTaskExpander() {
 
   const clear = () => {
     expandedTask.value = null
-    error.value = null
+    clearError()
   }
 
   return {
     expandedTask,
     isExpanding,
     error,
+    errorInfo,
     expand,
     clear
   }

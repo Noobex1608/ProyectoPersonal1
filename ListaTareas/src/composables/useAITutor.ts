@@ -5,6 +5,8 @@
 
 import { ref } from 'vue';
 import { supabase } from '@/lib/supabase';
+import { AIDailyLimitError, AIProxyError } from '@/services/aiProxy';
+import { useAIError } from './useAIError';
 
 export interface FlashCard {
   front: string;
@@ -43,7 +45,7 @@ export interface TutorResponse {
 
 export function useAITutor() {
   const loading = ref(false);
-  const error = ref<string | null>(null);
+  const { error, errorInfo, setError, clearError } = useAIError();
 
   /**
    * Llama a la Edge Function del AI Tutor
@@ -54,7 +56,7 @@ export function useAITutor() {
     customQuery?: string
   ): Promise<TutorResponse | null> {
     loading.value = true;
-    error.value = null;
+    clearError();
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -77,13 +79,15 @@ export function useAITutor() {
         // (p. ej. el aviso de límite diario de IA)
         const context = (response.error as { context?: Response }).context;
         const body = context ? await context.json().catch(() => null) : null;
-        throw new Error(body?.error || response.error.message);
+        const message = body?.error || response.error.message;
+        if (context?.status === 429 && body?.code === 'daily_limit') throw new AIDailyLimitError(message, body);
+        // Con el status se distingue saturación, sesión caducada, etc. (ver aiErrors.ts)
+        throw new AIProxyError(message, context?.status ?? 0, body);
       }
 
       return response.data as TutorResponse;
     } catch (err: any) {
-      error.value = err.message || 'Error al conectar con el tutor IA';
-      console.error('AI Tutor error:', err);
+      setError(err, 'No se pudo obtener la explicación');
       return null;
     } finally {
       loading.value = false;
@@ -141,13 +145,14 @@ export function useAITutor() {
     const audio = new Audio(audioUrl);
     audio.play().catch(err => {
       console.error('Error playing audio:', err);
-      error.value = 'No se pudo reproducir el audio';
+      setError(err, 'No se pudo reproducir el audio');
     });
   }
 
   return {
     loading,
     error,
+    errorInfo,
     explainConcept,
     getStudyTips,
     getResources,

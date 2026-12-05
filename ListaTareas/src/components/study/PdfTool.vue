@@ -6,13 +6,7 @@
       @pdf-analyzed="(file: File, text: string) => emit('analyze', file, text)"
     />
 
-    <div v-if="error" class="notice notice-error" role="alert">
-      <ExclamationCircleIcon class="notice-icon" />
-      <p class="pre-line">No se pudo analizar el PDF. {{ error }}</p>
-      <button type="button" class="btn-icon-only small" aria-label="Cerrar aviso" @click="emit('dismiss-error')">
-        <XMarkIcon class="btn-icon" />
-      </button>
-    </div>
+    <AIErrorNotice :info="error" />
 
     <article v-if="analysis" class="explanation">
       <div class="explanation-head">
@@ -65,10 +59,10 @@ import { computed } from 'vue'
 import {
   ChevronRightIcon,
   ClipboardDocumentCheckIcon,
-  ExclamationCircleIcon,
-  MapIcon,
-  XMarkIcon
+  MapIcon
 } from '@heroicons/vue/24/outline'
+import AIErrorNotice from '@/components/AIErrorNotice.vue'
+import type { AIErrorInfo } from '@/services/aiErrors'
 import PDFUploader from '@/components/PDFUploader.vue'
 import { markdownToSafeHtml } from '@/utils/markdown'
 import type { PDFAnalysis } from '@/composables/useStudyMode'
@@ -77,7 +71,7 @@ import type { PDFAnalysis } from '@/composables/useStudyMode'
 const props = defineProps<{
   analysis: PDFAnalysis | null
   loading: boolean
-  error: string | null
+  error: AIErrorInfo | null
   examBusy: boolean
   mapBusy: boolean
 }>()
@@ -85,7 +79,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   analyze: [file: File, text: string]
   clear: []
-  'dismiss-error': []
   practice: []
   mindmap: []
 }>()

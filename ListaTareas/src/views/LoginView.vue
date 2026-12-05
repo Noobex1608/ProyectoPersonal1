@@ -161,6 +161,7 @@ async function handleLogin() {
 .form-group input:focus {
   outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-wash);
 }
 
 .form-group input:disabled {

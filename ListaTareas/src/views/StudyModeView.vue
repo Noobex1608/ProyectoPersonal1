@@ -117,7 +117,6 @@
             :map-busy="loadingMindMap"
             @analyze="analyzePDF"
             @clear="clearPDFAnalysis"
-            @dismiss-error="errorPDF = null"
             @practice="generateExamFromPDF"
             @mindmap="mindMapFromPDF"
           />
@@ -129,7 +128,7 @@
               :mermaid-code="currentMindMap ?? undefined"
               :image-url="currentMindMapImage ?? undefined"
               :loading="loadingMindMap"
-              :error="errorMindMap"
+              :error="mindMapErrorText"
               :service="mindMapService"
               @close="clearMindMap"
               @retry="retryMindMap"
@@ -161,10 +160,7 @@
         </header>
 
         <div class="col-body">
-          <div v-if="errorExam" class="notice notice-error" role="alert">
-            <ExclamationCircleIcon class="notice-icon" />
-            <p>No se pudo generar el examen. {{ errorExam }}</p>
-          </div>
+          <AIErrorNotice :info="errorExam" />
 
           <ExamGenerator
             v-if="currentExam || loadingExam"
@@ -193,7 +189,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import {
-  ExclamationCircleIcon,
   MapIcon,
   ChatBubbleLeftRightIcon,
   DocumentTextIcon
@@ -201,6 +196,7 @@ import {
 import NavBar from '@/components/NavBar.vue'
 import ExamGenerator from '@/components/ExamGenerator.vue'
 import MindMapViewer from '@/components/MindMapViewer.vue'
+import AIErrorNotice from '@/components/AIErrorNotice.vue'
 import StudyPomodoro from '@/components/study/StudyPomodoro.vue'
 import DeliveryList from '@/components/study/DeliveryList.vue'
 import ExplanationTool from '@/components/study/ExplanationTool.vue'
@@ -347,6 +343,13 @@ async function startFreeStudy() {
   explainedTopic.value = topic
   await studyFreeTopic(request)
 }
+
+// MindMapViewer ya antepone «No se pudo crear el mapa»: solo hace falta el detalle
+const mindMapErrorText = computed(() => {
+  const info = errorMindMap.value
+  if (!info) return null
+  return info.kind === 'other' ? info.message : `${info.title}. ${info.message}`
+})
 
 function mindMapFromExplanation() {
   if (!freeStudyContent.value) return

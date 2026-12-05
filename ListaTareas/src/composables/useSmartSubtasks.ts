@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { generateSubtasks } from '../services/gemini'
 
 export interface Subtask {
@@ -11,19 +12,18 @@ export interface Subtask {
 export function useSmartSubtasks() {
   const isGenerating = ref(false)
   const subtasks = ref<Subtask[]>([])
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const generate = async (taskTitle: string, taskDescription?: string) => {
     isGenerating.value = true
-    error.value = null
+    clearError()
     subtasks.value = []
     
     try {
       const generated = await generateSubtasks(taskTitle, taskDescription)
       subtasks.value = generated
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al generar subtareas'
-      console.error('Error generando subtareas:', err)
+      setError(err, 'No se pudieron generar las subtareas')
     } finally {
       isGenerating.value = false
     }
@@ -31,13 +31,14 @@ export function useSmartSubtasks() {
 
   const clear = () => {
     subtasks.value = []
-    error.value = null
+    clearError()
   }
 
   return {
     subtasks,
     isGenerating,
     error,
+    errorInfo,
     generate,
     clear
   }

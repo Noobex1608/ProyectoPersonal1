@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { storeToRefs } from 'pinia'
 import { useTodosStore } from '../stores/todos'
 import { analyzeProductivity } from '../services/gemini'
@@ -26,11 +27,11 @@ export function useProductivityAnalysis() {
   
   const isAnalyzing = ref(false)
   const insights = ref<ProductivityInsight | null>(null)
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const analyze = async () => {
     isAnalyzing.value = true
-    error.value = null
+    clearError()
     
     try {
       // Preparar datos de tareas
@@ -62,8 +63,7 @@ export function useProductivityAnalysis() {
       insights.value = aiAnalysis
       
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al analizar productividad'
-      console.error('Error en análisis de productividad:', err)
+      setError(err, 'No se pudo analizar tu productividad')
     } finally {
       isAnalyzing.value = false
     }
@@ -73,6 +73,7 @@ export function useProductivityAnalysis() {
     insights,
     isAnalyzing,
     error,
+    errorInfo,
     analyze
   }
 }

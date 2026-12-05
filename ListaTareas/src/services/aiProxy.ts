@@ -53,8 +53,8 @@ export async function callAIProxy<T = any>(payload: Record<string, unknown>): Pr
       )
     }
     const upstreamMessage = data?.error?.message || data?.error || response.statusText
-    // Se incluye el código en el mensaje porque el código existente detecta "429" en error.message
-    throw new AIProxyError(`[${response.status}] ${upstreamMessage}`, response.status, data)
+    // El tipo de fallo se decide con `status` (ver aiErrors.ts), no con el texto
+    throw new AIProxyError(String(upstreamMessage), response.status, data)
   }
 
   return data as T

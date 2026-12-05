@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { storeToRefs } from 'pinia'
 import { useTagsStore } from '../stores/tags'
 import { suggestTags } from '../services/gemini'
@@ -9,11 +10,11 @@ export function useSmartTags() {
   
   const isSuggesting = ref(false)
   const suggestedTags = ref<string[]>([])
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const suggest = async (taskTitle: string, taskDescription?: string) => {
     isSuggesting.value = true
-    error.value = null
+    clearError()
     suggestedTags.value = []
     
     try {
@@ -22,8 +23,7 @@ export function useSmartTags() {
       const suggestions = await suggestTags(taskTitle, taskDescription, existingTags)
       suggestedTags.value = suggestions
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al sugerir etiquetas'
-      console.error('Error sugiriendo etiquetas:', err)
+      setError(err, 'No se pudieron sugerir etiquetas')
     } finally {
       isSuggesting.value = false
     }
@@ -31,13 +31,14 @@ export function useSmartTags() {
 
   const clear = () => {
     suggestedTags.value = []
-    error.value = null
+    clearError()
   }
 
   return {
     suggestedTags,
     isSuggesting,
     error,
+    errorInfo,
     suggest,
     clear
   }

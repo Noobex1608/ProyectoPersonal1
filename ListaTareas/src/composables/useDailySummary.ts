@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { storeToRefs } from 'pinia'
 import { useTodosStore } from '../stores/todos'
 import { generateDailySummary } from '../services/gemini'
@@ -19,11 +20,11 @@ export function useDailySummary() {
   
   const isGenerating = ref(false)
   const summary = ref<DailySummary | null>(null)
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const generate = async () => {
     isGenerating.value = true
-    error.value = null
+    clearError()
     
     try {
       const today = new Date().toISOString().split('T')[0]
@@ -63,8 +64,7 @@ export function useDailySummary() {
       summary.value = result
       
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al generar resumen'
-      console.error('Error generando resumen diario:', err)
+      setError(err, 'No se pudo generar el resumen')
     } finally {
       isGenerating.value = false
     }
@@ -74,6 +74,7 @@ export function useDailySummary() {
     summary,
     isGenerating,
     error,
+    errorInfo,
     generate
   }
 }

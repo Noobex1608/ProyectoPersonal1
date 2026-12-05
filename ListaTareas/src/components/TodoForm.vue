@@ -1,14 +1,16 @@
 <template>
   <div class="todo-form-overlay" @click.self="$emit('close')">
-    <div class="todo-form">
+    <div class="todo-form" role="dialog" aria-modal="true" aria-labelledby="todo-form-title">
       <div class="form-header">
-        <h2>{{ isEditing ? 'Editar Tarea' : 'Nueva Tarea' }}</h2>
-        <button @click="$emit('close')" class="btn-close">
-          <XMarkIcon class="close-icon" />
+        <h2 id="todo-form-title">{{ isEditing ? 'Editar Tarea' : 'Nueva Tarea' }}</h2>
+        <button type="button" @click="$emit('close')" class="btn-close" aria-label="Cerrar el formulario">
+          <XMarkIcon class="close-icon" aria-hidden="true" />
         </button>
       </div>
 
       <form @submit.prevent="handleSubmit">
+        <AIErrorNotice :info="aiError" />
+
         <div class="form-group">
           <label for="title">Título *</label>
           <div class="input-with-actions">
@@ -26,6 +28,7 @@
               :disabled="isExpanding"
               class="btn-inline-action"
               title="Expandir tarea vaga con IA"
+              aria-label="Expandir la tarea con IA"
             >
               <svg v-if="!isExpanding" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -132,8 +135,8 @@
             <div class="selected-tags">
               <span v-for="tag in selectedTags" :key="tag.id" class="tag">
                 {{ tag.name }}
-                <button type="button" @click="removeTag(tag.id)">
-                  <XMarkIcon class="tag-remove-icon" />
+                <button type="button" @click="removeTag(tag.id)" :aria-label="`Quitar la etiqueta ${tag.name}`">
+                  <XMarkIcon class="tag-remove-icon" aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -184,6 +187,8 @@ import { useTagsStore } from '../stores/tags'
 import { useSmartPriority } from '../composables/useSmartPriority'
 import { useTaskExpander } from '../composables/useTaskExpander'
 import { useSmartTags } from '../composables/useSmartTags'
+import AIErrorNotice from './AIErrorNotice.vue'
+import { useEscapeKey } from '../composables/useEscapeKey'
 import type { TodoWithRelations, TodoInsert, TodoUpdate, Tag } from '../interfaces'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
@@ -202,9 +207,12 @@ const categoriesStore = useCategoriesStore()
 const tagsStore = useTagsStore()
 
 // Composables de IA
-const { suggestion: prioritySuggestion, isSuggesting, suggest: suggestPriorityAI } = useSmartPriority()
-const { expandedTask, isExpanding, expand } = useTaskExpander()
-const { suggestedTags: suggestedTagsAI, isSuggesting: isSuggestingTags, suggest: suggestTagsFromAI } = useSmartTags()
+const { suggestion: prioritySuggestion, isSuggesting, suggest: suggestPriorityAI, errorInfo: priorityError } = useSmartPriority()
+const { expandedTask, isExpanding, expand, errorInfo: expandError } = useTaskExpander()
+const { suggestedTags: suggestedTagsAI, isSuggesting: isSuggestingTags, suggest: suggestTagsFromAI, errorInfo: tagsError } = useSmartTags()
+
+// Antes un fallo de estos botones de IA no se veía: ahora se avisa arriba del formulario
+const aiError = computed(() => expandError.value ?? priorityError.value ?? tagsError.value)
 
 // Usar el loading del store de todos para sincronización global
 import { useTodosStore } from '../stores/todos'
@@ -240,7 +248,11 @@ function formatDateForInput(isoDate: string | null): string | null {
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
+// Escape cierra el formulario; al abrirlo, el foco va al título
+useEscapeKey(() => emit('close'))
+
 onMounted(() => {
+  document.getElementById('title')?.focus()
   // Cargar categorías y tags en paralelo sin bloquear
   if (categoriesStore.categories.length === 0) {
     categoriesStore.fetchCategories()
@@ -494,6 +506,7 @@ form {
 .form-group select:focus {
   outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-wash);
 }
 
 .form-row {
@@ -553,6 +566,12 @@ form {
 
 .tags-input input:focus {
   outline: none;
+}
+
+/* El campo de etiquetas no tiene borde propio: el foco se marca en su contenedor */
+.tags-input:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-wash);
 }
 
 .form-actions {

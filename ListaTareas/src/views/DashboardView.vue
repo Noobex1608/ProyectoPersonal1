@@ -11,6 +11,8 @@
         </p>
       </div>
 
+      <WeeklySummaryCard :summary="weekly" :loading="weeklyLoading" />
+
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-icon">
@@ -161,6 +163,10 @@ import { useToast } from '../composables/useToast'
 import NavBar from '../components/NavBar.vue'
 import TodoItem from '../components/TodoItem.vue'
 import TodoForm from '../components/TodoForm.vue'
+import WeeklySummaryCard from '../components/WeeklySummaryCard.vue'
+import { useExpensesStore } from '../stores/expenses'
+import { getPeriod } from '../utils/expenseStats'
+import { buildWeeklySummary } from '../utils/weeklySummary'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'
 import { 
   ClipboardDocumentListIcon,
@@ -174,6 +180,7 @@ import {
 
 const authStore = useAuthStore()
 const todosStore = useTodosStore()
+const expensesStore = useExpensesStore()
 const { success, error } = useToast()
 
 const loading = ref(false)
@@ -314,13 +321,32 @@ const emptyMessage = computed(() => {
   }
 })
 
+// «Tu semana»: tareas y gastos juntos, como el resumen del domingo del bot
+const weeklyLoading = ref(true)
+const weekly = computed(() =>
+  buildWeeklySummary({
+    todos: todosStore.todos,
+    expenses: expensesStore.expenses,
+    budget: expensesStore.weeklyBudget,
+    now: new Date()
+  })
+)
+
+async function loadWeekExpenses() {
+  // Esta semana y la anterior, para comparar a estas alturas
+  const period = getPeriod('week', 0, new Date())
+  await expensesStore.fetchRange(period.previousStart, period.end)
+}
+
 onMounted(async () => {
   // Con tareas ya cargadas se pintan al instante y se actualizan en segundo plano
   loading.value = todosStore.todos.length === 0
+  weeklyLoading.value = loading.value
   try {
-    await todosStore.fetchTodos()
+    await Promise.all([todosStore.fetchTodos(), loadWeekExpenses()])
   } finally {
     loading.value = false
+    weeklyLoading.value = false
   }
 })
 

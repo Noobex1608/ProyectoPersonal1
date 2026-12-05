@@ -45,8 +45,8 @@ async function generateJSON(prompt: string, errorMessage: string): Promise<any> 
 
 /**
  * Ejecuta una llamada y unifica el manejo de errores: el límite diario se
- * propaga tal cual (su mensaje es para el usuario) y el resto se registra y
- * se reemplaza por un mensaje legible.
+ * propaga tal cual y el resto se registra y se reemplaza por un mensaje
+ * legible, conservando el original en `cause` para poder leer su `status`.
  */
 async function guarded<T>(task: () => Promise<T>, logLabel: string, userMessage: string): Promise<T> {
   try {
@@ -54,7 +54,7 @@ async function guarded<T>(task: () => Promise<T>, logLabel: string, userMessage:
   } catch (error) {
     if (error instanceof AIDailyLimitError) throw error
     console.error(`${logLabel}:`, error)
-    throw new Error(userMessage)
+    throw Object.assign(new Error(userMessage), { cause: error })
   }
 }
 
@@ -137,34 +137,12 @@ export async function generateEmbedding(text: string): Promise<number[]> {
  * El usuario puede hacer preguntas concretas después con `answerQuestionWithRAG`.
  */
 export async function analyzePDFWithRAG(chunks: string[], fileName: string): Promise<any> {
-  try {
-    const sampleText = chunks.slice(0, 5).join('\n\n')
-    return await generateJSON(
-      pdfAnalysisPrompt(fileName, chunks.length, sampleText),
-      'No se pudo analizar el PDF correctamente',
-    )
-  } catch (error: any) {
-    if (error instanceof AIDailyLimitError) throw error
-    console.error('Error analizando PDF con RAG:', error)
-
-    // Cuota de la propia API de Gemini (no la diaria de Apunta)
-    if (error?.message?.includes('429') || error?.message?.includes('quota')) {
-      const retryMatch = error.message.match(/(\d+)(?:\.\d+)?s/)
-      const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : 60
-      throw new Error(
-        `⚠️ Has excedido tu cuota de la API de Gemini.\n\n` +
-        `🕒 Espera ${retrySeconds} segundos e inténtalo de nuevo.\n\n` +
-        `💡 Consejos:\n` +
-        `• Evita analizar muchos PDFs seguidos\n` +
-        `• Considera actualizar a un plan de pago para mayor cuota`
-      )
-    }
-
-    throw new Error(
-      'No se pudo analizar el contenido del PDF. ' +
-      'Verifica que el archivo no esté dañado y contenga texto legible.'
-    )
-  }
+  const sampleText = chunks.slice(0, 5).join('\n\n')
+  return guarded(
+    () => generateJSON(pdfAnalysisPrompt(fileName, chunks.length, sampleText), 'No se pudo analizar el PDF correctamente'),
+    'Error analizando PDF con RAG',
+    'No se pudo analizar el contenido del PDF. Verifica que el archivo no esté dañado y contenga texto legible.',
+  )
 }
 
 /** Responde una pregunta usando solo los fragmentos relevantes del PDF. */

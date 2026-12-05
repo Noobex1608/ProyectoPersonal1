@@ -22,6 +22,7 @@ import {
   generateEmbedding
 } from '@/services/gemini'
 import { AIDailyLimitError } from '@/services/aiProxy'
+import { classifyAIError, type AIErrorInfo } from '@/services/aiErrors'
 import { withFallback } from '@/services/aiFallback'
 import { splitTextIntoChunks } from '@/utils/text'
 import { supabase } from '@/lib/supabase'
@@ -114,10 +115,11 @@ export function useStudyMode() {
   const loadingExam = ref(false)
   const loadingResources = ref(false)
   const loadingMindMap = ref(false)
-  const errorFreeStudy = ref<string | null>(null)
-  const errorPDF = ref<string | null>(null)
-  const errorExam = ref<string | null>(null)
-  const errorMindMap = ref<string | null>(null)
+  // Errores clasificados (límite diario, saturación, sin conexión…) para AIErrorNotice
+  const errorFreeStudy = ref<AIErrorInfo | null>(null)
+  const errorPDF = ref<AIErrorInfo | null>(null)
+  const errorExam = ref<AIErrorInfo | null>(null)
+  const errorMindMap = ref<AIErrorInfo | null>(null)
 
   // Contenidos
   const freeStudyContent = ref<FreeStudyContent | null>(null)
@@ -157,7 +159,7 @@ export function useStudyMode() {
       freeStudyContent.value = result
     } catch (groqError) {
       if (groqError instanceof AIDailyLimitError) {
-        errorFreeStudy.value = groqError.message
+        errorFreeStudy.value = classifyAIError(groqError, 'No se pudo generar la explicación')
         return
       }
       // Si falla Groq, usar Gemini como respaldo
@@ -170,9 +172,7 @@ export function useStudyMode() {
       try {
         freeStudyContent.value = await studyTopicWithGemini(topic)
       } catch (geminiError) {
-        errorFreeStudy.value = geminiError instanceof Error 
-          ? geminiError.message 
-          : 'Error al estudiar el tema'
+        errorFreeStudy.value = classifyAIError(geminiError, 'No se pudo generar la explicación')
         console.error('❌ Error con ambos servicios:', geminiError)
       }
     } finally {
@@ -359,7 +359,7 @@ export function useStudyMode() {
       
       logger.debug('✨ Análisis RAG completado exitosamente')
     } catch (err) {
-      errorPDF.value = err instanceof Error ? err.message : 'Error al analizar el PDF'
+      errorPDF.value = classifyAIError(err, 'No se pudo analizar el PDF')
       console.error('❌ Error analizando PDF:', err)
     } finally {
       loadingPDF.value = false
@@ -445,7 +445,7 @@ export function useStudyMode() {
         }
       }
     } catch (err) {
-      errorExam.value = err instanceof Error ? err.message : 'Error al generar el examen'
+      errorExam.value = classifyAIError(err, 'No se pudo generar el examen')
       console.error('Error generando examen con ambos servicios:', err)
     } finally {
       loadingExam.value = false
@@ -848,9 +848,7 @@ export function useStudyMode() {
       currentMindMap.value = await generateMindMapWithGroq(topic, 'medium')
       mindMapService.value = 'groq'
     } catch (error) {
-      errorMindMap.value = error instanceof Error 
-        ? error.message 
-        : 'No se pudo generar el mapa mental'
+      errorMindMap.value = classifyAIError(error, 'No se pudo generar el mapa mental')
       console.error('❌ Error generando el mapa mental:', error)
     } finally {
       loadingMindMap.value = false
@@ -875,9 +873,7 @@ export function useStudyMode() {
       currentMindMap.value = await generateMindMapWithGroq(topic, 'detailed')
       mindMapService.value = 'groq'
     } catch (error) {
-      errorMindMap.value = error instanceof Error 
-        ? error.message 
-        : 'No se pudo generar el mapa mental'
+      errorMindMap.value = classifyAIError(error, 'No se pudo generar el mapa mental')
       console.error('❌ Error generando el mapa mental:', error)
     } finally {
       loadingMindMap.value = false

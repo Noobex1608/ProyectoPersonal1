@@ -17,10 +17,7 @@
       </button>
     </form>
 
-    <div v-if="error" class="notice notice-error" role="alert">
-      <ExclamationCircleIcon class="notice-icon" />
-      <p>No se pudo generar la explicación. {{ error }} Inténtalo de nuevo en un momento.</p>
-    </div>
+    <AIErrorNotice :info="error" retry @retry="emit('submit')" />
 
     <div v-if="loading" class="skeleton" aria-hidden="true">
       <span></span><span></span><span></span><span class="short"></span>
@@ -66,12 +63,9 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ClipboardDocumentCheckIcon,
-  ExclamationCircleIcon,
-  MapIcon,
-  SparklesIcon
-} from '@heroicons/vue/24/outline'
+import { ClipboardDocumentCheckIcon, MapIcon, SparklesIcon } from '@heroicons/vue/24/outline'
+import AIErrorNotice from '@/components/AIErrorNotice.vue'
+import type { AIErrorInfo } from '@/services/aiErrors'
 import { markdownToSafeHtml } from '@/utils/markdown'
 import type { FreeStudyContent } from '@/composables/useStudyMode'
 
@@ -80,7 +74,7 @@ defineProps<{
   content: FreeStudyContent | null
   title: string
   loading: boolean
-  error: string | null
+  error: AIErrorInfo | null
   examBusy: boolean
   mapBusy: boolean
 }>()

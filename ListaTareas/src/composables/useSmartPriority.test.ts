@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const suggestPriority = vi.fn()
 vi.mock('../services/gemini', () => ({ suggestPriority }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
+const { AIDailyLimitError } = await import('../services/aiProxy')
 
 const { useSmartPriority } = await import('./useSmartPriority')
 
@@ -28,13 +31,14 @@ describe('useSmartPriority', () => {
     expect(suggestPriority).toHaveBeenCalledWith('Examen de cálculo', '2027-03-11', undefined)
   })
 
-  it('muestra el mensaje del error, p. ej. el del límite diario', async () => {
-    suggestPriority.mockRejectedValue(new Error('Llegaste al límite diario de uso de IA.'))
-    const { suggest, isSuggesting, suggestion, error } = useSmartPriority()
+  it('clasifica el error, p. ej. el límite diario', async () => {
+    suggestPriority.mockRejectedValue(new AIDailyLimitError('Llegaste al límite diario de uso de IA.', {}))
+    const { suggest, isSuggesting, suggestion, error, errorInfo } = useSmartPriority()
 
     await suggest('Tarea')
 
-    expect(error.value).toBe('Llegaste al límite diario de uso de IA.')
+    expect(errorInfo.value?.kind).toBe('limit')
+    expect(error.value).toContain('Llegaste al límite diario de IA')
     expect(suggestion.value).toBeNull()
     expect(isSuggesting.value).toBe(false)
   })
@@ -43,7 +47,7 @@ describe('useSmartPriority', () => {
     suggestPriority.mockRejectedValue('fallo raro')
     const { suggest, clear, error, suggestion } = useSmartPriority()
     await suggest('Tarea')
-    expect(error.value).toBe('Error al sugerir prioridad')
+    expect(error.value).toBe('No se pudo sugerir la prioridad. Inténtalo de nuevo en un momento.')
 
     clear()
     expect(error.value).toBeNull()

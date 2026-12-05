@@ -60,11 +60,11 @@
             <p>El tutor está preparando la explicación...</p>
           </div>
 
-          <div v-else-if="error" class="error-state">
-            <ExclamationTriangleIcon class="error-icon" />
-            <h3>Error al obtener explicación</h3>
-            <p>{{ error }}</p>
-            <button @click="requestExplanation" class="retry-button">
+          <div v-else-if="errorInfo" class="error-state" :class="`is-${errorInfo.kind}`" role="alert">
+            <ExclamationTriangleIcon class="error-icon" aria-hidden="true" />
+            <h3>{{ errorInfo.title }}</h3>
+            <p>{{ errorInfo.message }}</p>
+            <button v-if="errorInfo.retryable" type="button" @click="requestExplanation" class="retry-button">
               <ArrowPathIcon class="icon" />
               Intentar de nuevo
             </button>
@@ -142,7 +142,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const todosStore = useTodosStore();
-const { explainConcept, loading, error } = useAITutor();
+const { explainConcept, loading, errorInfo } = useAITutor();
 const { success: showSuccess, error: showError } = useToast();
 
 const taskId = ref('');
@@ -321,6 +321,7 @@ function goBack() {
 .task-select:focus {
   outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-wash);
 }
 
 /* Main Content */
@@ -443,6 +444,12 @@ function goBack() {
   width: 64px;
   height: 64px;
   color: var(--color-error);
+}
+
+/* Límite diario o servicio saturado: no es un fallo de la app, se avisa en ámbar */
+.error-state.is-limit .error-icon,
+.error-state.is-busy .error-icon {
+  color: var(--color-amber);
 }
 
 .error-state h3 {

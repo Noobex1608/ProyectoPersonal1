@@ -11,12 +11,7 @@
       </button>
     </div>
 
-    <div v-if="error" class="error-message">
-      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-      {{ error }}
-    </div>
+    <AIErrorNotice :info="errorInfo" />
 
     <div v-if="conflicts.length > 0" class="conflicts-list">
       <div class="conflicts-header">
@@ -84,8 +79,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useTimeConflictDetector } from '../composables/useTimeConflictDetector'
+import AIErrorNotice from './AIErrorNotice.vue'
 
-const { conflicts, isDetecting, error, detect } = useTimeConflictDetector()
+const { conflicts, isDetecting, errorInfo, detect } = useTimeConflictDetector()
 const hasRun = ref(false)
 
 const detectConflicts = async () => {
@@ -178,23 +174,7 @@ const getPriorityLabel = (priority: string) => {
   to { transform: rotate(360deg); }
 }
 
-.error-message {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1rem;
-  background: var(--color-error-wash);
-  border: 1px solid var(--color-error-tint);
-  border-radius: 8px;
-  color: var(--color-error-deep);
-  margin-bottom: 1.5rem;
-}
 
-.error-message svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
 
 .conflicts-list {
   width: 100%;

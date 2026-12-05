@@ -1,11 +1,84 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
+
+// Lo último que viste sigue ahí sin conexión. auth.ts la borra al cerrar sesión.
+const SUPABASE_DATA_CACHE = 'supabase-data'
+
+// Trozos grandes del modo Estudio que no hace falta descargar al instalar
+const HEAVY_CHUNKS = [
+  '**/pdf*',
+  '**/cytoscape*',
+  '**/katex*',
+  '**/treemap*',
+  '**/*Diagram*',
+  '**/*diagram*',
+  '**/cose-bilkent*',
+  '**/mermaid*',
+  '**/StudyModeView*'
+]
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    VitePWA({
+      // El service worker nuevo se activa solo; no hay nada que confirmar
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Apunta',
+        short_name: 'Apunta',
+        description: 'Tareas, estudio y gastos de la universidad en un solo sitio.',
+        lang: 'es',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#ffffff',
+        theme_color: '#F06543',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
+      },
+      workbox: {
+        // Se precachea la app; las librerías pesadas que solo usa Estudio (pdf.js,
+        // Mermaid, KaTeX) se guardan la primera vez que se abren, con la regla de abajo
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globIgnores: HEAVY_CHUNKS,
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            // Los assets llevan hash en el nombre: si ya está guardado, no cambia
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lazy-assets',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
+            // Solo lecturas de la API REST; auth, funciones y escrituras van siempre a la red
+            urlPattern: ({ url, request }) =>
+              url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/') && request.method === 'GET',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: SUPABASE_DATA_CACHE,
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 200, maxAgeSeconds: 7 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] }
+            }
+          }
+        ]
+      }
+    })
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

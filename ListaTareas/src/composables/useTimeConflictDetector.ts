@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useAIError } from './useAIError'
 import { storeToRefs } from 'pinia'
 import { useTodosStore } from '../stores/todos'
 import { detectTimeConflicts } from '../services/gemini'
@@ -21,11 +22,11 @@ export function useTimeConflictDetector() {
   
   const isDetecting = ref(false)
   const conflicts = ref<TimeConflict[]>([])
-  const error = ref<string | null>(null)
+  const { error, errorInfo, setError, clearError } = useAIError()
 
   const detect = async () => {
     isDetecting.value = true
-    error.value = null
+    clearError()
     conflicts.value = []
     
     try {
@@ -38,8 +39,7 @@ export function useTimeConflictDetector() {
       }
       
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Error al detectar conflictos'
-      console.error('Error detectando conflictos:', err)
+      setError(err, 'No se pudieron revisar los conflictos')
     } finally {
       isDetecting.value = false
     }
@@ -49,6 +49,7 @@ export function useTimeConflictDetector() {
     conflicts,
     isDetecting,
     error,
+    errorInfo,
     detect
   }
 }
