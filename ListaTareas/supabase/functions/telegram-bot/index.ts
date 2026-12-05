@@ -13,6 +13,8 @@
  * - Responder a la tarjeta de una tarea («pásala al viernes y ponla urgente») la corrige.
  * - Un PDF se guarda como apunte (Storage study-pdfs + study_sessions); sus fechas se
  *   apuntan como tareas. Después se le puede preguntar y /quiz genera encuestas de repaso.
+ * - «Gasté 4,50 en almuerzo» apunta un gasto (tabla expenses); /gastos y «¿cuánto llevo
+ *   esta semana?» resumen lo gastado por categoría.
  *
  * Telegram reenvía la misma actualización mientras el webhook no responda 200,
  * así que esta función SIEMPRE responde 200 a una petición autenticada: los
@@ -51,6 +53,20 @@ const MAX_GEMINI_INLINE_BYTES = 14 * 1024 * 1024
 const MAX_NOTES_PER_ANSWER = 3
 const QUIZ_QUESTIONS = 5
 const STUDY_BUCKET = 'study-pdfs'
+const CURRENCY_SYMBOL = '$'
+const MAX_EXPENSES_PER_MESSAGE = 10
+
+// Categorías fijas de gastos (las mismas que acepta la tabla expenses)
+type ExpenseCategory = 'comida' | 'transporte' | 'universidad' | 'compras' | 'ocio' | 'otros'
+const EXPENSE_CATEGORIES: ExpenseCategory[] = ['comida', 'transporte', 'universidad', 'compras', 'ocio', 'otros']
+const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, { emoji: string; name: string }> = {
+  comida: { emoji: '🍽️', name: 'Comida' },
+  transporte: { emoji: '🚌', name: 'Transporte' },
+  universidad: { emoji: '🎓', name: 'Universidad' },
+  compras: { emoji: '🛍️', name: 'Compras' },
+  ocio: { emoji: '🎮', name: 'Ocio' },
+  otros: { emoji: '📦', name: 'Otros' }
+}
 
 // En Supabase la función puede seguir trabajando después de responder a Telegram
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void }
@@ -139,8 +155,24 @@ interface ExtractedQuestion {
   label: string | null
 }
 
+interface ExtractedExpense {
+  amount: number
+  category: ExpenseCategory
+  description: string | null
+  day: string | null
+}
+
+interface SpendingQuestion {
+  from: string | null
+  to: string | null
+  category: ExpenseCategory | null
+  label: string | null
+}
+
 type Extraction =
   | { intent: 'tasks'; tasks: ExtractedTask[] }
+  | { intent: 'expenses'; expenses: ExtractedExpense[] }
+  | { intent: 'spending'; spending: SpendingQuestion }
   | { intent: 'question'; question: ExtractedQuestion }
   | { intent: 'study'; study: { query: string; document_id: string | null } }
   | { intent: 'other' }
@@ -185,6 +217,7 @@ async function setupBot() {
       commands: [
         { command: 'hoy', description: 'Lo que vence hoy y lo atrasado' },
         { command: 'semana', description: 'Lo que vence en los próximos 7 días' },
+        { command: 'gastos', description: 'Lo que llevas gastado esta semana' },
         { command: 'apuntes', description: 'Tus PDFs guardados' },
         { command: 'quiz', description: 'Repasar con preguntas tipo test' },
         { command: 'help', description: 'Cómo usar el bot' },
@@ -296,6 +329,11 @@ async function handleMessage(message: TelegramMessage) {
       '• «¿Qué tengo el jueves?»',
       '• «¿Cuánto me queda de Cálculo?»',
       '',
+      '<b>Gastos</b>',
+      '• «Gasté 4,50 en almuerzo» o «ayer 12 de taxi y 3 de copias»',
+      '• «¿Cuánto llevo esta semana?» o «¿cuánto gasté en comida este mes?»',
+      '/gastos: lo de esta semana por categoría · <code>/gastos mes</code>',
+      '',
       '<b>Estudiar</b>',
       '📄 Mándame un PDF y lo guardo en tus apuntes; si trae fechas, las apunto.',
       '• «¿Qué es una derivada según mis apuntes?»',
@@ -335,6 +373,12 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (command === '/gastos') {
+    const scope = /mes/i.test(text) ? 'mes' : 'semana'
+    await sendTelegramMessage(chatId, await renderWeeklySpending(profileId, scope))
+    return
+  }
+
   if (command === '/apuntes') {
     await listNotes(chatId, profileId)
     return
@@ -365,6 +409,13 @@ async function handleMessage(message: TelegramMessage) {
   const cardId = cardTaskFrom(message.reply_to_message)
   if (cardId && text) {
     await applyNaturalEdit(chatId, profileId, cardId, text)
+    return
+  }
+
+  // Respuesta a la tarjeta de un gasto: «eran 5,20», «es de transporte»
+  const expenseId = cardExpenseFrom(message.reply_to_message)
+  if (expenseId && text) {
+    await applyExpenseEdit(chatId, profileId, expenseId, text)
     return
   }
 
@@ -433,11 +484,21 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (extraction.intent === 'expenses') {
+    await replyWithExpenses(chatId, progressId, profileId, extraction.expenses)
+    return
+  }
+
+  if (extraction.intent === 'spending') {
+    await editOrSend(chatId, progressId, await renderSpending(profileId, extraction.spending))
+    return
+  }
+
   if (extraction.intent === 'other' || extraction.tasks.length === 0) {
     await editOrSend(chatId, progressId, photo
       ? '🤔 No encontré tareas ni fechas de entrega en la foto. Prueba con una imagen más nítida o escríbeme la tarea.'
       : [
-          '🤔 No parece una tarea, así que no he creado nada.',
+          '🤔 No parece una tarea ni un gasto, así que no he apuntado nada.',
           '',
           'Prueba con «Entregar el informe de física el viernes», pregúntame «¿qué tengo el jueves?» o usa /hoy.'
         ].join('\n'))
@@ -541,6 +602,11 @@ async function handleCallback(query: TelegramCallbackQuery) {
       await answerCallback(query.id, '🧠 Preparando el quiz…')
       await runQuiz(chatId, profileId, { topic: null, document_id: args[0] ?? null })
       return
+    }
+
+    // Botones de gastos: xc, xs, xb, xr, xo, xu
+    if (action.startsWith('x')) {
+      return await handleExpenseCallback(query, action, args, chatId, messageId, profileId)
     }
 
     const id = args[0]
@@ -972,6 +1038,33 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
     ? `
 - intent "study" si pregunta por el CONTENIDO de lo que estudia: "¿qué es una derivada?", "explícame el tema 3", "resúmeme el PDF de historia". Las preguntas sobre sus tareas o fechas son "question".`
     : ''
+  const today = localDay(new Date())
+  const expenseBlock = allowQuestions
+    ? `\n\nDías pasados (para gastos y preguntas de gasto; la semana empieza el lunes ${weekStart(today)}, el mes el ${today.slice(0, 7)}-01):\n${pastDaysCalendar(14)}`
+    : ''
+  const expenseShape = allowQuestions
+    ? `,
+  "expenses": [
+    {
+      "amount": número (4,50 → 4.5),
+      "category": "${EXPENSE_CATEGORIES.join(' | ')}",
+      "description": "en qué, corto, sin el importe (p. ej. «almuerzo», «taxi a la universidad»)",
+      "date": "YYYY-MM-DD de los días pasados si dice cuándo, o null si fue hoy"
+    }
+  ],
+  "spending": {
+    "from": "YYYY-MM-DD o null",
+    "to": "YYYY-MM-DD o null",
+    "category": "${EXPENSE_CATEGORIES.join(' | ')} o null",
+    "label": "resumen corto, p. ej. «Esta semana» o «Comida este mes»"
+  }`
+    : ''
+  const expenseRule = allowQuestions
+    ? `
+- intent "expenses" si cuenta un dinero que YA gastó o pagó, con su importe: "gasté 4,50 en almuerzo", "12 de taxi", "pagué 30 de la matrícula". Un gasto por cada importe, máximo ${MAX_EXPENSES_PER_MESSAGE}. Algo que tiene que pagar en el futuro ("pagar la matrícula el viernes") es una tarea.
+- Categorías de gasto: comida (comidas, cafés, supermercado), transporte (bus, taxi, gasolina), universidad (matrícula, copias, libros, materiales), compras (ropa, tecnología, cosas para casa), ocio (salidas, cine, juegos, suscripciones), otros.
+- intent "spending" si pregunta cuánto ha gastado: "¿cuánto llevo esta semana?" (from = lunes de esta semana, to = hoy), "¿cuánto gasté en comida este mes?" (category, from = día 1 del mes), "¿cuánto gasté ayer?" (from = to = ayer).`
+    : ''
   const questionShape = allowQuestions
     ? `,
   "question": {
@@ -991,13 +1084,13 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
 ${nextDaysCalendar(21)}
 
 Categorías del estudiante:
-${categoryList}${studyBlock}
+${categoryList}${studyBlock}${expenseBlock}
 
 ${sourceBlock}
 
 Devuelve este JSON:
 {
-  "intent": "tasks"${allowQuestions ? ' | "question"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
+  "intent": "tasks"${allowQuestions ? ' | "question" | "expenses" | "spending"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
   "tasks": [
     {
       "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
@@ -1006,11 +1099,11 @@ Devuelve este JSON:
       "priority": "low | medium | high | urgent",
       "category": "nombre EXACTO de una categoría de la lista si encaja claramente, o null"
     }
-  ]${questionShape}${studyShape}
+  ]${questionShape}${studyShape}${expenseShape}
 }
 
 Reglas:
-- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}
+- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}${expenseRule}
 - intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
 - Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
 - Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
@@ -1119,6 +1212,38 @@ function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryR
     typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'null' ? value.trim() : null
 
   if (raw.intent === 'other') return { intent: 'other' }
+
+  if (raw.intent === 'expenses' && allowQuestions && Array.isArray(raw.expenses)) {
+    const expenses: ExtractedExpense[] = []
+    for (const item of raw.expenses.slice(0, MAX_EXPENSES_PER_MESSAGE)) {
+      if (!item || typeof item !== 'object') continue
+      const e = item as Record<string, unknown>
+      const amount = parseAmount(e.amount)
+      if (amount === null) continue
+      const description = text(e.description)
+      expenses.push({
+        amount,
+        category: EXPENSE_CATEGORIES.includes(e.category as ExpenseCategory) ? (e.category as ExpenseCategory) : 'otros',
+        description: description ? truncate(description, 80) : null,
+        day: day(e.date)
+      })
+    }
+    if (expenses.length) return { intent: 'expenses', expenses }
+  }
+
+  if (raw.intent === 'spending' && allowQuestions) {
+    const q = (raw.spending && typeof raw.spending === 'object' ? raw.spending : {}) as Record<string, unknown>
+    const label = text(q.label)
+    return {
+      intent: 'spending',
+      spending: {
+        from: day(q.from),
+        to: day(q.to),
+        category: EXPENSE_CATEGORIES.includes(q.category as ExpenseCategory) ? (q.category as ExpenseCategory) : null,
+        label: label ? truncate(label, 60) : null
+      }
+    }
+  }
 
   if (raw.intent === 'study' && allowQuestions && documents.length) {
     const st = (raw.study && typeof raw.study === 'object' ? raw.study : {}) as Record<string, unknown>
@@ -1789,4 +1914,392 @@ async function groqJson(messages: { role: string; content: string }[], maxTokens
     }
   }
   return null
+}
+
+// ── Gastos ───────────────────────────────────────────────────────────────
+
+interface ExpenseRow {
+  id: string
+  user_id: string
+  amount: number | string
+  category: ExpenseCategory
+  description: string | null
+  spent_at: string
+}
+
+const EXPENSE_SELECT = 'id, user_id, amount, category, description, spent_at'
+
+function money(amount: number | string): string {
+  return `${CURRENCY_SYMBOL}${Number(amount).toFixed(2)}`
+}
+
+function expenseLabel(category: ExpenseCategory): string {
+  return `${EXPENSE_CATEGORY_LABEL[category].emoji} ${EXPENSE_CATEGORY_LABEL[category].name}`
+}
+
+// Lunes de la semana del día dado (la semana va de lunes a domingo)
+function weekStart(day: string): string {
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay()
+  return addDays(day, -((weekday + 6) % 7))
+}
+
+// Un gasto de hoy guarda la hora real; uno de otro día, el mediodía local de ese día
+function spentAtIso(day: string | null): string {
+  const today = localDay(new Date())
+  if (!day || day >= today) return new Date().toISOString()
+  return new Date(Date.parse(startOfLocalDayIso(day)) + 12 * 3600000).toISOString()
+}
+
+async function createExpenses(profileId: string, expenses: ExtractedExpense[]): Promise<ExpenseRow[]> {
+  const { data, error } = await supabase
+    .from('expenses')
+    .insert(expenses.map(e => ({
+      user_id: profileId,
+      amount: e.amount,
+      category: e.category,
+      description: e.description,
+      spent_at: spentAtIso(e.day),
+      source: 'telegram'
+    })))
+    .select(EXPENSE_SELECT)
+  if (error) {
+    console.error('Error guardando gastos:', error)
+    return []
+  }
+  const rows = (data ?? []) as ExpenseRow[]
+  const order = (row: ExpenseRow) => expenses.findIndex(e => e.description === row.description && e.amount === Number(row.amount))
+  return [...rows].sort((a, b) => order(a) - order(b))
+}
+
+async function loadOwnedExpense(id: string | undefined, profileId: string): Promise<ExpenseRow | null> {
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null
+  const { data } = await supabase
+    .from('expenses')
+    .select(EXPENSE_SELECT)
+    .eq('id', id)
+    .eq('user_id', profileId)
+    .maybeSingle()
+  return (data as ExpenseRow | null) ?? null
+}
+
+async function updateExpense(id: string, changes: Partial<Pick<ExpenseRow, 'amount' | 'category' | 'description' | 'spent_at'>>): Promise<ExpenseRow> {
+  const { data, error } = await supabase
+    .from('expenses')
+    .update(changes)
+    .eq('id', id)
+    .select(EXPENSE_SELECT)
+    .single()
+  if (error || !data) throw error ?? new Error('El gasto no se actualizó')
+  return data as ExpenseRow
+}
+
+async function sumExpenses(profileId: string, fromDay: string, toDay: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('amount')
+    .eq('user_id', profileId)
+    .gte('spent_at', startOfLocalDayIso(fromDay))
+    .lte('spent_at', endOfLocalDayIso(toDay))
+  if (error) throw error
+  return (data ?? []).reduce((total, row) => total + Number(row.amount), 0)
+}
+
+async function weekTotalLine(profileId: string): Promise<string> {
+  const today = localDay(new Date())
+  const total = await sumExpenses(profileId, weekStart(today), today)
+  return `Esta semana llevas <b>${money(total)}</b>.`
+}
+
+function expenseCardText(expense: ExpenseRow, state: 'created' | 'open' | 'updated' | 'pick-category', weekLine?: string): string {
+  const heading = {
+    created: '💸 <b>Gasto apuntado</b>',
+    open: '💸 <b>Gasto</b>',
+    updated: '✏️ <b>Gasto actualizado</b>',
+    'pick-category': '🏷️ <b>¿En qué categoría va?</b>'
+  }[state]
+  const day = localDay(new Date(expense.spent_at))
+  const lines = [heading, '', `💵 ${money(expense.amount)}`]
+  if (expense.description) lines.push(`📝 ${escapeHtml(expense.description)}`)
+  lines.push(`🏷️ ${expenseLabel(expense.category)}`)
+  if (day !== localDay(new Date())) lines.push(`📅 ${capitalize(formatDay(day))}`)
+  if (weekLine) lines.push('', weekLine)
+  if (state === 'created') lines.push('', '¿Algo no cuadra? Corrígelo con los botones o respondiendo a este mensaje.')
+  return lines.join('\n')
+}
+
+function expenseKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
+  return {
+    inline_keyboard: [
+      [
+        { text: '🏷️ Categoría', callback_data: `xc:${id}` },
+        { text: '↩️ Deshacer', callback_data: `xr:${id}` }
+      ]
+    ]
+  }
+}
+
+function expenseCategoryKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
+  const buttons = EXPENSE_CATEGORIES.map(c => ({ text: expenseLabel(c), callback_data: `xs:${id}:${c}` }))
+  return {
+    inline_keyboard: [
+      buttons.slice(0, 2),
+      buttons.slice(2, 4),
+      buttons.slice(4, 6),
+      [{ text: '← Volver', callback_data: `xb:${id}` }]
+    ]
+  }
+}
+
+function expenseBatchText(expenses: ExpenseRow[], weekLine: string): string {
+  const total = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
+  const lines = [`💸 <b>He apuntado ${expenses.length} gastos · ${money(total)}</b>`, '']
+  expenses.forEach((e, index) => {
+    const parts = [money(e.amount)]
+    if (e.description) parts.push(escapeHtml(truncate(e.description, 60)))
+    parts.push(expenseLabel(e.category))
+    lines.push(`${index + 1}. ${parts.join(' · ')}`)
+  })
+  lines.push('', weekLine, '', 'Pulsa un número para corregir ese gasto.')
+  return lines.join('\n')
+}
+
+function expenseBatchKeyboard(expenses: ExpenseRow[]): { inline_keyboard: InlineKeyboard } {
+  const buttons = expenses.map((e, index) => ({ text: `✏️ ${index + 1}`, callback_data: `xo:${e.id}` }))
+  const rows: InlineKeyboard = []
+  for (let i = 0; i < buttons.length; i += 5) rows.push(buttons.slice(i, i + 5))
+  rows.push([{ text: '↩️ Deshacer todos', callback_data: 'xu' }])
+  return { inline_keyboard: rows }
+}
+
+async function replyWithExpenses(chatId: number, progressId: number | null, profileId: string, extracted: ExtractedExpense[]) {
+  const created = await createExpenses(profileId, extracted)
+  if (!created.length) {
+    await editOrSend(chatId, progressId, '😕 No pude guardar el gasto. Inténtalo de nuevo en un momento.')
+    return
+  }
+  const weekLine = await weekTotalLine(profileId)
+  if (created.length === 1) {
+    await editOrSend(chatId, progressId, expenseCardText(created[0], 'created', weekLine), expenseKeyboard(created[0].id))
+  } else {
+    await editOrSend(chatId, progressId, expenseBatchText(created, weekLine), expenseBatchKeyboard(created))
+  }
+}
+
+async function handleExpenseCallback(
+  query: TelegramCallbackQuery,
+  action: string,
+  args: string[],
+  chatId: number,
+  messageId: number,
+  profileId: string
+) {
+  // Deshacer un lote de gastos: los IDs salen de los botones del mensaje
+  if (action === 'xu') {
+    const ids = idsFromKeyboard(query.message!, 'xo')
+    if (ids.length) {
+      const { error } = await supabase.from('expenses').delete().in('id', ids).eq('user_id', profileId)
+      if (error) throw error
+    }
+    await editMessage(chatId, messageId, `🗑️ He eliminado ${ids.length === 1 ? 'el gasto' : `los ${ids.length} gastos`}.`)
+    return await answerCallback(query.id, 'Gastos eliminados')
+  }
+
+  const id = args[0]
+  const expense = await loadOwnedExpense(id, profileId)
+  if (!expense) {
+    await editMessage(chatId, messageId, '🗑️ Este gasto ya no existe.')
+    return await answerCallback(query.id)
+  }
+
+  switch (action) {
+    case 'xo': // abrir un gasto de un lote
+      await sendTelegramMessage(chatId, expenseCardText(expense, 'open'), expenseKeyboard(id))
+      return await answerCallback(query.id)
+
+    case 'xc': // elegir categoría
+      await editMessage(chatId, messageId, expenseCardText(expense, 'pick-category'), expenseCategoryKeyboard(id))
+      return await answerCallback(query.id)
+
+    case 'xs': { // poner categoría: xs:<id>:<categoría>
+      const category = args[1] as ExpenseCategory
+      if (!EXPENSE_CATEGORIES.includes(category)) return await answerCallback(query.id)
+      const updated = await updateExpense(id, { category })
+      await editMessage(chatId, messageId, expenseCardText(updated, 'updated', await weekTotalLine(profileId)), expenseKeyboard(id))
+      return await answerCallback(query.id, expenseLabel(category))
+    }
+
+    case 'xb': // volver
+      await editMessage(chatId, messageId, expenseCardText(expense, 'updated', await weekTotalLine(profileId)), expenseKeyboard(id))
+      return await answerCallback(query.id)
+
+    case 'xr': { // deshacer
+      const { error } = await supabase.from('expenses').delete().eq('id', id)
+      if (error) throw error
+      await editMessage(chatId, messageId, `🗑️ Gasto eliminado: <s>${money(expense.amount)}${expense.description ? ` · ${escapeHtml(expense.description)}` : ''}</s>`)
+      return await answerCallback(query.id, 'Gasto eliminado')
+    }
+
+    default:
+      return await answerCallback(query.id)
+  }
+}
+
+// La tarjeta de un gasto lleva su ID en los botones (xc:<id>, xr:<id>…)
+function cardExpenseFrom(reply?: TelegramMessage): string | null {
+  if (!reply?.from?.is_bot) return null
+  for (const row of reply.reply_markup?.inline_keyboard ?? []) {
+    for (const button of row) {
+      const [action, id] = button.callback_data?.split(':') ?? []
+      if (['xc', 'xr', 'xs', 'xb'].includes(action) && /^[0-9a-f-]{36}$/i.test(id ?? '')) return id
+    }
+  }
+  return null
+}
+
+async function applyExpenseEdit(chatId: number, profileId: string, id: string, instruction: string) {
+  const expense = await loadOwnedExpense(id, profileId)
+  if (!expense) {
+    await sendTelegramMessage(chatId, '🗑️ Ese gasto ya no existe.')
+    return
+  }
+  const current = {
+    amount: Number(expense.amount),
+    category: expense.category,
+    description: expense.description,
+    date: localDay(new Date(expense.spent_at))
+  }
+
+  const parsed = await groqJson([
+    {
+      role: 'system',
+      content: 'Aplicas cambios a un gasto apuntado por un estudiante según lo que pide. Respondes SOLO con un objeto JSON válido.'
+    },
+    {
+      role: 'user',
+      content: `Calendario (hoy es la primera línea):
+${pastDaysCalendar(14)}
+
+Gasto actual: ${JSON.stringify(current)}
+
+Lo que pide: """${instruction}"""
+
+Devuelve SOLO los campos que cambian; null en los que no:
+{
+  "amount": número o null,
+  "category": "${EXPENSE_CATEGORIES.join(' | ')} | null",
+  "description": "nuevo texto corto o null",
+  "date": "YYYY-MM-DD del calendario o null",
+  "delete": true si pide borrarlo, si no false
+}
+Reglas: "eran 5,20" cambia amount a 5.2; "fue ayer" cambia date; "es de transporte" cambia category.`
+    }
+  ], 1200)
+
+  if (!parsed) {
+    await sendTelegramMessage(chatId, '😕 No pude entender el cambio ahora mismo. Usa los botones del gasto.')
+    return
+  }
+
+  if (parsed.delete === true) {
+    const { error } = await supabase.from('expenses').delete().eq('id', id)
+    if (error) throw error
+    await sendTelegramMessage(chatId, `🗑️ Gasto eliminado: <s>${money(expense.amount)}</s>`)
+    return
+  }
+
+  const changes: Partial<Pick<ExpenseRow, 'amount' | 'category' | 'description' | 'spent_at'>> = {}
+  const amount = parseAmount(parsed.amount)
+  if (amount !== null && amount !== Number(expense.amount)) changes.amount = amount
+  if (EXPENSE_CATEGORIES.includes(parsed.category as ExpenseCategory)) changes.category = parsed.category as ExpenseCategory
+  if (typeof parsed.description === 'string' && parsed.description.trim() && parsed.description.trim().toLowerCase() !== 'null') {
+    changes.description = truncate(parsed.description.trim(), 80)
+  }
+  if (typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) && parsed.date !== current.date) {
+    changes.spent_at = spentAtIso(parsed.date)
+  }
+
+  if (Object.keys(changes).length === 0) {
+    await sendTelegramMessage(chatId, '🤔 No vi qué cambiar. Prueba con «eran 5,20», «es de transporte» o «fue ayer».')
+    return
+  }
+  const updated = await updateExpense(id, changes)
+  await sendTelegramMessage(chatId, expenseCardText(updated, 'updated', await weekTotalLine(profileId)), expenseKeyboard(id))
+}
+
+// «4,50», "4.50", 4.5 → 4.5; nada que no sea un importe razonable
+function parseAmount(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.replace(/[^\d.,]/g, '').replace(',', '.')) : NaN
+  if (!Number.isFinite(n) || n <= 0 || n >= 100000) return null
+  return Math.round(n * 100) / 100
+}
+
+// ── Resúmenes: /gastos y «¿cuánto llevo?» ────────────────────────────────
+
+async function renderSpending(profileId: string, question: SpendingQuestion): Promise<string> {
+  const today = localDay(new Date())
+  const from = question.from ?? weekStart(today)
+  const to = question.to ?? today
+  let request = supabase
+    .from('expenses')
+    .select(EXPENSE_SELECT)
+    .eq('user_id', profileId)
+    .gte('spent_at', startOfLocalDayIso(from))
+    .lte('spent_at', endOfLocalDayIso(to))
+  if (question.category) request = request.eq('category', question.category)
+  const { data, error } = await request.order('spent_at', { ascending: false }).limit(500)
+  if (error) throw error
+  const rows = (data ?? []) as ExpenseRow[]
+
+  const label = question.label ?? (question.category ? EXPENSE_CATEGORY_LABEL[question.category].name : 'Esta semana')
+  const title = `💸 <b>${escapeHtml(capitalize(label))}</b>`
+  if (!rows.length) return `${title}\n\nNo tienes gastos apuntados${question.category ? ' en esa categoría' : ''} en esas fechas.`
+
+  const total = rows.reduce((sum, e) => sum + Number(e.amount), 0)
+  const lines = [title, '', `Total: <b>${money(total)}</b> · ${rows.length === 1 ? '1 gasto' : `${rows.length} gastos`}`]
+
+  if (!question.category) {
+    const byCategory = new Map<ExpenseCategory, number>()
+    for (const e of rows) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + Number(e.amount))
+    lines.push('')
+    ;[...byCategory.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([category, amount]) => {
+        lines.push(`${expenseLabel(category)}: ${money(amount)} · ${Math.round((amount / total) * 100)} %`)
+      })
+  }
+
+  lines.push('', '<b>Últimos</b>')
+  rows.slice(0, 5).forEach(e => {
+    const day = localDay(new Date(e.spent_at))
+    const when = day === today ? 'hoy' : shortDay(day)
+    lines.push(`• ${money(e.amount)} · ${escapeHtml(truncate(e.description ?? EXPENSE_CATEGORY_LABEL[e.category].name, 50))} · ${when}`)
+  })
+  return lines.join('\n')
+}
+
+// /gastos: la semana en curso comparada con la anterior hasta el mismo día
+async function renderWeeklySpending(profileId: string, scope: 'semana' | 'mes'): Promise<string> {
+  const today = localDay(new Date())
+  if (scope === 'mes') {
+    return await renderSpending(profileId, { from: `${today.slice(0, 7)}-01`, to: today, category: null, label: 'Este mes' })
+  }
+  const start = weekStart(today)
+  const text = await renderSpending(profileId, { from: start, to: today, category: null, label: 'Esta semana' })
+  const lastWeek = await sumExpenses(profileId, addDays(start, -7), addDays(today, -7))
+  const comparison = lastWeek > 0
+    ? `La semana pasada, a estas alturas, llevabas ${money(lastWeek)}.`
+    : 'La semana pasada no apuntaste gastos hasta este día.'
+  return `${text}\n\n${comparison}\n<code>/gastos mes</code> para ver el mes.`
+}
+
+// "2026-12-04 viernes (hoy)" hacia atrás: los gastos suelen ser de hoy o días pasados
+function pastDaysCalendar(days: number): string {
+  const today = localDay(new Date())
+  const lines: string[] = []
+  for (let i = 0; i < days; i++) {
+    const day = addDays(today, -i)
+    const label = i === 0 ? ' (hoy)' : i === 1 ? ' (ayer)' : ''
+    lines.push(`${day} ${weekdayFmt.format(new Date(`${day}T12:00:00Z`))}${label}`)
+  }
+  return lines.join('\n')
 }
