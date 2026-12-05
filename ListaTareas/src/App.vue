@@ -3,9 +3,13 @@ import { useAuthStore } from './stores/auth'
 import ToastNotification from './components/ToastNotification.vue'
 import PomodoroDock from './components/PomodoroDock.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
+import { useAppBadge } from './composables/useAppBadge'
 
 // main.ts ya llama a authStore.initialize() antes de montar la app
 const authStore = useAuthStore()
+
+// Número de entregas atrasadas o de hoy en el icono de la app instalada
+useAppBadge()
 </script>
 
 <template>

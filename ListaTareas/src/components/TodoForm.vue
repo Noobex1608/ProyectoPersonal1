@@ -194,6 +194,8 @@ import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 interface Props {
   todo?: TodoWithRelations | null
+  /** Valores iniciales de una tarea nueva (p. ej. algo compartido desde otra app) */
+  initial?: { title: string; description: string | null } | null
 }
 
 const props = defineProps<Props>()
@@ -272,6 +274,8 @@ onMounted(() => {
       due_date: formatDateForInput(props.todo.due_date)
     }
     selectedTags.value = [...(props.todo.tags || [])]
+  } else if (props.initial) {
+    formData.value = { ...formData.value, ...props.initial }
   }
 })
 

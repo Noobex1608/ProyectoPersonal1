@@ -1,5 +1,5 @@
 import type { Profile } from '@/interfaces'
-import { defaultStorage } from './outbox'
+import { defaultStorage, requestPersistentStorage } from './outbox'
 
 /**
  * El perfil sin conexión: una copia del último perfil cargado (para que nombre y
@@ -40,6 +40,7 @@ export function loadPendingProfile(userId: string, storage = defaultStorage()): 
 
 export function savePendingProfile(userId: string, patch: Partial<Profile> | null, storage = defaultStorage()) {
   write(pendingKey(userId), patch, storage)
+  if (patch && Object.keys(patch).length > 0 && storage === defaultStorage()) requestPersistentStorage()
 }
 
 /** El perfil que se muestra: el guardado con los cambios pendientes encima. */

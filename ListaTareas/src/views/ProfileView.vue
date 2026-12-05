@@ -80,6 +80,25 @@
         </li>
       </ol>
 
+      <!-- Instalar la app: botón donde el navegador lo permite, pasos en iPhone -->
+      <section v-if="installMode" class="install" aria-labelledby="install-title">
+        <DevicePhoneMobileIcon class="install-icon" aria-hidden="true" />
+        <div class="install-text">
+          <h2 id="install-title" class="install-title">Instala Apunta</h2>
+          <p v-if="installMode === 'prompt'" class="install-lead">
+            Ábrela desde su icono, como cualquier app, y úsala también sin conexión.
+          </p>
+          <p v-else class="install-lead">
+            En Safari, toca <ArrowUpOnSquareIcon class="inline-icon" aria-label="Compartir" /> y luego
+            <strong>Añadir a pantalla de inicio</strong>.
+          </p>
+        </div>
+        <button v-if="installMode === 'prompt'" type="button" class="btn btn-primary" @click="installApp">
+          <ArrowDownTrayIcon class="btn-icon" aria-hidden="true" />
+          Instalar
+        </button>
+      </section>
+
       <footer class="account">
         <span v-if="memberSince" class="account-since">Cuenta creada en {{ memberSince }}</span>
         <button v-if="!showDelete" type="button" class="btn-text is-danger" @click="showDelete = true">Eliminar cuenta</button>
@@ -100,7 +119,14 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
-import { CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import {
+  ArrowDownTrayIcon,
+  ArrowUpOnSquareIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  DevicePhoneMobileIcon
+} from '@heroicons/vue/24/outline'
+import { useAppInstall } from '../composables/useAppInstall'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { useMoodleSync } from '../composables/useMoodleSync'
@@ -118,6 +144,12 @@ type StepState = 'done' | 'next' | 'pending'
 
 const authStore = useAuthStore()
 const { success } = useToast()
+
+const { mode: installMode, install } = useAppInstall()
+
+async function installApp() {
+  if (await install()) success('Apunta se está instalando')
+}
 
 // Solo para el resumen del paso: la conexión se gestiona en MoodleStep
 const { moodleUrl, isMoodleConfigured } = useMoodleSync()
@@ -480,6 +512,51 @@ function toggleStep(id: StepId) {
 .reveal-enter-from {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+/* Instalar la app */
+.install {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--color-primary-wash);
+  border: 1px solid var(--color-primary-tint);
+  border-radius: 12px;
+}
+
+.install-icon {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-primary-ink);
+}
+
+.install-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.install-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.install-lead {
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-gray-700);
+}
+
+.inline-icon {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.15em;
 }
 
 /* Pie de cuenta */

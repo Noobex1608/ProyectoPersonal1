@@ -110,6 +110,7 @@ import ExpenseComposer from '../components/expenses/ExpenseComposer.vue'
 import BudgetForm from '../components/expenses/BudgetForm.vue'
 import { useExpensesStore } from '../stores/expenses'
 import { useAuthStore } from '../stores/auth'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '../composables/useToast'
 import type { Expense, ExpenseCategory } from '../utils/expenses'
 import {
@@ -132,6 +133,8 @@ const PERIODS: { value: Mode; label: string }[] = [
 
 const store = useExpensesStore()
 const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const { success, info, error: showError } = useToast()
 
 const mode = ref<Mode>('week')
@@ -174,8 +177,19 @@ watch(() => authStore.user?.id, id => {
   if (id) load()
 })
 
-onMounted(() => {
-  if (authStore.user) load()
+onMounted(async () => {
+  const fromShortcut = 'new' in route.query
+  if (fromShortcut) {
+    // Acceso directo «Apuntar gasto» del icono: directo al formulario
+    router.replace({ query: { ...route.query, new: undefined } })
+    await nextTick()
+    goToComposer()
+  }
+  if (authStore.user) {
+    await load()
+    // La lista recién cargada empuja el formulario hacia abajo: se vuelve a él
+    if (fromShortcut) goToComposer()
+  }
 })
 
 // ── Datos del periodo ──────────────────────────────────────────────────────

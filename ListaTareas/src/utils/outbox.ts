@@ -53,7 +53,28 @@ export function loadOps<C, U>(key: string, storage = defaultStorage()): OutboxOp
 export function saveOps<C, U>(key: string, ops: OutboxOp<C, U>[], storage = defaultStorage()): void {
   if (!storage) return
   if (ops.length === 0) storage.removeItem(key)
-  else storage.setItem(key, JSON.stringify(ops))
+  else {
+    storage.setItem(key, JSON.stringify(ops))
+    if (storage === defaultStorage()) requestPersistentStorage()
+  }
+}
+
+let persistRequested = false
+
+/**
+ * Pide al navegador que no borre los datos de la app cuando falta espacio: ahí
+ * están los cambios sin subir. Se pide la primera vez que hay algo pendiente.
+ * Chrome lo concede solo (más aún con la app instalada) y Firefox pregunta.
+ */
+export function requestPersistentStorage(): void {
+  if (persistRequested) return
+  persistRequested = true
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  if (!storage?.persist || !storage.persisted) return
+  storage
+    .persisted()
+    .then(already => (already ? true : storage.persist()))
+    .catch(() => {})
 }
 
 export function enqueueCreate<C, U>(ops: OutboxOp<C, U>[], payload: C, now = new Date()) {

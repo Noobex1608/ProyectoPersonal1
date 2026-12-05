@@ -83,6 +83,7 @@
     <TodoForm
       v-if="showForm"
       :todo="selectedTodo"
+      :initial="sharedTodo"
       @close="closeForm"
       @submit="handleSubmit"
     />
@@ -109,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import {
   PlusIcon,
@@ -132,6 +133,7 @@ import TodoForm from '../components/TodoForm.vue'
 import AIAssistantPanel from '../components/AIAssistantPanel.vue'
 import { groupByDue, groupCompleted, openTodosSummary, searchTodos, type TodoGroup } from '../utils/todoGroups'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'
+import { sharedToTodo } from '../utils/pwa'
 
 type Tab = 'open' | 'in_progress' | 'done'
 type Group = TodoGroup<TodoWithRelations>
@@ -264,17 +266,47 @@ const emptyState = computed<EmptyState>(() => {
 })
 
 onMounted(async () => {
+  openFromLaunch()
   // Si ya hay tareas se muestran al instante y se actualizan en segundo plano
   await todosStore.fetchTodos()
 })
 
+// Lo que llega de fuera de la app: el acceso directo «Nueva tarea» (?new=1) y
+// «Compartir → Apunta» desde otra app (?title=&text=&url=). Se abre el formulario
+// y se limpia la URL para que no vuelva a abrirse al recargar
+const sharedTodo = ref<{ title: string; description: string | null } | null>(null)
+const LAUNCH_PARAMS = ['new', 'title', 'text', 'url'] as const
+
+function queryText(value: unknown) {
+  return typeof value === 'string' ? value : null
+}
+
+function openFromLaunch() {
+  const query = route.query
+  if (!LAUNCH_PARAMS.some(key => key in query)) return
+  const shared = sharedToTodo({ title: queryText(query.title), text: queryText(query.text), url: queryText(query.url) })
+  if (shared || 'new' in query) {
+    selectedTodo.value = null
+    sharedTodo.value = shared
+    showForm.value = true
+  }
+  const rest = { ...query }
+  for (const key of LAUNCH_PARAMS) delete rest[key]
+  router.replace({ query: rest })
+}
+
+// Por si ya estaba en esta página cuando llega el acceso directo o lo compartido
+watch(() => route.query, openFromLaunch)
+
 function openCreateForm() {
   selectedTodo.value = null
+  sharedTodo.value = null
   showForm.value = true
 }
 
 function editTodo(todo: TodoWithRelations) {
   selectedTodo.value = todo
+  sharedTodo.value = null
   showForm.value = true
 }
 
@@ -347,6 +379,7 @@ async function handleSubmit(data: TodoInsert | TodoUpdate) {
 function closeForm() {
   showForm.value = false
   selectedTodo.value = null
+  sharedTodo.value = null
 }
 </script>
 

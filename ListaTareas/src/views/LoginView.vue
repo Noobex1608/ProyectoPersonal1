@@ -52,12 +52,14 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { safeRedirect } from '../utils/pwa'
 import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const { success, error: showError } = useToast()
 
@@ -78,7 +80,8 @@ async function handleLogin() {
       showError(errorMessage.value)
     } else {
       success('¡Bienvenido!')
-      router.push('/')
+      // Vuelve a donde iba (p. ej. algo compartido hacia Apunta antes de entrar)
+      router.push(safeRedirect(route.query.redirect))
     }
   } catch (err: any) {
     errorMessage.value = err.message || 'Error inesperado'

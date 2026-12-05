@@ -4,6 +4,10 @@ import './style.css'
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
+import { listenForInstallPrompt } from './composables/useAppInstall'
+
+// El aviso de instalación llega al poco de cargar: se guarda para el botón del perfil
+listenForInstallPrompt()
 
 const app = createApp(App)
 const pinia = createPinia()

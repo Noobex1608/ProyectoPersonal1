@@ -44,7 +44,28 @@ export default defineConfig({
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-        ]
+        ],
+        // Al mantener pulsado el icono (Android) o con clic derecho (escritorio)
+        shortcuts: [
+          {
+            name: 'Nueva tarea',
+            short_name: 'Nueva tarea',
+            url: '/todos?new=1',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Apuntar gasto',
+            short_name: 'Apuntar gasto',
+            url: '/expenses?new=1',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
+          }
+        ],
+        // «Compartir → Apunta» desde otra app: abre una tarea nueva ya rellenada (TodosView)
+        share_target: {
+          action: '/todos',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' }
+        }
       },
       workbox: {
         // Se precachea la app; las librerías pesadas que solo usa Estudio (pdf.js,
