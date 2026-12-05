@@ -85,6 +85,10 @@
                         {{ item.overdue }} {{ item.overdue === 1 ? 'vencida' : 'vencidas' }}
                       </span>
                       <span>{{ countLabel(item) }}</span>
+                      <span v-if="categoriesStore.unsyncedIds.has(item.category.id)" class="pending" title="Se subirá cuando vuelva la conexión">
+                        <CloudArrowUpIcon class="pending-icon" aria-hidden="true" />
+                        Sin subir
+                      </span>
                     </span>
                     <span v-if="item.total" class="progress" aria-hidden="true">
                       <span
@@ -180,7 +184,8 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { PlusIcon, PencilSquareIcon, TrashIcon, TagIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilSquareIcon, TrashIcon, TagIcon, ChevronRightIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import NavBar from '../components/NavBar.vue'
 import CategoryIcon from '../components/CategoryIcon.vue'
 import CategoryComposer, { type CategoryForm, DEFAULT_COLOR } from '../components/CategoryComposer.vue'
@@ -208,7 +213,7 @@ const PRESETS = [
 const router = useRouter()
 const categoriesStore = useCategoriesStore()
 const todosStore = useTodosStore()
-const { success, error } = useToast()
+const { success, info, error } = useToast()
 
 const loaded = ref(categoriesStore.categories.length > 0)
 const saving = ref(false)
@@ -390,11 +395,13 @@ async function handleSubmit() {
       const result = await categoriesStore.updateCategory(editing.value.id, payload)
       if (result.error || !result.data) return error('No se pudo guardar la categoría. Inténtalo de nuevo.')
       syncTodos(result.data.id, result.data)
-      success(`«${payload.name}» actualizada`)
+      if (result.queued) info(OFFLINE_QUEUED_MESSAGE)
+      else success(`«${payload.name}» actualizada`)
     } else {
       const result = await categoriesStore.createCategory(payload as CategoryInsert)
       if (result.error) return error('No se pudo crear la categoría. Inténtalo de nuevo.')
-      success(`«${payload.name}» creada`)
+      if (result.queued) info(OFFLINE_QUEUED_MESSAGE)
+      else success(`«${payload.name}» creada`)
     }
     cancelEdit()
   } finally {
@@ -407,6 +414,7 @@ async function createPreset(preset: (typeof PRESETS)[number]) {
   try {
     const result = await categoriesStore.createCategory(preset as CategoryInsert)
     if (result.error) error('No se pudo crear la categoría. Inténtalo de nuevo.')
+    else if (result.queued) info(OFFLINE_QUEUED_MESSAGE)
     else success(`«${preset.name}» creada`)
   } finally {
     saving.value = false
@@ -428,7 +436,8 @@ async function confirmDelete() {
     if (result.error) return error('No se pudo eliminar la categoría. Inténtalo de nuevo.')
     syncTodos(category.id, null)
     if (editing.value?.id === category.id) cancelEdit()
-    success(`«${category.name}» eliminada`)
+    if (result.queued) info(OFFLINE_QUEUED_MESSAGE)
+    else success(`«${category.name}» eliminada`)
   } finally {
     deleting.value = false
     toDelete.value = null
@@ -624,6 +633,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
+}
+
+.pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  color: var(--color-amber-ink);
+}
+
+.pending-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .cat-name {

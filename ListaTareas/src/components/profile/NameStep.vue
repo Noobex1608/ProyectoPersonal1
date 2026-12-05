@@ -19,12 +19,13 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 
 /** Paso «Tu nombre»: cambiar el nombre con el que saludan la app y el bot. */
 const authStore = useAuthStore()
-const { success, error } = useToast()
+const { success, info, error } = useToast()
 
 const profile = computed(() => authStore.profile)
 const fullName = ref(profile.value?.full_name ?? '')
@@ -44,7 +45,8 @@ async function save() {
       error('No se pudo guardar el nombre. Inténtalo de nuevo.')
       return
     }
-    success('Nombre guardado')
+    if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+    else success('Nombre guardado')
   } finally {
     saving.value = false
   }

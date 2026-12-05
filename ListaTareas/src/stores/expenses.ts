@@ -260,7 +260,7 @@ export const useExpensesStore = defineStore('expenses', () => {
 
   async function setWeeklyBudget(amount: number | null) {
     const result = await authStore.updateProfile({ weekly_budget: amount })
-    return result ?? { data: null, error: new Error('Usuario no autenticado') }
+    return result ?? { data: null, error: new Error('Usuario no autenticado'), queued: false }
   }
 
   return {

@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useAuthStore } from './auth'
 import { TodoRepository } from '@/repositories'
-import type { Tag, TodoInsert, TodoUpdate, TodoWithRelations } from '../interfaces'
+import type { Category, Tag, TodoInsert, TodoUpdate, TodoWithRelations } from '../interfaces'
 import { isNetworkError, isOffline, saveErrorMessage } from '@/utils/networkError'
-import { isRetryableError, pendingIds } from '@/utils/outbox'
+import { isLocalId, isRetryableError, pendingIds } from '@/utils/outbox'
 import {
   applyTodoOps,
   isLocalTodoId,
@@ -146,8 +146,11 @@ export const useTodosStore = defineStore('todos', () => {
     const { tags: todoTags, ...todoInsertData } = todoData
     const tagIds = todoTags?.map(t => t.id) || []
 
-    // Sin red no se intenta: se guarda en el dispositivo y se sube al volver la conexión
-    if (isOffline()) return queueCreate(userId, todoInsertData, todoTags ?? [])
+    // Sin red no se intenta: se guarda en el dispositivo y se sube al volver la conexión.
+    // Tampoco si usa una categoría creada sin red que aún no está en el servidor
+    if (isOffline() || isLocalId(todoInsertData.category_id ?? '')) {
+      return queueCreate(userId, todoInsertData, todoTags ?? [])
+    }
 
     loading.value = true
     error.value = null
@@ -203,6 +206,32 @@ export const useTodosStore = defineStore('todos', () => {
   }
 
   /**
+   * Una categoría creada sin red ya se subió (o se borró antes de subirse):
+   * las tareas que la usaban pasan a su id real (o se quedan sin categoría).
+   */
+  function remapCategory(fromId: string, toId: string | null, category?: Category) {
+    const swap = (id: string | null | undefined) => (id === fromId ? toId : id)
+    setOps(pendingOps.value.map(op => {
+      if (op.kind === 'create' && op.payload.data.category_id === fromId) {
+        return { ...op, payload: { ...op.payload, data: { ...op.payload.data, category_id: toId } } }
+      }
+      if (op.kind === 'update' && op.payload.updates.category_id === fromId) {
+        return { ...op, payload: { ...op.payload, updates: { ...op.payload.updates, category_id: swap(op.payload.updates.category_id) } } }
+      }
+      return op
+    }))
+    todos.value = todos.value.map(t =>
+      t.category_id === fromId ? { ...t, category_id: toId, category: toId ? category : undefined } : t
+    )
+  }
+
+  /** Cambio que no puede subirse aún: usa una categoría creada sin red que no se ha subido */
+  function waitsForCategory(op: TodoOp): boolean {
+    const id = op.kind === 'create' ? op.payload.data.category_id : op.kind === 'update' ? op.payload.updates.category_id : null
+    return !!id && isLocalId(id)
+  }
+
+  /**
    * Sube los cambios hechos sin conexión, en el orden en que se hicieron.
    * Si se cae la red o caduca la sesión, se para y se reintenta más tarde.
    */
@@ -212,11 +241,16 @@ export const useTodosStore = defineStore('todos', () => {
     ensureOpsLoaded(user.id)
     if (pendingOps.value.length === 0) return { synced: 0 }
 
+    // Primero las categorías: una tarea nueva puede usar una creada sin red
+    await useCategoriesStore().syncPending()
+
     syncing.value = true
     let synced = 0
     let failed = 0
     try {
       for (const op of [...pendingOps.value]) {
+        // Su categoría aún no está en el servidor: se espera para no romper el orden
+        if (waitsForCategory(op)) break
         try {
           if (op.kind === 'create') {
             const saved = await repository.createWithTags(op.payload.data, user.id, op.payload.tags.map(t => t.id))
@@ -272,7 +306,7 @@ export const useTodosStore = defineStore('todos', () => {
   }
 
   async function updateTodo(id: string, updates: TodoUpdate & { tags?: Tag[] }): Promise<TodoResult> {
-    if (isLocalTodoId(id) || isOffline()) return queueUpdate(id, updates)
+    if (isLocalTodoId(id) || isOffline() || isLocalId(updates.category_id ?? '')) return queueUpdate(id, updates)
 
     loading.value = true
     error.value = null
@@ -408,6 +442,7 @@ export const useTodosStore = defineStore('todos', () => {
     syncing,
     fetchTodos,
     syncPending,
+    remapCategory,
     createTodo,
     updateTodo,
     deleteTodo,

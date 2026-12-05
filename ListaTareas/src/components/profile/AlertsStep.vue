@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import { InformationCircleIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
@@ -61,7 +62,7 @@ defineProps<{
 const emit = defineEmits<{ 'link-telegram': [] }>()
 
 const authStore = useAuthStore()
-const { success, error } = useToast()
+const { success, info, error } = useToast()
 
 const alertsOn = computed(() => !!authStore.profile?.notification_enabled)
 const saving = ref(false)
@@ -74,7 +75,8 @@ async function toggle() {
       error('No se pudo cambiar los avisos. Inténtalo de nuevo.')
       return
     }
-    success(alertsOn.value ? 'Avisos activados' : 'Avisos desactivados')
+    if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+    else success(alertsOn.value ? 'Avisos activados' : 'Avisos desactivados')
   } finally {
     saving.value = false
   }

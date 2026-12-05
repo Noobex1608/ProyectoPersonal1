@@ -32,13 +32,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
 import { useExpensesStore } from '@/stores/expenses'
 import { useToast } from '@/composables/useToast'
 import { formatMoney, parseAmount } from '@/utils/expenses'
 
 /** Fija o quita el presupuesto semanal (lo usa también el bot de Telegram). */
 const store = useExpensesStore()
-const { success, error: showError } = useToast()
+const { success, info, error: showError } = useToast()
 
 const budget = computed(() => store.weeklyBudget)
 const budgetInput = ref('')
@@ -61,24 +62,26 @@ async function save() {
     return
   }
   saving.value = true
-  const { error } = await store.setWeeklyBudget(amount)
+  const { error, queued } = await store.setWeeklyBudget(amount)
   saving.value = false
   if (error) {
     showError('No se pudo guardar el presupuesto.')
     return
   }
-  success(`Presupuesto semanal: ${formatMoney(amount)}`)
+  if (queued) info(OFFLINE_QUEUED_MESSAGE)
+  else success(`Presupuesto semanal: ${formatMoney(amount)}`)
 }
 
 async function remove() {
   saving.value = true
-  const { error } = await store.setWeeklyBudget(null)
+  const { error, queued } = await store.setWeeklyBudget(null)
   saving.value = false
   if (error) {
     showError('No se pudo quitar el presupuesto.')
     return
   }
-  success('Presupuesto quitado')
+  if (queued) info(OFFLINE_QUEUED_MESSAGE)
+  else success('Presupuesto quitado')
 }
 </script>
 

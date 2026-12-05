@@ -3,6 +3,16 @@ import { ref, computed } from 'vue'
 import { AuthRepository } from '@/repositories'
 import type { User, Session } from '@supabase/supabase-js'
 import type { Profile } from '../interfaces'
+import { isNetworkError, isOffline } from '@/utils/networkError'
+import { isRetryableError } from '@/utils/outbox'
+import {
+  loadCachedProfile,
+  loadPendingProfile,
+  saveCachedProfile,
+  savePendingProfile,
+  withPending
+} from '@/utils/offlineProfile'
+import { useToast } from '@/composables/useToast'
 
 export const useAuthStore = defineStore('auth', () => {
   const repository = new AuthRepository()
@@ -72,13 +82,20 @@ export const useAuthStore = defineStore('auth', () => {
 
     fetchingProfile.value = true
     
+    const userId = user.value.id
+    const pending = loadPendingProfile(userId)
     try {
-      profile.value = await repository.getProfile(user.value.id)
+      const fresh = await repository.getProfile(userId)
+      saveCachedProfile(userId, fresh)
+      // Lo del servidor, con lo que se cambió sin red encima
+      profile.value = withPending(fresh, pending)
+      if (pending) void syncProfile()
       return profile.value
     } catch (error) {
       console.error('Error fetching profile:', error)
-      profile.value = null
-      return null
+      // Sin red se usa la última copia guardada en el dispositivo
+      profile.value = withPending(loadCachedProfile(userId), pending)
+      return profile.value
     } finally {
       fetchingProfile.value = false
     }
@@ -106,6 +123,8 @@ export const useAuthStore = defineStore('auth', () => {
   async function signOut() {
     try {
       await repository.signOut()
+      // La copia del perfil es de esta cuenta; lo pendiente de subir se conserva
+      if (user.value) saveCachedProfile(user.value.id, null)
       user.value = null
       profile.value = null
       session.value = null
@@ -117,16 +136,64 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Cambio sin red: se ve ya y queda guardado para subirlo al volver la conexión. */
+  function queueProfileUpdate(userId: string, updates: Partial<Profile>) {
+    const pending = { ...(loadPendingProfile(userId) ?? {}), ...updates }
+    savePendingProfile(userId, pending)
+    profile.value = withPending(profile.value, updates)
+    return { data: profile.value, error: null, queued: true }
+  }
+
   async function updateProfile(updates: Partial<Profile>) {
     if (!user.value) return
+    const userId = user.value.id
+    if (isOffline()) return queueProfileUpdate(userId, updates)
 
     try {
-      const data = await repository.updateProfile(user.value.id, updates)
-      profile.value = data
-      return { data, error: null }
+      const data = await repository.updateProfile(userId, updates)
+      saveCachedProfile(userId, data)
+      profile.value = withPending(data, loadPendingProfile(userId))
+      return { data, error: null, queued: false }
     } catch (error: any) {
-      return { data: null, error }
+      if (isNetworkError(error)) return queueProfileUpdate(userId, updates)
+      return { data: null, error, queued: false }
     }
+  }
+
+  let syncingProfile = false
+
+  /** Sube los cambios del perfil hechos sin conexión. */
+  async function syncProfile() {
+    if (!user.value || syncingProfile || isOffline()) return
+    const userId = user.value.id
+    const pending = loadPendingProfile(userId)
+    if (!pending) return
+    syncingProfile = true
+    try {
+      const data = await repository.updateProfile(userId, pending)
+      // Si se cambió algo más mientras se subía, eso sigue pendiente
+      const latest = loadPendingProfile(userId) ?? {}
+      const rest = Object.fromEntries(
+        Object.entries(latest).filter(([key, value]) => (pending as Record<string, unknown>)[key] !== value)
+      ) as Partial<Profile>
+      savePendingProfile(userId, rest)
+      saveCachedProfile(userId, data)
+      profile.value = withPending(data, rest)
+      useToast().success('Se subieron los cambios del perfil hechos sin conexión')
+    } catch (error) {
+      console.error('Error sincronizando el perfil:', error)
+      if (!isRetryableError(error, isNetworkError)) {
+        savePendingProfile(userId, null)
+        useToast().error('Un cambio del perfil hecho sin conexión no se pudo aplicar')
+        void fetchProfile()
+      }
+    } finally {
+      syncingProfile = false
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => void syncProfile())
   }
 
   return {
@@ -140,6 +207,7 @@ export const useAuthStore = defineStore('auth', () => {
     signUp,
     signIn,
     signOut,
-    updateProfile
+    updateProfile,
+    syncProfile
   }
 })
