@@ -96,6 +96,11 @@
             Toca <ArrowDownTrayIcon class="inline-icon" aria-label="Instalar" /> en la barra de direcciones, o el menú
             y luego <strong>Añadir página a → Pantalla de inicio</strong>.
           </p>
+          <p v-else-if="installMode === 'brave-android'" class="install-lead">
+            Brave solo la añade como acceso directo en el inicio. Para tenerla como app (en el menú de
+            aplicaciones y en «Compartir»), ábrela en <strong>Chrome</strong> o <strong>Samsung Internet</strong>
+            e instálala desde allí.
+          </p>
           <p v-else-if="installMode === 'firefox-android'" class="install-lead">
             Abre el menú <strong>⋮</strong> y toca <strong>Instalar</strong>.
           </p>
@@ -114,7 +119,10 @@
       </section>
 
       <footer class="account">
-        <span v-if="memberSince" class="account-since">Cuenta creada en {{ memberSince }}</span>
+        <span class="account-since">
+          <template v-if="memberSince">Cuenta creada en {{ memberSince }}<br /></template>
+          <span class="app-version">Versión {{ appVersion }}</span>
+        </span>
         <button v-if="!showDelete" type="button" class="btn-text is-danger" @click="showDelete = true">Eliminar cuenta</button>
       </footer>
       <div v-if="showDelete" class="confirm delete" role="region" aria-labelledby="delete-title">
@@ -160,6 +168,7 @@ const authStore = useAuthStore()
 const { success } = useToast()
 
 const { mode: installMode, install } = useAppInstall()
+const appVersion = __APP_VERSION__
 
 async function installApp() {
   if (await install()) success('Apunta se está instalando')
@@ -583,6 +592,12 @@ function toggleStep(id: StepId) {
   margin-top: 2rem;
   padding-top: 1rem;
   border-top: 1px solid var(--color-line);
+}
+
+.app-version {
+  font-size: 0.75rem;
+  color: var(--color-gray-500);
+  font-variant-numeric: tabular-nums;
 }
 
 .account-since {

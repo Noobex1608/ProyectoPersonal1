@@ -3,6 +3,22 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
+import { execSync } from 'node:child_process'
+
+// Versión visible en el perfil: sirve para saber si un teléfono ya tiene lo último
+// o sigue con la copia guardada por el service worker
+function appVersion() {
+  let commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
+  if (!commit) {
+    try {
+      commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    } catch {
+      commit = 'local'
+    }
+  }
+  const date = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  return `${commit} · ${date} UTC`
+}
 
 // Lo último que viste sigue ahí sin conexión. auth.ts la borra al cerrar sesión.
 const SUPABASE_DATA_CACHE = 'supabase-data'
@@ -22,6 +38,9 @@ const HEAVY_CHUNKS = [
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion())
+  },
   plugins: [
     vue(),
     VitePWA({

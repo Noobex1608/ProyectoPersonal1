@@ -27,4 +27,10 @@ describe('installBrowser', () => {
   ] as const)('%s → %s', (name, touch, expected) => {
     expect(installBrowser(UA[name], touch)).toBe(expected)
   })
+
+  it('Brave en Android se distingue de Chrome por navigator.brave', () => {
+    expect(installBrowser(UA.chromeAndroid, 5, true)).toBe('brave-android')
+    // En escritorio Brave instala como Chrome: no se trata aparte
+    expect(installBrowser(UA.chromeMac, 0, true)).toBeNull()
+  })
 })

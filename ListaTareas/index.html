@@ -11,9 +11,19 @@
     <script>
       // Algunos Android (p. ej. Samsung con Android 15) dibujan la app instalada bajo la
       // barra de estado sin informar safe-area-inset-top: style.css reserva ese hueco.
-      if (/Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches) {
-        document.documentElement.classList.add('android-standalone')
-      }
+      // Solo si de verdad ocupa toda la pantalla: la instalada desde Chrome deja las
+      // barras del sistema fuera (y pintadas del color del tema), y ahí el hueco sobra.
+      // Se mide al cargar, antes de que el teclado pueda achicar la ventana.
+      (function () {
+        if (!/Android/i.test(navigator.userAgent) || !matchMedia('(display-mode: standalone)').matches) return
+        function check() {
+          if (!window.innerHeight) return false
+          var edgeToEdge = screen.height - window.innerHeight < 24
+          document.documentElement.classList.toggle('android-standalone', edgeToEdge)
+          return true
+        }
+        if (!check()) window.addEventListener('load', check, { once: true })
+      })()
     </script>
   </head>
   <body>

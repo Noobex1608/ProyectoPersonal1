@@ -25,14 +25,20 @@ function runningStandalone() {
   )
 }
 
-export type InstallBrowser = 'ios' | 'samsung' | 'firefox-android' | 'android' | 'safari-mac'
+export type InstallBrowser = 'ios' | 'samsung' | 'brave-android' | 'firefox-android' | 'android' | 'safari-mac'
 
 /** El navegador, para saber qué pasos explicar cuando no hay botón. Null si no se sabe cómo. */
-export function installBrowser(userAgent: string, maxTouchPoints = 0): InstallBrowser | null {
+export function installBrowser(userAgent: string, maxTouchPoints = 0, isBrave = false): InstallBrowser | null {
   // El iPad con iPadOS se presenta como Mac, pero con pantalla táctil
   if (/iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'ios'
   if (/SamsungBrowser/i.test(userAgent)) return 'samsung'
-  if (/Android/i.test(userAgent)) return /Firefox/i.test(userAgent) ? 'firefox-android' : 'android'
+  if (/Android/i.test(userAgent)) {
+    // Brave en Android solo crea un acceso directo en el inicio (con su logo), no
+    // una app: no sale en el menú de aplicaciones ni en «Compartir». Su
+    // userAgent es igual al de Chrome; se reconoce por navigator.brave
+    if (isBrave) return 'brave-android'
+    return /Firefox/i.test(userAgent) ? 'firefox-android' : 'android'
+  }
   // Safari 17+ en Mac: Archivo → Añadir al Dock. Chrome y Edge en Mac también dicen «Safari»
   if (/Macintosh/.test(userAgent) && /Version\/(1[7-9]|[2-9]\d)[.\d]* Safari/.test(userAgent) && !/Chrome|Chromium|Edg/.test(userAgent)) {
     return 'safari-mac'
@@ -55,11 +61,16 @@ export function listenForInstallPrompt() {
 }
 
 export function useAppInstall() {
-  const browser = typeof navigator === 'undefined' ? null : installBrowser(navigator.userAgent, navigator.maxTouchPoints)
+  const browser =
+    typeof navigator === 'undefined'
+      ? null
+      : installBrowser(navigator.userAgent, navigator.maxTouchPoints, 'brave' in navigator)
 
   /** «prompt»: hay botón; si no, el navegador cuyos pasos hay que explicar; null: no se ofrece nada */
   const mode = computed<'prompt' | InstallBrowser | null>(() => {
     if (installed.value) return null
+    // En Brave para Android el botón también acabaría en un simple acceso directo
+    if (browser === 'brave-android') return browser
     if (promptEvent.value) return 'prompt'
     return browser
   })
