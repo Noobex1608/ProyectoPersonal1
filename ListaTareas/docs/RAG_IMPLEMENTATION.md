@@ -175,7 +175,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ```bash
 # En Supabase Dashboard → SQL Editor
-# Ejecutar: 20260114_add_vector_embeddings.sql
+# Ejecutar: 20261204134018_add_vector_embeddings.sql
 ```
 
 ### 3. Configurar API Key

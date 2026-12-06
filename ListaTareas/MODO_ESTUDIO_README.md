@@ -24,7 +24,7 @@ El **Modo Estudio** es una nueva característica completa que permite a los usua
   - `generateExamFromContent()` - Generación de exámenes
 
 ### Base de Datos
-- `supabase/migrations/20260114_add_study_mode.sql` - Migración SQL completa con:
+- `supabase/migrations/20261204134017_add_study_mode.sql` - Migración SQL completa con:
   - Tabla `study_sessions` - Sesiones de estudio
   - Tabla `exams` - Exámenes generados
   - Tabla `exam_results` - Resultados de exámenes
@@ -47,7 +47,7 @@ supabase db push
 
 # Opción 2: Manualmente en Supabase Dashboard
 # - Ve a SQL Editor en tu proyecto Supabase
-# - Copia el contenido de supabase/migrations/20260114_add_study_mode.sql
+# - Copia el contenido de supabase/migrations/20261204134017_add_study_mode.sql
 # - Ejecuta el script
 ```
 

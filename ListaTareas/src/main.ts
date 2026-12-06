@@ -6,6 +6,10 @@ import router from './router'
 import { useAuthStore } from './stores/auth'
 import { listenForInstallPrompt } from './composables/useAppInstall'
 import { installErrorReporter } from './utils/errorReporter'
+import { installTheme } from './composables/useTheme'
+
+// Tema claro/oscuro elegido en Perfil (index.html ya lo puso antes de pintar)
+installTheme()
 
 // El aviso de instalación llega al poco de cargar: se guarda para el botón del perfil
 listenForInstallPrompt()

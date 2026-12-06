@@ -92,48 +92,47 @@
 }
 
 /*
- * Modo oscuro: sigue al sistema. La escala de grises se invierte (el 900 pasa a
- * ser el texto claro) y los fondos suaves de estado se vuelven tonos oscuros, así
- * que los componentes no necesitan reglas propias.
+ * Modo oscuro: lo activa data-theme="dark" en <html>, que pone el script de
+ * index.html (y useTheme) según lo elegido en Perfil o, en «Automático», según
+ * el sistema. La escala de grises se invierte (el 900 pasa a ser el texto claro)
+ * y los fondos de estado se oscurecen: los componentes no necesitan reglas propias.
  */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-    --color-surface: #1d1f21;
-    --color-line: #303437;
-    --color-surface-muted: #25282b;
+  --color-surface: #1d1f21;
+  --color-line: #303437;
+  --color-surface-muted: #25282b;
 
-    --color-gray-50: #131416;
-    --color-gray-100: #232628;
-    --color-gray-200: #2c2f32;
-    --color-gray-300: #3d4246;
-    --color-gray-400: #6c7278;
-    --color-gray-500: #969ca3;
-    --color-gray-600: #b0b5bb;
-    --color-gray-700: #c9cdd2;
-    --color-gray-800: #dcdfe2;
-    --color-gray-900: #f0f1f2;
+  --color-gray-50: #131416;
+  --color-gray-100: #232628;
+  --color-gray-200: #2c2f32;
+  --color-gray-300: #3d4246;
+  --color-gray-400: #6c7278;
+  --color-gray-500: #969ca3;
+  --color-gray-600: #b0b5bb;
+  --color-gray-700: #c9cdd2;
+  --color-gray-800: #dcdfe2;
+  --color-gray-900: #f0f1f2;
 
-    --color-primary-ink: #ff9b80;
-    --color-primary-wash: #34201b;
-    --color-primary-tint: #6b3223;
-    --color-sandy-tint: #5a3d22;
+  --color-primary-ink: #ff9b80;
+  --color-primary-wash: #34201b;
+  --color-primary-tint: #6b3223;
+  --color-sandy-tint: #5a3d22;
 
-    --color-success-ink: #6ee7b7;
-    --color-success-wash: #11291f;
-    --color-success-tint: #1f5a43;
-    --color-error-ink: #fca5a5;
-    --color-error-wash: #3a1a1a;
-    --color-error-tint: #6b2a2a;
-    --color-amber-ink: #fcd34d;
-    --color-amber-wash: #332a12;
-    --color-amber-tint: #6b5418;
+  --color-success-ink: #6ee7b7;
+  --color-success-wash: #11291f;
+  --color-success-tint: #1f5a43;
+  --color-error-ink: #fca5a5;
+  --color-error-wash: #3a1a1a;
+  --color-error-tint: #6b2a2a;
+  --color-amber-ink: #fcd34d;
+  --color-amber-wash: #332a12;
+  --color-amber-tint: #6b5418;
 
-    --color-snackbar: #2e3236;
-    --tile-base: #1d1f21;
-    --tile-ink-base: #ffffff;
-  }
+  --color-snackbar: #2e3236;
+  --tile-base: #1d1f21;
+  --tile-ink-base: #ffffff;
 }
 
 html {

@@ -1,54 +1,50 @@
-import { expect, test, type Page } from '@playwright/test'
-import { mockSupabase, USER } from './supabase-mock'
+import type { Page } from '@playwright/test'
+import { admin, expect, test, type TestUser } from './local-supabase'
 
 /** Inicia sesión desde la pantalla de login, como lo haría alguien. */
-async function login(page: Page) {
+async function login(page: Page, user: TestUser) {
   await page.goto('/login')
-  await page.getByLabel('Correo electrónico').fill(USER.email)
-  await page.getByLabel('Contraseña').fill(USER.password)
+  await page.getByLabel('Correo electrónico').fill(user.email)
+  await page.getByLabel('Contraseña').fill(user.password)
   await page.getByRole('button', { name: 'Iniciar Sesión' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  // La primera vez Vite compila el inicio en frío: más margen que el resto
+  await expect(page).toHaveURL(/\/$/, { timeout: 20_000 })
 }
 
 test.describe('Sesión', () => {
   test('sin sesión, las páginas privadas llevan al login', async ({ page }) => {
-    await mockSupabase(page)
     await page.goto('/todos')
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByRole('button', { name: 'Iniciar Sesión' })).toBeVisible()
   })
 
-  test('con una contraseña incorrecta avisa y no entra', async ({ page }) => {
-    await mockSupabase(page)
+  test('con una contraseña incorrecta avisa y no entra', async ({ page, user }) => {
     await page.goto('/login')
-    await page.getByLabel('Correo electrónico').fill(USER.email)
-    await page.getByLabel('Contraseña').fill('otra-cosa')
+    await page.getByLabel('Correo electrónico').fill(user.email)
+    await page.getByLabel('Contraseña').fill('otra-cosa-123')
     await page.getByRole('button', { name: 'Iniciar Sesión' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'Correo o contraseña incorrectos.' })).toBeVisible()
     await expect(page).toHaveURL(/\/login/)
   })
 
-  test('entra y saluda por el nombre', async ({ page }) => {
-    await mockSupabase(page)
-    await login(page)
+  test('entra y saluda por el nombre del perfil', async ({ page, user }) => {
+    await login(page, user)
     await expect(page.getByText('Hola, Camila')).toBeVisible()
   })
 
-  test('el enlace de recuperar contraseña lleva a su pantalla', async ({ page }) => {
-    await mockSupabase(page)
+  test('pide el enlace para recuperar la contraseña', async ({ page, user }) => {
     await page.goto('/login')
     await page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).click()
     await expect(page).toHaveURL(/\/forgot-password/)
-    await page.getByLabel('Correo electrónico').fill(USER.email)
+    await page.getByLabel('Correo electrónico').fill(user.email)
     await page.getByRole('button', { name: 'Enviar enlace' }).click()
     await expect(page.getByText(/Si hay una cuenta con/)).toBeVisible()
   })
 })
 
 test.describe('Tareas', () => {
-  test('apunta una tarea rápida y aparece en la lista', async ({ page }) => {
-    const db = await mockSupabase(page)
-    await login(page)
+  test('apunta una tarea rápida y queda guardada', async ({ page, user }) => {
+    await login(page, user)
     await page.goto('/todos')
 
     const input = page.getByPlaceholder('Apunta una tarea y pulsa Enter')
@@ -56,30 +52,43 @@ test.describe('Tareas', () => {
     await input.press('Enter')
 
     await expect(page.getByText('Repasar derivadas')).toBeVisible()
-    expect(db.tables.todos!.map(t => t.title)).toContain('Repasar derivadas')
+    await expect.poll(async () => (await admin().select('todos', `user_id=eq.${user.id}&select=title`)).map(t => t.title))
+      .toEqual(['Repasar derivadas'])
+
+    // Sigue ahí al recargar: viene de la base de datos, no solo de la pantalla
+    await page.reload()
+    await expect(page.getByText('Repasar derivadas')).toBeVisible()
   })
 
-  test('marca una tarea como hecha', async ({ page }) => {
-    const db = await mockSupabase(page, {
-      todos: [{
-        id: 'todo-1', user_id: USER.id, title: 'Entregar el informe', description: null,
-        status: 'pending', priority: 'medium', category_id: null, due_date: null,
-        completed_at: null, created_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T12:00:00Z'
-      }]
-    })
-    await login(page)
+  test('marca una tarea como hecha', async ({ page, user }) => {
+    await admin().insert('todos', { user_id: user.id, title: 'Entregar el informe', status: 'pending', priority: 'medium' })
+    await login(page, user)
     await page.goto('/todos')
-    await expect(page.getByText('Entregar el informe')).toBeVisible()
 
     await page.getByRole('button', { name: 'Completar «Entregar el informe»' }).click()
-    await expect.poll(() => db.tables.todos![0]!.status).toBe('completed')
+    await expect.poll(async () => (await admin().select('todos', `user_id=eq.${user.id}&select=status`))[0]?.status)
+      .toBe('completed')
+  })
+
+  test('no ve las tareas de otra persona', async ({ page, user }) => {
+    const api = admin()
+    const other = await api.createUser(`otra+${Date.now()}@example.test`, 'contraseña-de-prueba-123', 'Otra')
+    try {
+      await api.insert('todos', { user_id: other.id, title: 'Tarea ajena', status: 'pending', priority: 'medium' })
+      await api.insert('todos', { user_id: user.id, title: 'Tarea propia', status: 'pending', priority: 'medium' })
+      await login(page, user)
+      await page.goto('/todos')
+      await expect(page.getByText('Tarea propia')).toBeVisible()
+      await expect(page.getByText('Tarea ajena')).toHaveCount(0)
+    } finally {
+      await api.deleteUser(other.id)
+    }
   })
 })
 
 test.describe('Gastos', () => {
-  test('apunta un gasto y suma al total de la semana', async ({ page }) => {
-    const db = await mockSupabase(page)
-    await login(page)
+  test('apunta un gasto y queda guardado', async ({ page, user }) => {
+    await login(page, user)
     await page.goto('/expenses')
 
     await page.getByLabel('Importe').fill('3.50')
@@ -89,7 +98,23 @@ test.describe('Gastos', () => {
 
     await expect(page.getByText('Almuerzo').first()).toBeVisible()
     await expect(page.getByText('$3.50').first()).toBeVisible()
-    const saved = db.tables.expenses![0]!
-    expect(saved).toMatchObject({ amount: 3.5, category: 'comida', description: 'Almuerzo' })
+    await expect.poll(async () => admin().select('expenses', `user_id=eq.${user.id}&select=amount,category,description,source`))
+      .toEqual([{ amount: 3.5, category: 'comida', description: 'Almuerzo', source: 'app' }])
+  })
+})
+
+test.describe('Cuenta', () => {
+  test('eliminar la cuenta borra el usuario y sus datos', async ({ page, user }) => {
+    await admin().insert('todos', { user_id: user.id, title: 'Algo que se borrará', status: 'pending', priority: 'low' })
+    await login(page, user)
+    await page.goto('/profile')
+
+    await page.getByRole('button', { name: 'Eliminar cuenta' }).click()
+    await page.getByLabel('Escribe tu correo para confirmar').fill(user.email)
+    await page.getByRole('button', { name: 'Eliminar mi cuenta' }).click()
+
+    await expect(page).toHaveURL(/\/login/)
+    await expect.poll(async () => (await admin().select('profiles', `id=eq.${user.id}`)).length).toBe(0)
+    expect(await admin().select('todos', `user_id=eq.${user.id}`)).toEqual([])
   })
 })

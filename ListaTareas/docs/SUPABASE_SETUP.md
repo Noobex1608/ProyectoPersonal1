@@ -26,12 +26,12 @@ Aplica en orden todas las migraciones de `supabase/migrations/`:
 
 | Migración | Qué crea |
 |---|---|
-| `20231101000000_base_schema.sql` | Tablas base (profiles, todos, categories, subtasks, tags, notifications, ai_*), RLS y el trigger que crea el perfil al registrarse |
-| `20240607_add_moodle_columns.sql` | Columnas para Moodle |
-| `20260114_add_study_mode.sql` | Modo estudio: sesiones, exámenes y resultados |
-| `20260114_add_vector_embeddings.sql` | pgvector y `pdf_chunks` para RAG |
+| `20261204133931_base_schema.sql` | Tablas base (profiles, todos, categories, subtasks, tags, notifications, ai_*), RLS y el trigger que crea el perfil al registrarse |
+| `20261204133932_add_moodle_columns.sql` | Columnas para Moodle |
+| `20261204134017_add_study_mode.sql` | Modo estudio: sesiones, exámenes y resultados |
+| `20261204134018_add_vector_embeddings.sql` | pgvector y `pdf_chunks` para RAG |
 | `20260117_*` | Integración con Telegram |
-| `20260118000000_security_fixes.sql` | RLS en `telegram_link_codes` y vistas con `security_invoker` |
+| `20261204134024_security_fixes.sql` | RLS en `telegram_link_codes` y vistas con `security_invoker` |
 
 ## 4. Configurar los secrets de las Edge Functions
 
@@ -51,7 +51,7 @@ Opcionales:
 - `AI_DAILY_LIMIT` es el número de peticiones de IA (texto e imagen) por usuario y día; por defecto `60`. Lo comparten la web, el tutor y el bot de Telegram (en el bot cuenta un mensaje).
 - `AI_DAILY_EMBED_LIMIT` es el número de embeddings por usuario y día; por defecto `1500`. Cada PDF del Modo Estudio genera uno por fragmento de unas 1000 letras.
 
-El consumo se guarda en la tabla `ai_usage` (migración `20261205000000_ai_daily_quota.sql`). Para ver quién usa más IA hoy:
+El consumo se guarda en la tabla `ai_usage` (migración `20261205174825_ai_daily_quota.sql`). Para ver quién usa más IA hoy:
 
 ```sql
 SELECT user_id, kind, calls FROM ai_usage WHERE day = current_date ORDER BY calls DESC;

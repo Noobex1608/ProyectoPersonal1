@@ -1,16 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
-import { ANON_KEY, SUPABASE_URL } from './e2e/supabase-mock'
+import { localSupabase } from './e2e/local-supabase'
 
 /**
  * Pruebas de extremo a extremo (npm run test:e2e).
  *
- * Levantan la app con Vite apuntando a un Supabase ficticio que cada prueba
- * simula en el navegador (e2e/supabase-mock.ts). Usan el Chrome instalado en el
- * equipo (en GitHub Actions viene de serie), así que no hay que descargar
- * navegadores con `playwright install`.
+ * Necesitan el Supabase local en marcha (npx supabase start, con Docker): la app
+ * se levanta con Vite apuntando a él, así que se prueban de verdad el login, las
+ * políticas RLS, las migraciones y las funciones. Usan el Chrome instalado en el
+ * equipo (en GitHub Actions viene de serie): no hace falta `playwright install`.
  */
 
 const PORT = 4180
+const supabase = localSupabase()
 
 export default defineConfig({
   testDir: './e2e',
@@ -37,10 +38,10 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    // Las variables del proceso ganan a las de .env: nunca se usa el Supabase real
+    // Las variables del proceso ganan a las de .env: nunca se usa el Supabase de producción
     env: {
-      VITE_SUPABASE_URL: SUPABASE_URL,
-      VITE_SUPABASE_ANON_KEY: ANON_KEY
+      VITE_SUPABASE_URL: supabase.url,
+      VITE_SUPABASE_ANON_KEY: supabase.anonKey
     }
   }
 })

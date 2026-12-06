@@ -5,10 +5,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Del color de la barra de arriba (--color-surface) en cada modo -->
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1d1f21" media="(prefers-color-scheme: dark)" />
+    <!-- Del color de la barra de arriba (--color-surface); lo ajusta el script de abajo -->
+    <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Tema elegido en Perfil (o el del sistema) antes de pintar, sin destello.
+      // src/composables/useTheme.ts lo mantiene al día después.
+      (function () {
+        var saved = null
+        try { saved = localStorage.getItem('apunta:theme') } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1d1f21' : '#ffffff')
+      })()
+    </script>
     <meta name="description" content="Tareas, estudio y gastos de la universidad en un solo sitio." />
     <title>Apunta</title>
     <script>

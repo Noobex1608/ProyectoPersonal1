@@ -59,9 +59,21 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # Usan el Chrome que ya trae el runner y un Supabase simulado: sin descargas ni secretos
+      # Supabase de verdad en Docker, con las migraciones del repo aplicadas desde cero
+      - name: Arrancar Supabase local
+        run: npx supabase start -x studio,imgproxy,vector,logflare,supavisor,postgres-meta
+
+      # Usan el Chrome que ya trae el runner: sin descargar navegadores ni secretos
       - name: Playwright
         run: npm run test:e2e
+
+      - name: Logs de Supabase si algo falla
+        if: failure()
+        run: docker ps -a --format '{{.Names}}' | grep supabase | xargs -I{} sh -c 'echo "::group::{}"; docker logs --tail 80 {}; echo "::endgroup::"'
+
+      - name: Parar Supabase
+        if: always()
+        run: npx supabase stop --no-backup
 
       - name: Guardar trazas si algo falla
         if: failure()

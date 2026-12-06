@@ -78,3 +78,21 @@ La aplicación requiere las siguientes tablas en Supabase:
 - `npm run dev` - Modo desarrollo
 - `npm run build` - Compilar para producción
 - `npm run preview` - Vista previa de producción
+- `npm test` - Pruebas unitarias (Vitest)
+- `npm run test:e2e` - Pruebas de extremo a extremo (Playwright)
+
+### Pruebas de extremo a extremo
+
+Corren contra un Supabase local de verdad, en Docker, con las migraciones de
+`supabase/migrations` aplicadas desde cero: login, políticas RLS, triggers y la
+función `delete-account` incluidos. Cada prueba crea su propio usuario y lo borra
+al terminar. Usan el Chrome instalado en el equipo.
+
+```bash
+npx supabase start   # la primera vez descarga las imágenes de Docker
+npm run test:e2e
+npx supabase stop    # al terminar
+```
+
+Nunca tocan el Supabase de producción: la app de pruebas se levanta con la URL y
+las claves del stack local, que ganan a las del `.env`.
