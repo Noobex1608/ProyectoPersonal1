@@ -12,6 +12,7 @@
 }
 
 .btn-primary,
+.btn-secondary,
 .btn-ghost,
 .btn-danger {
   display: inline-flex;
@@ -35,11 +36,23 @@
 }
 
 .btn-primary:hover:not(:disabled) {
-  border-color: var(--color-primary-ink);
+  border-color: var(--color-primary-deep);
   background: var(--color-primary-deep);
 }
 
+/* Acción de apoyo junto a la principal (p. ej. guardar el presupuesto) */
+.btn-secondary {
+  border: 1px solid var(--color-gray-300);
+  background: var(--color-surface);
+  color: var(--color-gray-900);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
 .btn-primary:disabled,
+.btn-secondary:disabled,
 .btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -112,7 +125,7 @@
   background: none;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   cursor: pointer;
 }
 
@@ -123,7 +136,7 @@
 
 button:focus-visible,
 .category-option:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -228,9 +241,9 @@ button:focus-visible,
 
 .text-input:focus,
 .money-input:focus-within {
-  border-color: var(--color-primary-tint);
+  border-color: var(--color-accent-tint);
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .money-input {
@@ -301,10 +314,10 @@ button:focus-visible,
 }
 
 .category-option:has(input:checked) {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .option-glyph {

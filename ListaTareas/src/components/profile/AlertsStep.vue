@@ -189,7 +189,7 @@ async function togglePush() {
 }
 
 .switch[aria-checked='true'] {
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
 }
 
 .switch:disabled {
@@ -198,7 +198,7 @@ async function togglePush() {
 }
 
 .switch:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

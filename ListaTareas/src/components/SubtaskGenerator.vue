@@ -116,8 +116,8 @@ const generateSubtasks = async () => {
 
 .task-input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .task-textarea {
@@ -133,8 +133,8 @@ const generateSubtasks = async () => {
 
 .task-textarea:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(240, 101, 67, 0.1);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .generate-btn {
@@ -142,9 +142,9 @@ const generateSubtasks = async () => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
   font-weight: 600;
@@ -153,8 +153,7 @@ const generateSubtasks = async () => {
 }
 
 .generate-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(240, 101, 67, 0.3);
+  background: var(--color-accent-hover);
 }
 
 .generate-btn:disabled {
@@ -234,7 +233,7 @@ const generateSubtasks = async () => {
   background: var(--color-gray-50);
   border-radius: 12px;
   padding: 1.25rem;
-  border: 1px solid var(--color-sandy-tint);
+  border: 1px solid var(--color-accent-tint);
   transition: all 0.3s ease;
 }
 
@@ -253,8 +252,8 @@ const generateSubtasks = async () => {
 .subtask-number {
   width: 28px;
   height: 28px;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
+  background: var(--color-accent-strong);
+  color: #fff;
   border-radius: 50%;
   display: flex;
   align-items: center;

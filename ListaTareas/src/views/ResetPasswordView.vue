@@ -1,13 +1,5 @@
 <template>
-  <div class="login-view">
-    <div class="login-card">
-      <div class="login-header">
-        <div class="logo">
-          <ClipboardDocumentListIcon class="logo-icon" aria-hidden="true" />
-          <h1>Apunta</h1>
-        </div>
-        <p>Contraseña nueva</p>
-      </div>
+  <AuthLayout title="Contraseña nueva">
 
       <p v-if="state === 'checking'" class="lead" role="status">Comprobando el enlace…</p>
 
@@ -64,17 +56,16 @@
         </button>
       </form>
 
-      <div v-if="state !== 'done'" class="login-footer">
+      <template v-if="state !== 'done'" #footer>
         <p><router-link to="/login">Volver a iniciar sesión</router-link></p>
-      </div>
-    </div>
-  </div>
+      </template>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
+import AuthLayout from '@/components/auth/AuthLayout.vue'
 import { AuthRepository } from '@/repositories'
 import { useAuthStore } from '@/stores/auth'
 import { authErrorMessage } from '@/utils/authErrors'
@@ -153,11 +144,3 @@ async function handleSubmit() {
 </script>
 
 <style scoped src="../components/auth/auth-ui.css"></style>
-
-<style scoped>
-.btn-link {
-  display: block;
-  text-align: center;
-  text-decoration: none;
-}
-</style>

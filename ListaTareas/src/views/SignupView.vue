@@ -1,77 +1,71 @@
 <template>
-  <div class="signup-view">
-    <div class="signup-card">
-      <div class="signup-header">
-        <div class="logo">
-          <ClipboardDocumentListIcon class="logo-icon" />
-          <h1>Apunta</h1>
-        </div>
-        <p>Crea tu cuenta</p>
+  <AuthLayout title="Crea tu cuenta" lead="Tus entregas, sus avisos y tu estudio en un solo sitio.">
+    <form @submit.prevent="handleSignup">
+      <div class="form-group">
+        <label for="fullName">Nombre</label>
+        <input
+          id="fullName"
+          v-model="fullName"
+          type="text"
+          autocomplete="name"
+          placeholder="Cómo quieres que te saludemos"
+          :disabled="loading"
+        />
       </div>
 
-      <form @submit.prevent="handleSignup">
-        <div class="form-group">
-          <label for="fullName">Nombre completo</label>
-          <input 
-            type="text" 
-            id="fullName" 
-            v-model="fullName" 
-            placeholder="Tu nombre"
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="email">Correo electrónico</label>
-          <input 
-            type="email" 
-            id="email" 
-            v-model="email" 
-            required
-            placeholder="tu@email.com"
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="password">Contraseña</label>
-          <input 
-            type="password" 
-            id="password" 
-            v-model="password" 
-            required
-            placeholder="••••••••"
-            minlength="6"
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="confirmPassword">Confirmar contraseña</label>
-          <input 
-            type="password" 
-            id="confirmPassword" 
-            v-model="confirmPassword" 
-            required
-            placeholder="••••••••"
-            :disabled="loading"
-          />
-        </div>
-
-        <div v-if="errorMessage" class="error-message" role="alert">
-          {{ errorMessage }}
-        </div>
-
-        <button type="submit" class="btn-primary" :disabled="loading">
-          {{ loading ? 'Creando cuenta...' : 'Registrarse' }}
-        </button>
-      </form>
-
-      <div class="signup-footer">
-        <p>¿Ya tienes cuenta? <router-link to="/login">Inicia sesión aquí</router-link></p>
+      <div class="form-group">
+        <label for="email">Correo electrónico</label>
+        <input
+          id="email"
+          v-model="email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="tu@email.com"
+          :disabled="loading"
+        />
       </div>
-    </div>
-  </div>
+
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <input
+          id="password"
+          v-model="password"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="new-password"
+          aria-describedby="password-hint"
+          :disabled="loading"
+        />
+        <p id="password-hint" class="hint">Al menos 6 caracteres.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="confirmPassword">Repite la contraseña</label>
+        <input
+          id="confirmPassword"
+          v-model="confirmPassword"
+          type="password"
+          required
+          autocomplete="new-password"
+          :disabled="loading"
+        />
+      </div>
+
+      <div v-if="errorMessage" class="error-message" role="alert">
+        {{ errorMessage }}
+      </div>
+
+      <button type="submit" class="btn-primary" :disabled="loading">
+        {{ loading ? 'Creando cuenta…' : 'Crear cuenta' }}
+      </button>
+    </form>
+
+    <template #footer>
+      <p>¿Ya tienes cuenta? <router-link to="/login">Entra</router-link></p>
+    </template>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
@@ -80,7 +74,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { authErrorMessage } from '../utils/authErrors'
-import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
+import AuthLayout from '../components/auth/AuthLayout.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -124,130 +118,4 @@ async function handleSignup() {
 }
 </script>
 
-<style scoped>
-.signup-view {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  padding: 1rem;
-}
-
-.signup-card {
-  background: var(--color-surface);
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-  padding: 2rem;
-  width: 100%;
-  max-width: 400px;
-}
-
-.signup-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.logo-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--color-primary);
-}
-
-.signup-header h1 {
-  margin: 0;
-  font-size: 2rem;
-  color: var(--color-gray-900);
-}
-
-.signup-header p {
-  margin: 0;
-  color: var(--color-gray-500);
-}
-
-.form-group {
-  margin-bottom: 1.5rem;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  color: var(--color-gray-700);
-}
-
-.form-group input {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid var(--color-gray-300);
-  border-radius: 6px;
-  font-size: 1rem;
-  transition: border-color 0.2s;
-}
-
-.form-group input:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
-}
-
-.form-group input:disabled {
-  background: var(--color-surface-muted);
-  cursor: not-allowed;
-}
-
-.error-message {
-  background: var(--color-error-wash);
-  color: var(--color-error-deep);
-  padding: 0.75rem;
-  border-radius: 6px;
-  margin-bottom: 1rem;
-  font-size: 0.875rem;
-}
-
-.btn-primary {
-  width: 100%;
-  padding: 0.75rem;
-  background: var(--color-primary-strong);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-deep);
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.signup-footer {
-  margin-top: 1.5rem;
-  text-align: center;
-  color: var(--color-gray-500);
-}
-
-.signup-footer a {
-  color: var(--color-primary-ink);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.signup-footer a:hover {
-  text-decoration: underline;
-}
-</style>
+<style scoped src="../components/auth/auth-ui.css"></style>

@@ -122,9 +122,9 @@ const formatDate = (dateString: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
   font-weight: 600;
@@ -133,8 +133,7 @@ const formatDate = (dateString: string) => {
 }
 
 .generate-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(240, 157, 81, 0.3);
+  background: var(--color-accent-hover);
 }
 
 .generate-btn:disabled {
@@ -172,12 +171,13 @@ const formatDate = (dateString: string) => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
   padding: 0.75rem 1.5rem;
   border-radius: 9999px;
   font-weight: 600;
   align-self: flex-start;
+  border: 1px solid var(--color-accent-tint);
 }
 
 .date-badge svg {
@@ -204,7 +204,7 @@ const formatDate = (dateString: string) => {
 }
 
 .stat-card.pending {
-  border-color: var(--color-sandy-tint);
+  border-color: var(--color-accent-tint);
 }
 
 .stat-card.overdue {
@@ -261,11 +261,11 @@ const formatDate = (dateString: string) => {
 }
 
 .section-card.recommendations {
-  border: 1px solid var(--color-sandy-tint);
+  border: 1px solid var(--color-accent-tint);
 }
 
 .motivational-card {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  background: var(--color-accent-wash);
   border-radius: 16px;
   padding: 2rem;
   color: var(--color-gray-900);

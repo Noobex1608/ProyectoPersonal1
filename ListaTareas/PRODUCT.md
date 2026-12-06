@@ -37,7 +37,7 @@ Tasks and studying live in the same place: an assignment can be imported from Mo
 ## Brand Commitments
 
 - Name: **Apunta**. The repository folder (`ListaTareas/`) and the Vercel project (`proyecto-personal1`) keep their old technical names.
-- No logo or brand assets exist yet (only Vite/Vue placeholders in `public/` and `src/assets/`).
+- Logo: the «A» with a check mark on a tomato tile (`public/favicon.svg`, `src/components/BrandMark.vue`); see DESIGN.md › Brand mark.
 
 ## Evidence on Hand
 

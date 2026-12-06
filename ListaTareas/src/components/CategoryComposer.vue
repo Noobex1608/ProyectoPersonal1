@@ -310,9 +310,9 @@ defineExpose({ focusName })
 }
 
 .text-input:focus {
-  border-color: var(--color-primary-tint);
+  border-color: var(--color-accent-tint);
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .text-input.has-error {
@@ -376,7 +376,7 @@ defineExpose({ focusName })
 }
 
 .swatch:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
 
@@ -430,12 +430,12 @@ defineExpose({ focusName })
 }
 
 .icon-option:has(input:checked) {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
 }
 
 .icon-option:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
@@ -446,7 +446,7 @@ defineExpose({ focusName })
 }
 
 .icon-option:has(input:checked) .icon-glyph {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .icon-initial {
@@ -485,7 +485,7 @@ defineExpose({ focusName })
 }
 
 .btn-primary:hover:not(:disabled) {
-  border-color: var(--color-primary-ink);
+  border-color: var(--color-primary-deep);
   background: var(--color-primary-deep);
 }
 

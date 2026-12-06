@@ -1,5 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+// Figtree alojada con la app (sin peticiones a Google; el service worker la guarda para usarla sin conexión)
+import '@fontsource-variable/figtree/wght.css'
 import './style.css'
 import App from './App.vue'
 import router from './router'

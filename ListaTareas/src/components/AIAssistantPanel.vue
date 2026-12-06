@@ -177,8 +177,8 @@ defineExpose({ openMenu })
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
+  background: var(--color-accent-strong);
+  color: #fff;
 }
 
 .ai-mark svg {
@@ -229,13 +229,13 @@ defineExpose({ openMenu })
 }
 
 .tool:hover {
-  background: var(--color-primary-wash);
+  background: var(--color-accent-wash);
 }
 
 .tool-icon {
   width: 1.25rem;
   height: 1.25rem;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .tool-text {

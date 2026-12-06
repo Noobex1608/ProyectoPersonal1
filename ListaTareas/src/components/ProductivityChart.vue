@@ -135,9 +135,9 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
   font-weight: 600;
@@ -146,8 +146,7 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
 }
 
 .analyze-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(240, 101, 67, 0.3);
+  background: var(--color-accent-hover);
 }
 
 .analyze-btn:disabled {
@@ -215,7 +214,7 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
 }
 
 .metric-icon.time {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  background: var(--color-accent-strong);
 }
 
 .metric-value {
@@ -279,7 +278,7 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
 
 .bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  background: var(--color-accent);
   border-radius: 8px;
   transition: width 0.5s ease;
 }
@@ -289,11 +288,11 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
 }
 
 .priority-bar.high .bar-fill {
-  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  background: var(--color-error);
 }
 
 .priority-bar.medium .bar-fill {
-  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-primary-strong) 100%);
+  background: var(--color-amber);
 }
 
 .priority-bar.low .bar-fill {

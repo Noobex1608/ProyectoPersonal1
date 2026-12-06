@@ -381,7 +381,7 @@ function closeForm() {
 .greeting-icon {
   width: 1.5rem;
   height: 1.5rem;
-  color: var(--color-sandy);
+  color: var(--color-accent);
 }
 
 /* Time Filter Section */
@@ -416,7 +416,7 @@ function closeForm() {
 .section-icon {
   width: 1.5rem;
   height: 1.5rem;
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .time-filter {
@@ -449,7 +449,7 @@ function closeForm() {
 
 .filter-btn.active {
   background: var(--color-surface);
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
@@ -467,8 +467,8 @@ function closeForm() {
 }
 
 .filter-btn.active .filter-count {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .section {
@@ -498,7 +498,7 @@ function closeForm() {
 }
 
 .link {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   text-decoration: none;
   font-weight: 500;
 }
@@ -529,7 +529,7 @@ function closeForm() {
 .empty-icon {
   width: 3rem;
   height: 3rem;
-  color: var(--color-primary);
+  color: var(--color-accent);
   opacity: 0.6;
 }
 

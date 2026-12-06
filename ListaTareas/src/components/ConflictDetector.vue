@@ -136,9 +136,9 @@ const getPriorityLabel = (priority: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
   font-weight: 600;
@@ -147,8 +147,7 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .detect-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(240, 101, 67, 0.3);
+  background: var(--color-accent-hover);
 }
 
 .detect-btn:disabled {
@@ -188,13 +187,13 @@ const getPriorityLabel = (priority: string) => {
   padding: 1rem;
   background: linear-gradient(135deg, var(--color-error-wash) 0%, var(--color-amber-wash) 100%);
   border-radius: 12px;
-  border: 1px solid var(--color-primary-tint);
+  border: 1px solid var(--color-accent-tint);
 }
 
 .conflicts-header svg {
   width: 24px;
   height: 24px;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   flex-shrink: 0;
 }
 
@@ -215,7 +214,7 @@ const getPriorityLabel = (priority: string) => {
   background: var(--color-gray-50);
   border-radius: 12px;
   padding: 1.5rem;
-  border: 2px solid var(--color-primary);
+  border: 2px solid var(--color-accent);
 }
 
 .conflict-header {
@@ -229,12 +228,13 @@ const getPriorityLabel = (priority: string) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
   padding: 0.5rem 1rem;
   border-radius: 9999px;
   font-weight: 600;
   font-size: 0.875rem;
+  border: 1px solid var(--color-accent-tint);
 }
 
 .date-badge svg {
@@ -273,7 +273,7 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .task-item.priority-high {
-  border-color: var(--color-primary-tint);
+  border-color: var(--color-accent-tint);
 }
 
 .task-item.priority-medium {
@@ -296,11 +296,11 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .priority-high .priority-dot {
-  background: var(--color-primary);
+  background: var(--color-error);
 }
 
 .priority-medium .priority-dot {
-  background: var(--color-primary);
+  background: var(--color-amber);
 }
 
 .priority-low .priority-dot {
@@ -346,13 +346,13 @@ const getPriorityLabel = (priority: string) => {
 
 .conflict-reason {
   padding: 1rem;
-  background: rgba(240, 101, 67, 0.1);
+  background: var(--color-accent-wash);
   border-radius: 8px;
 }
 
 .conflict-suggestion {
   padding: 1rem;
-  background: rgba(240, 157, 81, 0.1);
+  background: var(--color-amber-wash);
   border-radius: 8px;
 }
 

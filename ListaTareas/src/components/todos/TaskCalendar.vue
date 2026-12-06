@@ -220,9 +220,9 @@ function goToday() {
 .icon-btn:hover,
 .today-btn:hover,
 .add-btn:hover {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .add-icon {
@@ -285,11 +285,11 @@ function goToday() {
 }
 
 .day:hover {
-  border-color: var(--color-primary-tint);
+  border-color: var(--color-accent-tint);
 }
 
 .day:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
@@ -309,13 +309,13 @@ function goToday() {
 
 .day.load-busy,
 .legend-swatch.load-busy {
-  background: var(--color-primary-tint);
+  background: var(--color-accent-tint);
   border-color: transparent;
 }
 
 .day.is-selected {
-  border-color: var(--color-primary-strong);
-  box-shadow: inset 0 0 0 1px var(--color-primary-strong);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 .day-num {
@@ -334,7 +334,7 @@ function goToday() {
   margin: -0.125rem;
   padding: 0 0.25rem;
   border-radius: 999px;
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
   color: #fff;
 }
 

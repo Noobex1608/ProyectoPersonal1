@@ -334,8 +334,8 @@ function formatFileSize(bytes: number): string {
 }
 
 .drop-zone.dragging {
-  border-color: var(--color-primary-strong);
-  background: var(--color-primary-wash);
+  border-color: var(--color-accent);
+  background: var(--color-accent-wash);
 }
 
 .drop-zone.has-file {
@@ -363,7 +363,7 @@ function formatFileSize(bytes: number): string {
 }
 
 .dragging .drop-icon {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .drop-title {
@@ -393,9 +393,9 @@ function formatFileSize(bytes: number): string {
 }
 
 .btn-secondary:hover {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .file-row {
@@ -488,7 +488,7 @@ function formatFileSize(bytes: number): string {
 
 .progress-fill {
   height: 100%;
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
   transform-origin: left center;
   transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -525,19 +525,19 @@ function formatFileSize(bytes: number): string {
   gap: 0.375rem;
   align-self: flex-start;
   padding: 0.5625rem 1rem;
-  border: none;
+  border: 1px solid var(--color-accent-tint);
   border-radius: 8px;
-  background: var(--color-primary-strong);
+  background: var(--color-accent-wash);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-accent-ink);
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 
 .analyze-button:hover:not(:disabled) {
-  background: var(--color-primary-deep);
+  background: var(--color-accent-hover);
 }
 
 .analyze-button:disabled {
@@ -566,7 +566,7 @@ function formatFileSize(bytes: number): string {
 .btn-secondary:focus-visible,
 .remove-button:focus-visible,
 .analyze-button:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

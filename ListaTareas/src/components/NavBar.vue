@@ -3,7 +3,7 @@
     <div class="nav-container">
       <div class="nav-brand">
         <router-link to="/">
-          <ClipboardDocumentListIcon class="logo-icon" aria-hidden="true" />
+          <BrandMark class="logo-icon" />
           <h1>Apunta</h1>
         </router-link>
       </div>
@@ -43,7 +43,7 @@
       <div class="nav-actions">
         <button v-if="user" @click="handleSignOut" class="btn-signout">
           <ArrowRightOnRectangleIcon class="btn-icon" aria-hidden="true" />
-          Cerrar Sesión
+          Cerrar sesión
         </button>
         <button
           ref="menuToggle"
@@ -70,8 +70,8 @@ import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { useEscapeKey } from '../composables/useEscapeKey'
 import OfflineBanner from './OfflineBanner.vue'
+import BrandMark from './BrandMark.vue'
 import { 
-  ClipboardDocumentListIcon,
   ChartBarIcon,
   CheckCircleIcon,
   FolderIcon,
@@ -162,7 +162,6 @@ async function handleSignOut() {
 .logo-icon {
   width: 1.75rem;
   height: 1.75rem;
-  color: var(--color-primary);
 }
 
 .nav-menu {
@@ -187,14 +186,15 @@ async function handleSignOut() {
   white-space: nowrap;
 }
 
+/* Al pasar, solo se aclara: el color queda para la sección en la que estás */
 .nav-link:hover {
-  color: var(--color-primary-ink);
-  background: var(--color-primary-wash);
+  color: var(--color-gray-900);
+  background: var(--color-surface-muted);
 }
 
 .nav-link.router-link-active {
-  color: var(--color-primary-ink);
-  background: var(--color-primary-wash);
+  color: var(--color-accent-ink);
+  background: var(--color-accent-wash);
 }
 
 .nav-signout {
@@ -217,25 +217,29 @@ async function handleSignOut() {
   gap: 1rem;
 }
 
+/* Discreto: se usa poco y no debe competir con la acción principal. El rojo aparece solo al pasar */
 .btn-signout {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.625rem 1rem;
-  background: var(--color-error);
-  color: white;
-  border: none;
+  padding: 0.5625rem 0.875rem;
+  background: transparent;
+  color: var(--color-gray-600);
+  border: 1px solid var(--color-line);
   border-radius: 8px;
+  font-family: inherit;
   font-weight: 500;
   font-size: 0.875rem;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .btn-signout:hover {
-  background: var(--color-error-deep);
+  color: var(--color-error-ink);
+  background: var(--color-error-wash);
+  border-color: var(--color-error-tint);
 }
 
 .btn-icon {

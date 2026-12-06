@@ -33,7 +33,7 @@
 }
 
 .btn-primary:hover {
-  border-color: var(--color-primary-ink);
+  border-color: var(--color-primary-deep);
   background: var(--color-primary-deep);
 }
 

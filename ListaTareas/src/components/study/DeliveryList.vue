@@ -74,7 +74,7 @@ const emit = defineEmits<{ select: [id: string] }>()
 }
 
 .delivery.selected {
-  background: var(--color-primary-wash);
+  background: var(--color-accent-wash);
 }
 
 .delivery-title {
@@ -85,7 +85,7 @@ const emit = defineEmits<{ select: [id: string] }>()
 }
 
 .delivery.selected .delivery-title {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .delivery-meta {
@@ -111,13 +111,13 @@ const emit = defineEmits<{ select: [id: string] }>()
 
 .delivery-other .delivery-title {
   font-size: 0.875rem;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .other-icon {
   width: 1rem;
   height: 1rem;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 /* En el móvil las entregas son una tira horizontal */
@@ -153,7 +153,7 @@ const emit = defineEmits<{ select: [id: string] }>()
   }
 
   .delivery.selected {
-    border-color: var(--color-primary-tint);
+    border-color: var(--color-accent-tint);
   }
 
   .delivery-other {

@@ -489,7 +489,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
   transform-origin: left center;
   transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -569,8 +569,8 @@ onUnmounted(() => {
 }
 
 .option.chosen {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
 }
 
 .option-input {
@@ -578,11 +578,11 @@ onUnmounted(() => {
   height: 1rem;
   flex-shrink: 0;
   margin: 0;
-  accent-color: var(--color-primary-strong);
+  accent-color: var(--color-accent-strong);
 }
 
 .option-input:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -594,7 +594,7 @@ onUnmounted(() => {
 
 .option.chosen .option-label {
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .answer-input {
@@ -613,7 +613,7 @@ onUnmounted(() => {
 }
 
 .answer-input:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
@@ -668,17 +668,18 @@ onUnmounted(() => {
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 .btn-primary {
-  background: var(--color-primary-strong);
-  color: #fff;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-deep);
+  background: var(--color-accent-hover);
 }
 
 .btn-ghost {
@@ -720,8 +721,8 @@ onUnmounted(() => {
 .spinner-lg {
   width: 1.75rem;
   height: 1.75rem;
-  border: 3px solid var(--color-primary-wash);
-  border-top-color: var(--color-primary-strong);
+  border: 3px solid var(--color-accent-wash);
+  border-top-color: var(--color-accent);
 }
 
 @keyframes spin {

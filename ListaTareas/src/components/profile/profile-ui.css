@@ -34,8 +34,8 @@
 
 .field input:focus {
   outline: none;
-  border-color: var(--color-primary-strong);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .field input:disabled {
@@ -77,8 +77,8 @@
 }
 
 .note.is-info {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .note.is-error {
@@ -160,9 +160,9 @@
 }
 
 .btn-secondary:hover:not(:disabled) {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .btn-danger {
@@ -186,14 +186,14 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   text-decoration: none;
   cursor: pointer;
 }
 
 .btn-text:hover {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
   text-decoration: none;
 }
 
@@ -231,7 +231,7 @@
 
 .btn:focus-visible,
 .btn-text:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

@@ -257,8 +257,8 @@ const subtasksProgress = computed(() => {
   padding: 0.25rem 0.5rem;
   border-radius: 6px;
   font-size: 0.75rem;
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .subtasks-progress {
@@ -278,7 +278,7 @@ const subtasksProgress = computed(() => {
 
 .progress-fill {
   height: 100%;
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
   transition: width 0.3s;
 }
 

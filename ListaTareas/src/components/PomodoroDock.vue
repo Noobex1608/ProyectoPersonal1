@@ -92,7 +92,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 
 .dock-main:focus-visible,
 .dock-btn:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -117,7 +117,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 .dock-phase {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .is-break .dock-phase {
@@ -167,7 +167,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 .dock-fill {
   display: block;
   height: 100%;
-  background: linear-gradient(135deg, var(--color-tomato), var(--color-sandy));
+  background: var(--color-primary);
   transform-origin: left center;
   transition: transform 1s linear;
 }

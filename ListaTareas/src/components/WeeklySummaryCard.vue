@@ -196,7 +196,7 @@ const upcomingLabel = computed(() => {
 .inline-link {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   text-decoration: none;
 }
 

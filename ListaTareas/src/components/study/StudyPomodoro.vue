@@ -21,7 +21,7 @@
       </span>
     </span>
     <div class="pomo-actions">
-      <button type="button" class="btn btn-primary" @click="toggle">
+      <button type="button" class="btn btn-pomodoro" @click="toggle">
         <PauseIcon v-if="pomodoro.running" class="btn-icon" />
         <PlayIcon v-else class="btn-icon" />
         {{ pomodoro.running ? 'Pausar' : pomodoro.started ? 'Reanudar' : 'Iniciar' }}
@@ -85,7 +85,7 @@ function toggle() {
 .pomo-phase {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .is-break .pomo-phase {
@@ -125,7 +125,7 @@ function toggle() {
 }
 
 .pomo-tick.current {
-  background: var(--color-primary-tint);
+  background: var(--color-accent-tint);
 }
 
 .pomo-track {
@@ -138,7 +138,7 @@ function toggle() {
 .pomo-fill {
   display: block;
   height: 100%;
-  background: linear-gradient(135deg, var(--color-tomato), var(--color-sandy));
+  background: var(--color-primary);
   transform-origin: left center;
   transition: transform 1s linear, background 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }

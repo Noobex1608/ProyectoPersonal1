@@ -206,13 +206,13 @@ function startFocus() {
 }
 
 .btn-secondary:hover {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

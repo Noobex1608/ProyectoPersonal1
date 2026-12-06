@@ -42,7 +42,7 @@ useWakeLock(() => pomodoro.running)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
+  background: var(--color-gray-50);
   color: var(--color-gray-900);
 }
 

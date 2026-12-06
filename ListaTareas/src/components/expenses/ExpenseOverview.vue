@@ -212,7 +212,7 @@ defineProps<{
   display: block;
   width: 100%;
   border-radius: 4px 4px 0 0;
-  background: var(--color-primary-tint);
+  background: var(--color-accent-tint);
   transition: height 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -221,7 +221,7 @@ defineProps<{
 }
 
 .day-col.is-today .day-bar {
-  background: var(--color-primary);
+  background: var(--color-accent);
 }
 
 .day-tick {
@@ -235,7 +235,7 @@ defineProps<{
 
 .day-col.is-today .day-tick {
   font-weight: 700;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .day-col.is-future .day-tick {

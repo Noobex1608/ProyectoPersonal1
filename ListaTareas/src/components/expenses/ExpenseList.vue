@@ -176,7 +176,7 @@ function nameOf(expense: Expense): string {
 }
 
 .expense-main:hover .expense-name {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .expense-row:hover {
@@ -184,7 +184,7 @@ function nameOf(expense: Expense): string {
 }
 
 .expense-row.is-editing {
-  background: var(--color-primary-wash);
+  background: var(--color-accent-wash);
 }
 
 .expense-body {

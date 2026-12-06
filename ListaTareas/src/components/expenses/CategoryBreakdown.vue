@@ -84,8 +84,8 @@ const emit = defineEmits<{
 }
 
 .breakdown-row.is-selected {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
 }
 
 .breakdown-body {
@@ -131,7 +131,7 @@ const emit = defineEmits<{
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-primary);
+  background: var(--color-accent);
   transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 

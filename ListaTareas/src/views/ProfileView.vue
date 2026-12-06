@@ -463,7 +463,7 @@ function toggleStep(id: StepId) {
 .progress-fill {
   display: block;
   height: 100%;
-  background: linear-gradient(135deg, var(--color-tomato), var(--color-sandy));
+  background: var(--color-accent-strong);
   transform-origin: left center;
   transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -493,7 +493,7 @@ function toggleStep(id: StepId) {
 }
 
 .step.is-open {
-  border-color: var(--color-primary-tint);
+  border-color: var(--color-accent-tint);
   box-shadow: 0 4px 12px -4px rgba(26, 28, 29, 0.12);
 }
 
@@ -520,11 +520,11 @@ function toggleStep(id: StepId) {
 }
 
 .step-head:hover .step-title {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .step-head:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 
@@ -545,7 +545,7 @@ function toggleStep(id: StepId) {
 }
 
 .is-next .step-num {
-  background: var(--color-primary-strong);
+  background: var(--color-accent-strong);
   color: #fff;
 }
 
@@ -614,8 +614,8 @@ function toggleStep(id: StepId) {
 }
 
 .pill-next {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .pill-pending {
@@ -654,8 +654,8 @@ function toggleStep(id: StepId) {
   gap: 0.875rem;
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
-  background: var(--color-primary-wash);
-  border: 1px solid var(--color-primary-tint);
+  background: var(--color-accent-wash);
+  border: 1px solid var(--color-accent-tint);
   border-radius: 12px;
 }
 
@@ -663,7 +663,7 @@ function toggleStep(id: StepId) {
   flex-shrink: 0;
   width: 1.75rem;
   height: 1.75rem;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .install-text {

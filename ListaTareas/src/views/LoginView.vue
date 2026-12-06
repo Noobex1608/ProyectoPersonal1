@@ -1,61 +1,55 @@
 <template>
-  <div class="login-view">
-    <div class="login-card">
-      <div class="login-header">
-        <div class="logo">
-          <ClipboardDocumentListIcon class="logo-icon" />
-          <h1>Apunta</h1>
-        </div>
-        <p>{{ authStore.mfaPending ? 'Verificación en dos pasos' : 'Inicia sesión para continuar' }}</p>
+  <AuthLayout
+    :title="authStore.mfaPending ? 'Verificación en dos pasos' : 'Entra en Apunta'"
+    :lead="authStore.mfaPending ? undefined : 'Sigue donde lo dejaste.'"
+  >
+    <MfaCodeForm v-if="authStore.mfaPending" :verify="verifyAndEnter" />
+
+    <form v-else @submit.prevent="handleLogin">
+      <div class="form-group">
+        <label for="email">Correo electrónico</label>
+        <input
+          id="email"
+          v-model="email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="tu@email.com"
+          :disabled="loading"
+        />
       </div>
 
-      <template v-if="authStore.mfaPending">
-        <MfaCodeForm :verify="verifyAndEnter" />
-        <div class="login-footer">
-          <p><button type="button" class="link-button" @click="useOtherAccount">Entrar con otra cuenta</button></p>
-        </div>
-      </template>
-
-      <form v-else @submit.prevent="handleLogin">
-        <div class="form-group">
-          <label for="email">Correo electrónico</label>
-          <input 
-            type="email" 
-            id="email" 
-            v-model="email" 
-            required
-            placeholder="tu@email.com"
-            :disabled="loading"
-          />
-        </div>
-
-        <div class="form-group">
+      <div class="form-group">
+        <div class="label-row">
           <label for="password">Contraseña</label>
-          <input 
-            type="password" 
-            id="password" 
-            v-model="password" 
-            required
-            placeholder="••••••••"
-            :disabled="loading"
-          />
           <router-link to="/forgot-password" class="field-link">¿Olvidaste tu contraseña?</router-link>
         </div>
-
-        <div v-if="errorMessage" class="error-message" role="alert">
-          {{ errorMessage }}
-        </div>
-
-        <button type="submit" class="btn-primary" :disabled="loading">
-          {{ loading ? 'Iniciando sesión...' : 'Iniciar Sesión' }}
-        </button>
-      </form>
-
-      <div v-if="!authStore.mfaPending" class="login-footer">
-        <p>¿No tienes cuenta? <router-link to="/signup">Regístrate aquí</router-link></p>
+        <input
+          id="password"
+          v-model="password"
+          type="password"
+          required
+          autocomplete="current-password"
+          :disabled="loading"
+        />
       </div>
-    </div>
-  </div>
+
+      <div v-if="errorMessage" class="error-message" role="alert">
+        {{ errorMessage }}
+      </div>
+
+      <button type="submit" class="btn-primary" :disabled="loading">
+        {{ loading ? 'Entrando…' : 'Iniciar sesión' }}
+      </button>
+    </form>
+
+    <template #footer>
+      <p v-if="authStore.mfaPending">
+        <button type="button" class="link-button" @click="useOtherAccount">Entrar con otra cuenta</button>
+      </p>
+      <p v-else>¿Aún no tienes cuenta? <router-link to="/signup">Crea una</router-link></p>
+    </template>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
@@ -65,8 +59,8 @@ import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { safeRedirect } from '../utils/pwa'
 import { authErrorMessage } from '../utils/authErrors'
+import AuthLayout from '../components/auth/AuthLayout.vue'
 import MfaCodeForm from '../components/auth/MfaCodeForm.vue'
-import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
 const route = useRoute()

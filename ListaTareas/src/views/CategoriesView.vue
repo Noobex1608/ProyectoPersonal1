@@ -532,7 +532,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .btn-primary:hover {
-  border-color: var(--color-primary-ink);
+  border-color: var(--color-primary-deep);
   background: var(--color-primary-deep);
 }
 
@@ -601,7 +601,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .cat-row.is-editing {
-  background: var(--color-primary-wash);
+  background: var(--color-accent-wash);
 }
 
 .cat-main {
@@ -658,7 +658,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .cat-main:hover .cat-name {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .cat-meta {
@@ -728,7 +728,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .tone-overdue { color: var(--color-error-ink); }
-.tone-today { color: var(--color-primary-strong); }
+.tone-today { color: var(--color-amber-ink); }
 .tone-soon { color: var(--color-gray-900); }
 .tone-later { color: var(--color-gray-500); }
 
@@ -787,7 +787,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .uncategorized:hover {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 /* Vacío: tres atajos de un clic */

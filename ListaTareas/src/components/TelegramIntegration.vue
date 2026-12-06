@@ -382,8 +382,8 @@ code {
 }
 
 .note.is-info {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .note.is-error {
@@ -481,9 +481,9 @@ code {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .btn-danger {
@@ -507,12 +507,12 @@ code {
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   cursor: pointer;
 }
 
 .btn-text:hover {
-  background: var(--color-primary-wash);
+  background: var(--color-accent-wash);
 }
 
 .btn-text.is-danger {
@@ -531,7 +531,7 @@ code {
 
 .btn:focus-visible,
 .btn-text:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -540,7 +540,7 @@ code {
   height: 1rem;
   flex-shrink: 0;
   border: 2px solid var(--color-gray-300);
-  border-top-color: var(--color-primary-strong);
+  border-top-color: var(--color-accent);
   border-radius: 9999px;
   animation: spin 0.8s linear infinite;
 }

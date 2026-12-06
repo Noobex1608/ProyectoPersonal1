@@ -93,23 +93,23 @@ onMounted(() => {
     startOnLoad: false,
     theme: 'base',
     securityLevel: 'strict',
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "'Figtree Variable', 'Figtree Fallback', system-ui, sans-serif",
     themeVariables: {
-      // Nodos con el tomate de Apunta y líneas suaves
-      primaryColor: '#fdece8',
+      // Nodos en petróleo, el color del estudio en Apunta, con líneas suaves
+      primaryColor: '#ecf3f3',
       primaryTextColor: '#1a1c1d',
-      primaryBorderColor: '#F06543',
-      secondaryColor: '#fff4ea',
+      primaryBorderColor: '#4e7d82',
+      secondaryColor: '#f5f9f9',
       secondaryTextColor: '#1a1c1d',
-      secondaryBorderColor: '#F09D51',
-      tertiaryColor: '#f9fafb',
+      secondaryBorderColor: '#d3e3e4',
+      tertiaryColor: '#faf8f5',
       tertiaryTextColor: '#374151',
-      tertiaryBorderColor: '#d1d5db',
-      lineColor: '#c2421f',
-      nodeBorder: '#F06543',
-      mainBkg: '#fdece8',
+      tertiaryBorderColor: '#d6d1c8',
+      lineColor: '#4e7d82',
+      nodeBorder: '#4e7d82',
+      mainBkg: '#ecf3f3',
       fontSize: '16px',
-      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      fontFamily: "'Figtree Variable', 'Figtree Fallback', system-ui, sans-serif"
     }
   })
   if (props.mermaidCode) {
@@ -399,12 +399,13 @@ async function copyToClipboard() {
 }
 
 .btn-primary {
-  background: var(--color-primary-strong);
-  color: #fff;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
 }
 
 .btn-primary:hover {
-  background: var(--color-primary-deep);
+  background: var(--color-accent-hover);
 }
 
 .btn-secondary {
@@ -414,9 +415,9 @@ async function copyToClipboard() {
 }
 
 .btn-secondary:hover {
-  border-color: var(--color-primary-tint);
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 .btn-ghost {
@@ -430,7 +431,7 @@ async function copyToClipboard() {
 
 .btn:focus-visible,
 .icon-btn:focus-visible {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -471,8 +472,8 @@ async function copyToClipboard() {
 .spinner-lg {
   width: 1.75rem;
   height: 1.75rem;
-  border: 3px solid var(--color-primary-wash);
-  border-top-color: var(--color-primary-strong);
+  border: 3px solid var(--color-accent-wash);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

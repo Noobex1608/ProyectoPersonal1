@@ -71,12 +71,12 @@ const deviceWord = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'móvil' :
 
 .segment.is-active {
   background: var(--color-surface);
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 .segment:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary-strong);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

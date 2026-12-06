@@ -510,8 +510,8 @@ form {
 .form-group textarea:focus,
 .form-group select:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .form-row {
@@ -538,8 +538,8 @@ form {
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.75rem;
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
   border-radius: 9999px;
   font-size: 0.875rem;
 }
@@ -550,7 +550,7 @@ form {
   padding: 0;
   margin-left: 0.25rem;
   cursor: pointer;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -575,8 +575,8 @@ form {
 
 /* El campo de etiquetas no tiene borde propio: el foco se marca en su contenedor */
 .tags-input:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .form-actions {
@@ -655,9 +655,9 @@ form {
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-sandy) 100%);
-  color: var(--color-gray-900);
-  border: none;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-tint);
   border-radius: 6px;
   font-size: 0.875rem;
   font-weight: 500;
@@ -682,12 +682,7 @@ form {
 
 .btn-inline-action:hover:not(:disabled),
 .btn-inline-label:hover:not(:disabled) {
-  transform: translateY(-50%) scale(1.05);
-  box-shadow: 0 4px 12px rgba(240, 101, 67, 0.3);
-}
-
-.btn-inline-label:hover:not(:disabled) {
-  transform: scale(1.05);
+  background: var(--color-accent-hover);
 }
 
 .btn-inline-action:disabled,

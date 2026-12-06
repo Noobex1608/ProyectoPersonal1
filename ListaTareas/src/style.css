@@ -1,4 +1,14 @@
 @import "tailwindcss";
+
+/* Arial con las medidas de Figtree (ancho y alto de línea): ocupa lo mismo mientras llega la fuente */
+@font-face {
+  font-family: 'Figtree Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 99.5%;
+  ascent-override: 95.5%;
+  descent-override: 25.1%;
+  line-gap-override: 0%;
+}
 *,
 *::before,
 *::after {
@@ -29,6 +39,22 @@
   --color-primary-tint: #f9bfae;
   --color-sandy-tint: #fad6b4;
 
+  /*
+   * Petróleo apagado: el complementario del tomate, con poca saturación (25 %)
+   * para que acompañe sin competir. Lleva la navegación, la selección, el foco,
+   * los enlaces y las herramientas de estudio e IA, casi siempre como fondo
+   * suave con texto (botones tonales). El tomate, el único color intenso, queda
+   * para la acción principal de cada pantalla, el logo y el Pomodoro.
+   * Reparto 60-30-10: papel cálido, petróleo, tomate.
+   */
+  --color-accent: #4e7d82;        /* bordes de foco, iconos, barras */
+  --color-accent-strong: #4e7d82; /* rellenos pequeños con blanco: interruptores, números, mosaicos (4,6:1) */
+  --color-accent-deep: #3d6569;
+  --color-accent-ink: #3d6569;    /* texto: 6,4:1 sobre blanco, 5,7:1 sobre el fondo suave */
+  --color-accent-wash: #ecf3f3;   /* fondo de botones tonales, selección y sección activa */
+  --color-accent-hover: #dfeced;
+  --color-accent-tint: #d3e3e4;   /* borde de botones tonales */
+
   /* Estados: base, fuerte (relleno con texto blanco), tinta (texto), fondo suave y borde suave */
   --color-success-strong: #047857;
   --color-success-ink: #065f46;
@@ -43,19 +69,19 @@
   --color-amber-wash: #fef3c7;
   --color-amber-tint: #fde68a;
 
-  /* Superficies y líneas */
-  --color-line: #e5e7eb;
-  --color-surface-muted: #f3f4f6;
+  /* Superficies y líneas: neutros cálidos, como papel */
+  --color-line: #e9e4dc;
+  --color-surface-muted: #f2efe9;
   --color-success: #10b981;
   --color-warning: #F09D51;
   --color-error: #ef4444;
   --color-info: #F06543;
   
   /* Escala de grises */
-  --color-gray-50: #f9fafb;
-  --color-gray-100: #E8E9EB;
-  --color-gray-200: #E0DFD5;
-  --color-gray-300: #d1d5db;
+  --color-gray-50: #faf8f5;
+  --color-gray-100: #efebe4;
+  --color-gray-200: #e6e1d8;
+  --color-gray-300: #d6d1c8;
   --color-gray-400: #9ca3af;
   --color-gray-500: #6b7280;
   --color-gray-600: #4b5563;
@@ -75,9 +101,12 @@
 
   color-scheme: light;
 
-  /* Typography */
-  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  /*
+   * Tipografía: Figtree, una sans geométrica amable (orden por la geometría,
+   * calidez por las curvas abiertas), la misma en todos los dispositivos.
+   * Mientras carga se ve Arial ajustada a sus medidas, así el texto no salta.
+   */
+  --font-family: 'Figtree Variable', 'Figtree Fallback', system-ui, sans-serif;
   
   /* Spacing */
   --spacing-xs: 0.25rem;
@@ -119,6 +148,12 @@
   --color-primary-wash: #34201b;
   --color-primary-tint: #6b3223;
   --color-sandy-tint: #5a3d22;
+
+  --color-accent: #7fa9ae;
+  --color-accent-ink: #a9cbcf;
+  --color-accent-wash: #1c2829;
+  --color-accent-hover: #243436;
+  --color-accent-tint: #2e4446;
 
   --color-success-ink: #6ee7b7;
   --color-success-wash: #11291f;
@@ -173,10 +208,12 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   line-height: 1.2;
   color: var(--color-gray-900);
+  text-wrap: balance;
 }
 
-h1 { font-size: 2.25rem; }
-h2 { font-size: 2rem; }
+/* Figtree es ancha: en los títulos grandes se junta un poco */
+h1 { font-size: 2.25rem; letter-spacing: -0.015em; }
+h2 { font-size: 2rem; letter-spacing: -0.01em; }
 h3 { font-size: 1.5rem; }
 h4 { font-size: 1.25rem; }
 h5 { font-size: 1.125rem; }
@@ -184,27 +221,28 @@ h6 { font-size: 1rem; }
 
 p {
   margin-bottom: var(--spacing-md);
+  text-wrap: pretty;
 }
 
 a {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   text-decoration: none;
   transition: color var(--transition-fast);
 }
 
 a:hover {
-  color: var(--color-primary-strong);
+  color: var(--color-accent-strong);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
 ::selection {
-  background: var(--color-primary-wash);
-  color: var(--color-primary-ink);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

@@ -114,7 +114,7 @@ const emit = defineEmits<{
 }
 
 .day--overdue { --node: var(--color-error-deep); --label: var(--color-error-ink); }
-.day--today { --node: var(--color-primary); --label: var(--color-primary-strong); }
+.day--today { --node: var(--color-accent); --label: var(--color-accent-ink); }
 .day--soon { --node: var(--color-gray-700); }
 .day--later { --node: var(--color-gray-400); }
 .day--done { --node: var(--color-success-strong); --label: var(--color-success-ink); }

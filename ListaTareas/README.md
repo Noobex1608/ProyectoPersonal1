@@ -1,85 +1,62 @@
-# Apunta
+# Apunta · app web
 
-Gestor de tareas para estudiantes con herramientas de estudio asistidas por IA.
+La app de Apunta: tareas y entregas, modo estudio con IA, gastos y avisos para estudiantes universitarios. La descripción general, el despliegue y la documentación están en el [README principal](../README.md).
 
-Una aplicación moderna de gestión de tareas construida con Vue 3, TypeScript, Pinia y Supabase.
+**Stack**: Vue 3, TypeScript, Vite, Pinia, Vue Router y Tailwind 4; Supabase (Postgres, Auth y Edge Functions) en el backend; Vitest y Playwright para las pruebas.
 
-## ✨ Características
+## Inicio rápido
 
-- 🔐 **Autenticación**: Login y registro de usuarios con Supabase Auth
-- ✅ **Gestión de Tareas**: Crear, editar, eliminar y completar tareas
-- 📁 **Categorías**: Organiza tus tareas con categorías personalizadas
-- 🏷️ **Etiquetas**: Agrega etiquetas para una mejor organización
-- 📊 **Dashboard**: Vista general de tus tareas pendientes, completadas y vencidas
-- ⏰ **Fechas límite**: Establece fechas de vencimiento para tus tareas
-- 🎯 **Prioridades**: Clasifica tareas por prioridad (baja, media, alta, urgente)
-- 📝 **Subtareas**: Divide tareas grandes en subtareas más pequeñas
-- 🔔 **Notificaciones**: Sistema de notificaciones (configuración en perfil)
-- 📱 **Responsive**: Diseño adaptable a todos los dispositivos
-- 🎨 **UI Moderna**: Interfaz limpia y fácil de usar
-
-## 🛠️ Tecnologías
-
-- **Frontend**: Vue 3, TypeScript, Pinia, Vue Router, Vite
-- **Backend**: Supabase (PostgreSQL)
-- **Utilidades**: date-fns
-
-## 🚀 Inicio Rápido
-
-### 1. Instalar dependencias
 ```bash
 npm install
 ```
 
-### 2. Configurar Supabase
-
-Crea un archivo `.env` en la raíz del proyecto:
+Crea un archivo `.env` en esta carpeta:
 
 ```env
-VITE_SUPABASE_URL=tu_supabase_url
-VITE_SUPABASE_ANON_KEY=tu_supabase_anon_key
+VITE_SUPABASE_URL=https://<ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<clave anon / publishable>
 ```
 
-Las claves de Gemini y Groq **no** van en el `.env` (todo lo que empieza por `VITE_` se publica en el navegador). Se guardan como secrets de Supabase y las usa la Edge Function `ai-proxy`:
+Las claves de Gemini y Groq **no** van en el `.env` (todo lo que empieza por `VITE_` se publica en el navegador). Se guardan como secrets de Supabase y las usan las Edge Functions:
 
 ```bash
-supabase secrets set GEMINI_API_KEY=tu_clave GROQ_API_KEY=tu_clave
-supabase functions deploy ai-proxy
+npx supabase secrets set GEMINI_API_KEY=tu_clave GROQ_API_KEY=tu_clave
+npx supabase functions deploy ai-proxy
 ```
-
-### 3. Ejecutar la aplicación
 
 ```bash
 npm run dev
 ```
 
-## 📁 Estructura del Proyecto
+## Estructura
 
 ```
 src/
-├── components/          # Componentes reutilizables
-├── views/              # Vistas/Páginas
-├── stores/             # Stores de Pinia
-├── composables/        # Composables reutilizables
-├── interfaces/         # Tipos TypeScript
-├── lib/                # Configuración
-├── router/             # Vue Router
-└── style.css           # Estilos globales
+├── components/   Componentes (auth/, expenses/, profile/, study/…) y BrandMark, el logo
+├── views/        Pantallas: dashboard, tareas, estudio, gastos, categorías, perfil y acceso
+├── stores/       Stores de Pinia
+├── composables/  Lógica reutilizable
+├── utils/        Funciones puras con sus pruebas
+├── router/       Rutas y guardas de sesión
+└── style.css     Tokens de diseño y estilos globales
+supabase/
+├── migrations/   Esquema, políticas RLS y triggers
+└── functions/    Edge Functions
+public/           Favicon, iconos de la app y service worker extra (push)
+docs/             Documentación y el generador de iconos (brand-icons.mjs)
 ```
 
-## 🗄️ Base de Datos
+El sistema visual (colores, tipografía, componentes y logo) está en [DESIGN.md](DESIGN.md).
 
-La aplicación requiere las siguientes tablas en Supabase:
-- profiles, categories, todos, subtasks, tags, todo_tags, notifications
-- ai_conversations, ai_messages, ai_actions (para futuras features)
+## Scripts
 
-## 📝 Scripts
-
-- `npm run dev` - Modo desarrollo
-- `npm run build` - Compilar para producción
-- `npm run preview` - Vista previa de producción
-- `npm test` - Pruebas unitarias (Vitest)
-- `npm run test:e2e` - Pruebas de extremo a extremo (Playwright)
+- `npm run dev`: modo desarrollo
+- `npm run build`: tipos y build de producción (incluye el service worker)
+- `npm run preview`: sirve `dist/` para probar la PWA
+- `npm test`: pruebas unitarias (Vitest)
+- `npm run typecheck`: comprobación de tipos
+- `npm run test:e2e`: pruebas de extremo a extremo (Playwright)
+- `node docs/brand-icons.mjs`: regenera los iconos PNG a partir del logo
 
 ### Pruebas de extremo a extremo
 
@@ -96,3 +73,7 @@ npx supabase stop    # al terminar
 
 Nunca tocan el Supabase de producción: la app de pruebas se levanta con la URL y
 las claves del stack local, que ganan a las del `.env`.
+
+## Derechos
+
+© 2026 Steven Ernesto Magallanes Loor. Todos los derechos reservados. Consulta la sección «Derechos» del [README principal](../README.md#derechos).

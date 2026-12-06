@@ -85,8 +85,8 @@ async function add() {
 }
 
 .quick-add:focus-within {
-  border-color: var(--color-primary-tint);
-  box-shadow: 0 0 0 3px var(--color-primary-wash);
+  border-color: var(--color-accent-tint);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .quick-input,

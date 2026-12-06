@@ -589,7 +589,7 @@ async function openSharedPdf() {
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .col-aside {
@@ -648,7 +648,7 @@ async function openSharedPdf() {
 
 .seg.active {
   background: var(--color-surface);
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.12);
 }
 
@@ -730,15 +730,15 @@ async function openSharedPdf() {
   }
 
   .pane-tab.active {
-    color: var(--color-primary-ink);
-    border-bottom-color: var(--color-primary-strong);
+    color: var(--color-accent-ink);
+    border-bottom-color: var(--color-accent-strong);
   }
 
   .pane-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--color-primary-strong);
+    background: var(--color-accent-strong);
   }
 
   .desk[data-pane='material'] .col-practice,

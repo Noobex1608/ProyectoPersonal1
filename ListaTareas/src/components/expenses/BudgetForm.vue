@@ -20,7 +20,7 @@
             @input="budgetError = ''"
           />
         </div>
-        <button type="submit" class="btn-primary" :disabled="saving || !changed">Guardar</button>
+        <button type="submit" class="btn-secondary" :disabled="saving || !changed">Guardar</button>
       </div>
       <p v-if="budgetError" class="field-error">{{ budgetError }}</p>
     </div>

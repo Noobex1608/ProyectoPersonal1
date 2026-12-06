@@ -50,7 +50,7 @@ export default defineConfig({
       // recargar sola podría borrar lo que está escribiendo. El registro lo hace ese componente
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'badge-96x96.png'],
       manifest: {
         name: 'Apunta',
         short_name: 'Apunta',

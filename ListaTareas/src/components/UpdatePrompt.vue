@@ -138,12 +138,12 @@ onBeforeUnmount(() => {
 }
 
 .update-now {
-  background: var(--color-primary);
+  background: var(--color-primary-strong);
   color: var(--color-gray-900);
 }
 
 .update-now:hover:not(:disabled) {
-  background: var(--color-primary-dark);
+  background: var(--color-primary-deep);
 }
 
 .update-now:disabled {

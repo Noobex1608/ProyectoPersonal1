@@ -198,7 +198,7 @@ const countdown = computed(() => {
 }
 
 .task-main:hover .task-title {
-  color: var(--color-primary-ink);
+  color: var(--color-accent-ink);
 }
 
 .is-done .task-title {
@@ -283,7 +283,7 @@ const countdown = computed(() => {
 }
 
 .tone-overdue { color: var(--color-error-ink); }
-.tone-today { color: var(--color-primary-strong); }
+.tone-today { color: var(--color-amber-ink); }
 .tone-soon { color: var(--color-gray-900); }
 .tone-later { color: var(--color-gray-500); }
 
