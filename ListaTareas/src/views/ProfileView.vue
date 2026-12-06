@@ -88,9 +88,23 @@
           <p v-if="installMode === 'prompt'" class="install-lead">
             Ábrela desde su icono, como cualquier app, y úsala también sin conexión.
           </p>
-          <p v-else class="install-lead">
+          <p v-else-if="installMode === 'ios'" class="install-lead">
             En Safari, toca <ArrowUpOnSquareIcon class="inline-icon" aria-label="Compartir" /> y luego
             <strong>Añadir a pantalla de inicio</strong>.
+          </p>
+          <p v-else-if="installMode === 'samsung'" class="install-lead">
+            Toca <ArrowDownTrayIcon class="inline-icon" aria-label="Instalar" /> en la barra de direcciones, o el menú
+            y luego <strong>Añadir página a → Pantalla de inicio</strong>.
+          </p>
+          <p v-else-if="installMode === 'firefox-android'" class="install-lead">
+            Abre el menú <strong>⋮</strong> y toca <strong>Instalar</strong>.
+          </p>
+          <p v-else-if="installMode === 'android'" class="install-lead">
+            Abre el menú <strong>⋮</strong> del navegador y toca <strong>Instalar aplicación</strong> o
+            <strong>Añadir a pantalla de inicio</strong>. Si ya la tienes instalada, ábrela desde su icono.
+          </p>
+          <p v-else class="install-lead">
+            En Safari, abre <strong>Archivo</strong> y elige <strong>Añadir al Dock</strong>.
           </p>
         </div>
         <button v-if="installMode === 'prompt'" type="button" class="btn btn-primary" @click="installApp">

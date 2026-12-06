@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 /**
  * Instalar Apunta. Chrome y Edge avisan con «beforeinstallprompt» al poco de
  * cargar, así que se escucha desde main.ts (listenForInstallPrompt) y el botón
- * del perfil lo usa cuando haga falta. Safari en iPhone no tiene ese aviso: allí
- * solo se puede explicar cómo añadirla a la pantalla de inicio.
+ * del perfil lo usa cuando haga falta. Safari (iPhone y Mac), Samsung Internet y
+ * Firefox no lo lanzan (Samsung pone su propio icono en la barra de direcciones),
+ * y Chrome tampoco si la app ya está instalada: entonces se explican los pasos
+ * del navegador que se está usando.
  */
 
 interface InstallPromptEvent extends Event {
@@ -23,10 +25,19 @@ function runningStandalone() {
   )
 }
 
-function onIos() {
-  if (typeof navigator === 'undefined') return false
+export type InstallBrowser = 'ios' | 'samsung' | 'firefox-android' | 'android' | 'safari-mac'
+
+/** El navegador, para saber qué pasos explicar cuando no hay botón. Null si no se sabe cómo. */
+export function installBrowser(userAgent: string, maxTouchPoints = 0): InstallBrowser | null {
   // El iPad con iPadOS se presenta como Mac, pero con pantalla táctil
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  if (/iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'ios'
+  if (/SamsungBrowser/i.test(userAgent)) return 'samsung'
+  if (/Android/i.test(userAgent)) return /Firefox/i.test(userAgent) ? 'firefox-android' : 'android'
+  // Safari 17+ en Mac: Archivo → Añadir al Dock. Chrome y Edge en Mac también dicen «Safari»
+  if (/Macintosh/.test(userAgent) && /Version\/(1[7-9]|[2-9]\d)[.\d]* Safari/.test(userAgent) && !/Chrome|Chromium|Edg/.test(userAgent)) {
+    return 'safari-mac'
+  }
+  return null
 }
 
 export function listenForInstallPrompt() {
@@ -44,14 +55,13 @@ export function listenForInstallPrompt() {
 }
 
 export function useAppInstall() {
-  const isIos = onIos()
+  const browser = typeof navigator === 'undefined' ? null : installBrowser(navigator.userAgent, navigator.maxTouchPoints)
 
-  /** «prompt»: hay botón; «ios»: hay que explicar los pasos; null: no se ofrece nada */
-  const mode = computed<'prompt' | 'ios' | null>(() => {
+  /** «prompt»: hay botón; si no, el navegador cuyos pasos hay que explicar; null: no se ofrece nada */
+  const mode = computed<'prompt' | InstallBrowser | null>(() => {
     if (installed.value) return null
     if (promptEvent.value) return 'prompt'
-    if (isIos) return 'ios'
-    return null
+    return browser
   })
 
   async function install() {
