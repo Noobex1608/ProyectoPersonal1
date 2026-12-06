@@ -118,6 +118,10 @@
         </button>
       </section>
 
+      <AppearanceCard />
+      <CalendarFeedCard />
+      <SecurityCard />
+
       <!-- Tus datos: descarga en CSV (también lo pide la protección de datos) -->
       <section class="data" aria-labelledby="data-title">
         <h2 id="data-title" class="data-title">Tus datos</h2>
@@ -198,6 +202,10 @@ import { supabase } from '../lib/supabase'
 import { formatMoney } from '../utils/expenses'
 import { urlHost } from '../utils/text'
 import NavBar from '../components/NavBar.vue'
+import AppearanceCard from '../components/profile/AppearanceCard.vue'
+import CalendarFeedCard from '../components/profile/CalendarFeedCard.vue'
+import SecurityCard from '../components/profile/SecurityCard.vue'
+import { usePushNotifications } from '../composables/usePushNotifications'
 import TelegramIntegration from '../components/TelegramIntegration.vue'
 import NameStep from '../components/profile/NameStep.vue'
 import MoodleStep from '../components/profile/MoodleStep.vue'
@@ -286,6 +294,9 @@ async function downloadExpenses() {
 const openStep = ref<StepId | null>(null)
 
 const alertsOn = computed(() => !!profile.value?.notification_enabled)
+const push = usePushNotifications()
+/** Hay al menos un camino para que lleguen los avisos */
+const alertsReach = computed(() => telegramId.value !== null || push.isOn.value)
 const weeklyBudget = computed(() => {
   const value = profile.value?.weekly_budget
   return value === null || value === undefined ? null : Number(value)
@@ -324,7 +335,7 @@ const steps = computed(() => {
       id: 'alerts',
       title: 'Avisos y presupuesto',
       summary: alertsSummary(),
-      done: alertsOn.value && telegramId.value !== null
+      done: alertsOn.value && alertsReach.value
     }
   ]
 
@@ -338,8 +349,9 @@ const steps = computed(() => {
 function alertsSummary(): string[] {
   const budget = weeklyBudget.value !== null ? [`${formatMoney(weeklyBudget.value)} por semana`] : []
   if (!alertsOn.value) return ['Desactivados: no te llegará ningún aviso', ...budget]
-  if (telegramId.value === null) return ['Activados; empezarán a llegar cuando vincules Telegram', ...budget]
-  return ['Urgentes con 72 h de margen', 'resumen del domingo', ...budget]
+  if (!alertsReach.value) return ['Activados; actívalos en este dispositivo o vincula Telegram', ...budget]
+  const where = [push.isOn.value ? 'aquí' : '', telegramId.value !== null ? 'por Telegram' : ''].filter(Boolean).join(' y ')
+  return [`Urgentes con 72 h de margen, ${where}`, ...budget]
 }
 
 const pillText: Record<StepState, string> = { done: 'Hecho', next: 'Siguiente', pending: 'Pendiente' }
@@ -349,12 +361,10 @@ const doneCount = computed(() => steps.value.filter(s => s.state === 'done').len
 const greeting = computed(() => (firstName.value ? `Hola, ${firstName.value}` : 'Tu perfil'))
 
 const leadText = computed(() => {
-  const missing = steps.value
-    .filter(s => s.state !== 'done')
-    .map(s => s.id)
-    // Con los avisos activados, solo falta Telegram: no se nombra dos veces
-    .filter(id => !(id === 'alerts' && alertsOn.value))
-  if (missing.length === 0) return 'Todo listo: tus entregas llegan de Moodle y Apunta te avisa por Telegram.'
+  const pending: StepId[] = steps.value.filter(s => s.state !== 'done').map(s => s.id)
+  // Con los avisos activados y Telegram pendiente, no se nombra dos veces
+  const missing = pending.filter(id => !(id === 'alerts' && alertsOn.value && pending.includes('telegram')))
+  if (missing.length === 0) return 'Todo listo: tus entregas llegan de Moodle y Apunta te avisa a tiempo.'
   const phrases: Record<StepId, string> = {
     name: 'poner tu nombre',
     telegram: 'vincular Telegram',
@@ -381,7 +391,9 @@ onMounted(async () => {
       .single()
     telegramId.value = data?.telegram_id == null ? null : Number(data.telegram_id)
   }
-  openStep.value = steps.value.find(s => s.state === 'next')?.id ?? null
+  await push.refresh()
+  // Abre el siguiente paso, salvo que la persona ya haya abierto otro mientras cargaba
+  openStep.value ??= steps.value.find(s => s.state === 'next')?.id ?? null
 })
 
 // Al vincular Telegram, la vista pasa sola al siguiente paso pendiente

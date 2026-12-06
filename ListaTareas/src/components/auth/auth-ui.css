@@ -162,3 +162,18 @@
   font-size: 0.9375rem;
   line-height: 1.5;
 }
+
+/* Botón con aspecto de enlace (p. ej. «Entrar con otra cuenta») */
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-primary-ink);
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}

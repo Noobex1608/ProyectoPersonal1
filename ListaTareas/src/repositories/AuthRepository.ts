@@ -101,6 +101,44 @@ export class AuthRepository {
     if (!data?.ok) throw new Error(data?.error ?? 'No se pudo eliminar la cuenta')
   }
 
+  // ── Verificación en dos pasos (TOTP con app autenticadora) ──────────────────
+
+  /** El factor TOTP verificado de la cuenta, si lo hay. */
+  async verifiedTotpFactor(): Promise<{ id: string; created_at: string } | null> {
+    const { data, error } = await supabase.auth.mfa.listFactors()
+    if (error) throw error
+    return data.totp.find(f => f.status === 'verified') ?? null
+  }
+
+  /**
+   * Empieza a activar la verificación: devuelve el QR y la clave para la app
+   * autenticadora. Antes quita un intento anterior sin terminar.
+   */
+  async enrollTotp(): Promise<{ factorId: string; qrCode: string; secret: string }> {
+    const { data: factors, error: listError } = await supabase.auth.mfa.listFactors()
+    if (listError) throw listError
+    for (const factor of factors.all.filter(f => f.factor_type === 'totp' && f.status !== 'verified')) {
+      await supabase.auth.mfa.unenroll({ factorId: factor.id })
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Apunta', issuer: 'Apunta' })
+    if (error) throw error
+    return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret }
+  }
+
+  /** Comprueba un código de 6 cifras del factor (al activarlo o al entrar). */
+  async verifyTotp(factorId: string, code: string): Promise<void> {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code })
+    if (error) throw error
+  }
+
+  /** Quita la verificación en dos pasos (necesita una sesión que ya pasó el segundo paso). */
+  async unenrollTotp(factorId: string): Promise<void> {
+    const { error } = await supabase.auth.mfa.unenroll({ factorId })
+    if (error) throw error
+    // La sesión sigue marcada como aal2 hasta renovarla: se renueva ya
+    await supabase.auth.refreshSession()
+  }
+
   /** Cierra la sesión solo en este dispositivo (p. ej. si el usuario ya no existe). */
   async signOutLocal(): Promise<void> {
     await supabase.auth.signOut({ scope: 'local' })

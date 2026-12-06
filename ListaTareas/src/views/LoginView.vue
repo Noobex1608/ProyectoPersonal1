@@ -6,10 +6,17 @@
           <ClipboardDocumentListIcon class="logo-icon" />
           <h1>Apunta</h1>
         </div>
-        <p>Inicia sesión para continuar</p>
+        <p>{{ authStore.mfaPending ? 'Verificación en dos pasos' : 'Inicia sesión para continuar' }}</p>
       </div>
 
-      <form @submit.prevent="handleLogin">
+      <template v-if="authStore.mfaPending">
+        <MfaCodeForm :verify="verifyAndEnter" />
+        <div class="login-footer">
+          <p><button type="button" class="link-button" @click="useOtherAccount">Entrar con otra cuenta</button></p>
+        </div>
+      </template>
+
+      <form v-else @submit.prevent="handleLogin">
         <div class="form-group">
           <label for="email">Correo electrónico</label>
           <input 
@@ -44,7 +51,7 @@
         </button>
       </form>
 
-      <div class="login-footer">
+      <div v-if="!authStore.mfaPending" class="login-footer">
         <p>¿No tienes cuenta? <router-link to="/signup">Regístrate aquí</router-link></p>
       </div>
     </div>
@@ -58,6 +65,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { safeRedirect } from '../utils/pwa'
 import { authErrorMessage } from '../utils/authErrors'
+import MfaCodeForm from '../components/auth/MfaCodeForm.vue'
 import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
@@ -70,6 +78,26 @@ const password = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
 
+function enterApp() {
+  success('¡Bienvenido!')
+  // Vuelve a donde iba (p. ej. algo compartido hacia Apunta antes de entrar)
+  router.push(safeRedirect(route.query.redirect))
+}
+
+/**
+ * Al verificarse el código, mfaPending pasa a falso y este formulario se
+ * desmonta: la navegación va aquí y no en un evento que ya nadie escucharía.
+ */
+async function verifyAndEnter(code: string) {
+  await authStore.verifyMfa(code)
+  enterApp()
+}
+
+async function useOtherAccount() {
+  await authStore.signOut().catch(() => {})
+  password.value = ''
+}
+
 async function handleLogin() {
   loading.value = true
   errorMessage.value = ''
@@ -81,9 +109,8 @@ async function handleLogin() {
       errorMessage.value = authErrorMessage(error, 'No se pudo iniciar sesión.')
       showError(errorMessage.value)
     } else {
-      success('¡Bienvenido!')
-      // Vuelve a donde iba (p. ej. algo compartido hacia Apunta antes de entrar)
-      router.push(safeRedirect(route.query.redirect))
+      // Con verificación en dos pasos, la plantilla pasa a pedir el código
+      if (!authStore.mfaPending) enterApp()
     }
   } catch (err: unknown) {
     errorMessage.value = authErrorMessage(err)

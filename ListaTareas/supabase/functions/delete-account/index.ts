@@ -24,6 +24,16 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
 const STUDY_BUCKET = 'study-pdfs';
+
+/** El nivel de la sesión (aal1: solo contraseña; aal2: también el código). */
+function tokenAal(token: string): string {
+  try {
+    const payload = token.split('.')[1] ?? '';
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).aal ?? 'aal1';
+  } catch {
+    return 'aal1';
+  }
+}
 const PAGE = 1000;
 
 Deno.serve(async (req) => {
@@ -47,6 +57,13 @@ Deno.serve(async (req) => {
   if (userError || !user) return reply({ error: 'Sesión no válida' }, 401);
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+  // Con verificación en dos pasos, solo una sesión que pasó el código puede borrarla
+  const { data: factors } = await admin.auth.admin.mfa.listFactors({ userId: user.id });
+  const hasFactor = (factors?.factors ?? []).some((f) => f.status === 'verified');
+  if (hasFactor && tokenAal(token) !== 'aal2') {
+    return reply({ error: 'Confirma antes el código de tu app autenticadora' }, 403);
+  }
 
   try {
     // 1. PDFs de estudio: se listan por páginas y se borran

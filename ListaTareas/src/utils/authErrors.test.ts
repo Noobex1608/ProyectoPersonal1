@@ -12,6 +12,8 @@ describe('authErrorMessage', () => {
     [err('Token has expired or is invalid'), 'El enlace caducó o ya se usó. Pide uno nuevo.'],
     [err('Email link is invalid or has expired'), 'El enlace caducó o ya se usó. Pide uno nuevo.'],
     [err('Invalid login credentials', 400), 'Correo o contraseña incorrectos.'],
+    [err('Invalid TOTP code entered', 422), 'El código no es válido. Comprueba que es el actual e inténtalo de nuevo.'],
+    [err('MFA challenge has expired, verify against another challenge', 422), 'El código caducó. Escribe el que muestra ahora la app.'],
     [new TypeError('Failed to fetch'), 'Sin conexión. Revisa tu internet e inténtalo de nuevo.']
   ])('%s', (error, expected) => {
     expect(authErrorMessage(error)).toBe(expected)

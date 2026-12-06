@@ -107,7 +107,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Si hay user pero no hay profile, esperar un poco más
-  if (authStore.user && !authStore.profile && !authStore.loading) {
+  if (authStore.user && !authStore.mfaPending && !authStore.profile && !authStore.loading) {
     await new Promise<void>((resolve) => {
       const timeout = setTimeout(() => {
         resolve()
@@ -130,7 +130,8 @@ router.beforeEach(async (to, from, next) => {
   const requiresGuest = to.matched.some(record => record.meta.requiresGuest)
   const isAuthenticated = authStore.isAuthenticated
 
-  // Si la ruta requiere autenticación y no está autenticado
+  // Si la ruta requiere autenticación y no está autenticado (o le falta el
+  // código de la verificación en dos pasos, que se pide en /login)
   if (requiresAuth && !isAuthenticated) {
     return next({
       path: '/login',

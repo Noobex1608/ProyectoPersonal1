@@ -2,10 +2,10 @@
   <div class="alerts">
     <div class="switch-row">
       <div class="switch-text">
-        <label for="alerts-switch" class="switch-label">Avisarme por Telegram</label>
+        <label for="alerts-switch" class="switch-label">Avisarme de las entregas</label>
         <p class="help">
-          Una vez por cada tarea urgente, cuando falten menos de 72 horas. Y el domingo por la noche,
-          el resumen de tus gastos y de las entregas de la semana siguiente.
+          Una vez por cada tarea urgente, cuando falten menos de 72 horas. Por Telegram llega además,
+          el domingo por la noche, el resumen de tus gastos y de las entregas de la semana siguiente.
         </p>
       </div>
       <button
@@ -21,12 +21,44 @@
       </button>
     </div>
 
-    <p v-if="alertsOn && !telegramLinked" class="note is-info">
+    <ul class="channels" aria-label="Por dónde te llegan">
+      <li class="channel">
+        <div class="channel-text">
+          <p class="channel-name">
+            <BellAlertIcon class="channel-icon" aria-hidden="true" />
+            Notificaciones en este dispositivo
+          </p>
+          <p class="help">{{ deviceHelp }}</p>
+        </div>
+        <button
+          v-if="push.state.value === 'off' || push.state.value === 'on'"
+          type="button"
+          class="btn btn-secondary"
+          :disabled="push.busy.value"
+          @click="togglePush"
+        >
+          {{ push.busy.value ? 'Un momento…' : push.state.value === 'on' ? 'Desactivar' : 'Activar' }}
+        </button>
+      </li>
+      <li class="channel">
+        <div class="channel-text">
+          <p class="channel-name">
+            <ChatBubbleLeftRightIcon class="channel-icon" aria-hidden="true" />
+            Telegram
+          </p>
+          <p class="help">{{ telegramLinked ? 'Vinculado: los avisos llegan también al bot.' : 'Sin vincular.' }}</p>
+        </div>
+        <button v-if="!telegramLinked" type="button" class="btn-text" @click="emit('link-telegram')">Vincular</button>
+      </li>
+    </ul>
+
+    <p v-if="alertsOn && !telegramLinked && !push.isOn.value" class="note is-info">
       <InformationCircleIcon class="note-icon" aria-hidden="true" />
-      <span>
-        Los avisos salen por Telegram: no te llegará ninguno hasta que lo vincules.
-        <button type="button" class="btn-text inline" @click="emit('link-telegram')">Vincular Telegram</button>
-      </span>
+      <span>No te llegará ningún aviso hasta que actives las notificaciones en este dispositivo o vincules Telegram.</span>
+    </p>
+    <p v-if="pushError" class="note is-error" role="alert">
+      <InformationCircleIcon class="note-icon" aria-hidden="true" />
+      <span>{{ pushError }}</span>
     </p>
 
     <div class="budget">
@@ -46,14 +78,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { OFFLINE_QUEUED_MESSAGE } from '@/utils/networkError'
-import { InformationCircleIcon } from '@heroicons/vue/24/outline'
+import { BellAlertIcon, ChatBubbleLeftRightIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
+import { usePushNotifications } from '@/composables/usePushNotifications'
 import { formatMoney } from '@/utils/expenses'
 
-/** Paso «Avisos y presupuesto»: activar los avisos por Telegram. */
+/** Paso «Avisos y presupuesto»: activar los avisos y elegir por dónde llegan. */
 defineProps<{
   telegramLinked: boolean
   weeklyBudget: number | null
@@ -63,23 +96,59 @@ const emit = defineEmits<{ 'link-telegram': [] }>()
 
 const authStore = useAuthStore()
 const { success, info, error } = useToast()
+const push = usePushNotifications()
 
 const alertsOn = computed(() => !!authStore.profile?.notification_enabled)
 const saving = ref(false)
+const pushError = ref('')
+
+const deviceHelp = computed(() => {
+  switch (push.state.value) {
+    case 'on': return 'Activadas: los avisos llegan aquí aunque la app esté cerrada.'
+    case 'off': return 'Recibe los avisos aquí, sin necesidad de Telegram.'
+    case 'denied': return 'Bloqueaste las notificaciones de Apunta. Permítelas en los ajustes del navegador para activarlas.'
+    case 'ios-install': return 'En iPhone y iPad, primero instala la app en la pantalla de inicio y ábrela desde ahí.'
+    case 'unsupported': return 'Este navegador no admite notificaciones push.'
+    default: return 'Comprobando…'
+  }
+})
+
+onMounted(() => push.refresh())
+
+async function setAlerts(on: boolean) {
+  const result = await authStore.updateProfile({ notification_enabled: on })
+  if (result?.error) {
+    error('No se pudo cambiar los avisos. Inténtalo de nuevo.')
+    return false
+  }
+  if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
+  return true
+}
 
 async function toggle() {
   saving.value = true
   try {
-    const result = await authStore.updateProfile({ notification_enabled: !alertsOn.value })
-    if (result?.error) {
-      error('No se pudo cambiar los avisos. Inténtalo de nuevo.')
-      return
-    }
-    if (result?.queued) info(OFFLINE_QUEUED_MESSAGE)
-    else success(alertsOn.value ? 'Avisos activados' : 'Avisos desactivados')
+    if (await setAlerts(!alertsOn.value)) success(alertsOn.value ? 'Avisos activados' : 'Avisos desactivados')
   } finally {
     saving.value = false
   }
+}
+
+async function togglePush() {
+  pushError.value = ''
+  if (push.state.value === 'on') {
+    await push.disable()
+    success('Ya no recibirás avisos en este dispositivo')
+    return
+  }
+  const problem = await push.enable()
+  if (problem) {
+    pushError.value = problem
+    return
+  }
+  // Activar las notificaciones aquí activa también los avisos
+  if (!alertsOn.value) await setAlerts(true)
+  success('Notificaciones activadas en este dispositivo')
 }
 </script>
 
@@ -147,6 +216,52 @@ async function toggle() {
 
 .switch[aria-checked='true'] .switch-knob {
   transform: translateX(1.25rem);
+}
+
+.channels {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.channel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 0.875rem;
+}
+
+.channel + .channel {
+  border-top: 1px solid var(--color-line);
+}
+
+.channel-text {
+  min-width: 0;
+}
+
+.channel-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+}
+
+.channel-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-gray-500);
+}
+
+.channel .btn {
+  flex-shrink: 0;
 }
 
 .budget {

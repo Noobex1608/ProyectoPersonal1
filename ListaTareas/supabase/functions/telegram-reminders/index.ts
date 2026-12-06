@@ -1,26 +1,30 @@
 /**
  * Edge Function: telegram-reminders
  *
- * Avisa por Telegram de las tareas urgentes que vencen en las próximas 72 horas.
+ * Avisa de las tareas urgentes que vencen en las próximas 72 horas, por Telegram
+ * y con notificaciones push en los dispositivos donde se activaron
+ * (push_subscriptions).
  * La ejecuta cada hora un cron de pg_cron (ver docs/SUPABASE_SETUP.md).
  *
  * Con el cuerpo {"job": "weekly-summary"} manda en su lugar el resumen de la semana
  * (gastos frente al presupuesto y entregas de la semana siguiente). Lo lanza otro cron
  * el domingo por la noche.
  *
- * Solo se avisa a usuarios que:
- * - tienen Telegram vinculado (profiles.telegram_id)
- * - tienen las notificaciones activadas (profiles.notification_enabled)
- * Cada tarea se avisa una sola vez (todos.reminder_sent).
+ * Solo se avisa a usuarios con las notificaciones activadas
+ * (profiles.notification_enabled) y con Telegram vinculado (profiles.telegram_id)
+ * o algún dispositivo suscrito. Cada tarea se avisa una sola vez
+ * (todos.reminder_sent): basta con que llegue por uno de los dos caminos.
  *
- * Variables de entorno requeridas:
- * - TELEGRAM_BOT_TOKEN
+ * Variables de entorno:
+ * - TELEGRAM_BOT_TOKEN (sin él, solo push; el resumen del domingo es solo Telegram)
+ * - VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: para push (_shared/webpush.ts)
  * - APP_URL (opcional): URL de la app para el enlace del mensaje
  * - APP_TIMEZONE (opcional): zona horaria de las fechas, por defecto UTC
  * - SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (las inyecta Supabase)
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { pushConfigured, sendPush, type PushTarget } from '../_shared/webpush.ts';
 
 const TELEGRAM_BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -85,10 +89,10 @@ Deno.serve(async (req) => {
     return json({ error: 'No autorizado' }, 401);
   }
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
-  if (!TELEGRAM_BOT_TOKEN) return json({ error: 'TELEGRAM_BOT_TOKEN no configurado' }, 500);
 
   const body = await req.json().catch(() => ({}));
   if (body?.job === 'weekly-summary') {
+    if (!TELEGRAM_BOT_TOKEN) return json({ error: 'TELEGRAM_BOT_TOKEN no configurado' }, 500);
     try {
       return json(await sendWeeklySummaries());
     } catch (error) {
@@ -121,28 +125,70 @@ Deno.serve(async (req) => {
       .from('profiles')
       .select('id, telegram_id')
       .in('id', userIds)
-      .eq('notification_enabled', true)
-      .not('telegram_id', 'is', null);
+      .eq('notification_enabled', true);
 
     if (profilesError) throw profilesError;
-    const chatByUser = new Map((profiles ?? []).map((p) => [p.id, Number(p.telegram_id)]));
+    const enabled = new Set((profiles ?? []).map((p) => p.id));
+    const chatByUser = new Map(
+      (profiles ?? []).filter((p) => p.telegram_id != null).map((p) => [p.id, Number(p.telegram_id)]),
+    );
+
+    // Dispositivos con push de esos usuarios
+    const pushByUser = new Map<string, Array<PushTarget & { id: string }>>();
+    if (pushConfigured && enabled.size > 0) {
+      const { data: subs, error: subsError } = await supabase
+        .from('push_subscriptions')
+        .select('id, user_id, endpoint, p256dh, auth')
+        .in('user_id', [...enabled]);
+      if (subsError) throw subsError;
+      for (const sub of subs ?? []) {
+        const list = pushByUser.get(sub.user_id) ?? [];
+        list.push(sub);
+        pushByUser.set(sub.user_id, list);
+      }
+    }
 
     let sent = 0;
+    let pushed = 0;
     const errors: Array<{ todo_id: string; error: string }> = [];
 
     for (const todo of todos) {
-      const chatId = chatByUser.get(todo.user_id);
-      if (!chatId) continue; // sin Telegram vinculado o con avisos desactivados
+      if (!enabled.has(todo.user_id)) continue; // con avisos desactivados
+      const chatId = TELEGRAM_BOT_TOKEN ? chatByUser.get(todo.user_id) : undefined;
+      const devices = pushByUser.get(todo.user_id) ?? [];
+      if (!chatId && devices.length === 0) continue; // sin ningún camino para avisar
 
       const dueDate = new Date(todo.due_date);
       const hoursLeft = Math.max(0, Math.round((dueDate.getTime() - now.getTime()) / 3_600_000));
       const message = buildMessage(todo.title, todo.description, dueDate, hoursLeft);
+      let delivered = false;
 
-      const result = await sendTelegramMessage(chatId, message);
-      if (!result.ok) {
-        errors.push({ todo_id: todo.id, error: result.error ?? 'Error desconocido' });
-        continue;
+      if (chatId) {
+        const result = await sendTelegramMessage(chatId, message);
+        if (result.ok) delivered = true;
+        else errors.push({ todo_id: todo.id, error: `telegram: ${result.error ?? 'Error desconocido'}` });
       }
+
+      for (const device of devices) {
+        const result = await sendPush(device, {
+          title: `Vence pronto: ${todo.title}`.slice(0, 120),
+          body: `Quedan ${hoursLeft} h · ${dueDate.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: APP_TIMEZONE })}`,
+          url: '/todos',
+          tag: `due-${todo.id}`,
+        });
+        if (result.ok) {
+          delivered = true;
+          pushed++;
+          await supabase.from('push_subscriptions').update({ last_used_at: new Date().toISOString() }).eq('id', device.id);
+        } else if (result.gone) {
+          // Se desinstaló la app o se quitó el permiso: fuera
+          await supabase.from('push_subscriptions').delete().eq('id', device.id);
+        } else {
+          errors.push({ todo_id: todo.id, error: `push: ${result.error}` });
+        }
+      }
+
+      if (!delivered) continue;
 
       await supabase.from('todos').update({ reminder_sent: true }).eq('id', todo.id);
       await supabase.from('notifications').insert({
@@ -159,8 +205,8 @@ Deno.serve(async (req) => {
       await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_MESSAGES_MS));
     }
 
-    console.log(`✅ Recordatorios enviados: ${sent}, errores: ${errors.length}`);
-    return json({ success: true, notifications_sent: sent, errors });
+    console.log(`✅ Recordatorios enviados: ${sent} (${pushed} push), errores: ${errors.length}`);
+    return json({ success: true, notifications_sent: sent, push_sent: pushed, errors });
   } catch (error) {
     console.error('❌ Error en telegram-reminders:', error);
     return json({ error: error instanceof Error ? error.message : 'Error interno' }, 500);

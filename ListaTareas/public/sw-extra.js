@@ -51,12 +51,35 @@ self.addEventListener('fetch', event => {
   }
 })
 
+// Avisos push del servidor (telegram-reminders): { title, body, url, tag }
+self.addEventListener('push', event => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : '' }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Apunta', {
+      body: data.body || '',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      // El mismo aviso no se repite: lo reemplaza
+      tag: data.tag || undefined,
+      data: { url: data.url || '/todos' }
+    })
+  )
+})
+
+// Al tocar una notificación: a la página que indica, en la ventana abierta si la hay
 self.addEventListener('notificationclick', event => {
   event.notification.close()
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin)
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
       const open = windows.find(w => new URL(w.url).origin === self.location.origin)
-      return open ? open.focus() : self.clients.openWindow('/')
+      if (!open) return self.clients.openWindow(target.href)
+      return open.focus().then(client => (client && target.pathname !== '/' && 'navigate' in client ? client.navigate(target.href) : client))
     })
   )
 })

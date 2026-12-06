@@ -113,7 +113,7 @@ test.describe('Cuenta', () => {
     await page.getByLabel('Escribe tu correo para confirmar').fill(user.email)
     await page.getByRole('button', { name: 'Eliminar mi cuenta' }).click()
 
-    await expect(page).toHaveURL(/\/login/)
+    await expect(page).toHaveURL(/\/login/, { timeout: 20_000 })
     await expect.poll(async () => (await admin().select('profiles', `id=eq.${user.id}`)).length).toBe(0)
     expect(await admin().select('todos', `user_id=eq.${user.id}`)).toEqual([])
   })

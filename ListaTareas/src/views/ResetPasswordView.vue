@@ -21,6 +21,11 @@
         <router-link to="/" class="btn-primary btn-link">Ir a Apunta</router-link>
       </template>
 
+      <!-- Con verificación en dos pasos, el código antes de cambiar la contraseña -->
+      <template v-else-if="state === 'mfa'">
+        <MfaCodeForm :verify="authStore.verifyMfa" @verified="state = 'ready'" />
+      </template>
+
       <form v-else @submit.prevent="handleSubmit">
         <p class="lead">Elige una contraseña nueva para {{ email || 'tu cuenta' }}.</p>
 
@@ -73,6 +78,8 @@ import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 import { AuthRepository } from '@/repositories'
 import { useAuthStore } from '@/stores/auth'
 import { authErrorMessage } from '@/utils/authErrors'
+import { needsSecondFactor } from '@/utils/mfa'
+import MfaCodeForm from '@/components/auth/MfaCodeForm.vue'
 
 /**
  * Llega desde el correo de recuperación. Acepta los dos tipos de enlace:
@@ -88,7 +95,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const repository = new AuthRepository()
 
-const state = ref<'checking' | 'ready' | 'invalid' | 'done'>('checking')
+const state = ref<'checking' | 'mfa' | 'ready' | 'invalid' | 'done'>('checking')
 const invalidMessage = ref('El enlace caducó o ya se usó. Pide uno nuevo.')
 const password = ref('')
 const confirm = ref('')
@@ -116,7 +123,7 @@ onMounted(async () => {
       // El token ya se usó: fuera de la URL para que una recarga no falle
       await router.replace({ query: {} })
       await authStore.initialize()
-      state.value = 'ready'
+      state.value = needsSecondFactor(await repository.getSession()) ? 'mfa' : 'ready'
     } catch (err) {
       invalidMessage.value = authErrorMessage(err, 'El enlace caducó o ya se usó. Pide uno nuevo.')
       state.value = 'invalid'
@@ -124,7 +131,7 @@ onMounted(async () => {
     return
   }
   const session = await repository.getSession().catch(() => null)
-  state.value = session ? 'ready' : 'invalid'
+  state.value = !session ? 'invalid' : needsSecondFactor(session) ? 'mfa' : 'ready'
 })
 
 async function handleSubmit() {

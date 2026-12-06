@@ -13,6 +13,8 @@ import {
   withPending
 } from '@/utils/offlineProfile'
 import { useToast } from '@/composables/useToast'
+import { usePushNotifications } from '@/composables/usePushNotifications'
+import { needsSecondFactor } from '@/utils/mfa'
 
 export const useAuthStore = defineStore('auth', () => {
   const repository = new AuthRepository()
@@ -23,7 +25,9 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(true)
   const fetchingProfile = ref(false) // Flag para evitar fetch concurrente
 
-  const isAuthenticated = computed(() => !!user.value)
+  /** Con verificación en dos pasos y solo la contraseña puesta: falta el código */
+  const mfaPending = computed(() => needsSecondFactor(session.value))
+  const isAuthenticated = computed(() => !!user.value && !mfaPending.value)
 
   // Una sola vez por carga de página: repetirlo duplicaría el listener de sesión
   let initPromise: Promise<void> | null = null
@@ -39,7 +43,8 @@ export const useAuthStore = defineStore('auth', () => {
       session.value = await repository.getSession()
       user.value = session.value?.user ?? null
 
-      if (user.value) {
+      // Sin el segundo paso, RLS no deja leer el perfil: se pide tras el código
+      if (user.value && !mfaPending.value) {
         await fetchProfile()
       }
 
@@ -52,9 +57,12 @@ export const useAuthStore = defineStore('auth', () => {
           profile.value = null
         } else if (event === 'TOKEN_REFRESHED') {
           // No refetch profile, solo actualizar el user
+        } else if (event === 'MFA_CHALLENGE_VERIFIED') {
+          // Nada más: verifyMfa carga el perfil. Esperar aquí otra llamada a
+          // Supabase bloquearía la sesión (supabase-js avisa de ese interbloqueo)
         } else if (event === 'SIGNED_IN') {
           // Solo refetch si no tenemos profile o es diferente
-          if (!profile.value || user.value?.id !== profile.value?.id) {
+          if (!mfaPending.value && (!profile.value || user.value?.id !== profile.value?.id)) {
             if (user.value) {
               await fetchProfile()
             }
@@ -114,14 +122,34 @@ export const useAuthStore = defineStore('auth', () => {
   async function signIn(email: string, password: string) {
     try {
       const data = await repository.signIn(email, password)
+      // Ya, sin esperar al evento: la pantalla de login necesita saber si pide el código
+      session.value = data.session
+      user.value = data.user
       return { data, error: null }
     } catch (error: any) {
       return { data: null, error }
     }
   }
 
+  /** Que este dispositivo deje de recibir los avisos de la cuenta (sin bloquear si falla). */
+  async function stopPushHere() {
+    const { disable } = usePushNotifications()
+    await Promise.race([disable().catch(() => {}), new Promise(resolve => setTimeout(resolve, 3000))])
+  }
+
+  /** Segundo paso al entrar: comprueba el código de la app autenticadora. */
+  async function verifyMfa(code: string) {
+    const factor = await repository.verifiedTotpFactor()
+    if (!factor) throw new Error('Esta cuenta no tiene la verificación en dos pasos activada')
+    await repository.verifyTotp(factor.id, code)
+    session.value = await repository.getSession()
+    user.value = session.value?.user ?? null
+    if (user.value) await fetchProfile()
+  }
+
   async function signOut() {
     try {
+      await stopPushHere()
       await repository.signOut()
       // La copia del perfil es de esta cuenta; lo pendiente de subir se conserva
       if (user.value) saveCachedProfile(user.value.id, null)
@@ -143,6 +171,8 @@ export const useAuthStore = defineStore('auth', () => {
   async function deleteAccount() {
     const userId = user.value?.id
     if (!userId) throw new Error('Usuario no autenticado')
+    // Antes de borrarla: después ya no hay sesión para quitar la suscripción
+    await stopPushHere()
     await repository.deleteAccount()
     clearLocalData(userId)
     await repository.signOutLocal().catch(() => {})
@@ -231,6 +261,8 @@ export const useAuthStore = defineStore('auth', () => {
     session,
     loading,
     isAuthenticated,
+    mfaPending,
+    verifyMfa,
     initialize,
     fetchProfile,
     signUp,
