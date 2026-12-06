@@ -23,16 +23,33 @@
         Google Calendar puede tardar unas horas en mostrar los cambios.
       </p>
       <div class="card-actions">
-        <a :href="urls.google" target="_blank" rel="noopener" class="btn btn-primary">
+        <!-- En el iPhone, lo natural es su propio calendario; Google queda como alternativa -->
+        <a v-if="platform === 'ios'" :href="urls.webcal" class="btn btn-primary">
           <CalendarDaysIcon class="btn-icon" aria-hidden="true" />
-          Añadir a Google Calendar
+          Añadir al calendario del iPhone
         </a>
-        <a :href="urls.webcal" class="btn btn-secondary">Apple u Outlook</a>
+        <a
+          :href="urls.google"
+          target="_blank"
+          rel="noopener"
+          class="btn"
+          :class="platform === 'ios' ? 'btn-secondary' : 'btn-primary'"
+        >
+          <CalendarDaysIcon v-if="platform !== 'ios'" class="btn-icon" aria-hidden="true" />
+          {{ platform === 'ios' ? 'Google Calendar' : 'Añadir a Google Calendar' }}
+        </a>
+        <!-- Outlook y Apple en el ordenador; en Android nadie abre los enlaces webcal -->
+        <a v-if="platform === 'desktop'" :href="urls.webcal" class="btn btn-secondary">Apple u Outlook</a>
         <button type="button" class="btn btn-secondary" @click="copy">
           <ClipboardDocumentIcon class="btn-icon" aria-hidden="true" />
           {{ copied ? 'Copiado' : 'Copiar enlace' }}
         </button>
       </div>
+      <p v-if="platform !== 'desktop'" class="card-note">
+        {{ platform === 'ios' ? 'Si prefieres Google Calendar: ' : '' }}Google solo deja suscribirse desde su web de ordenador, así que en el móvil se abre en pequeño:
+        amplía y pulsa <strong>Añadir</strong>. Si te resulta incómodo, hazlo desde el ordenador con la
+        misma cuenta de Google. Después aparece solo en la app de Google Calendar.
+      </p>
       <p class="card-note">
         Quien tenga el enlace ve los títulos de tus entregas. Si lo compartiste sin querer, cámbialo:
         el anterior dejará de funcionar.
@@ -53,6 +70,7 @@ import { CalendarDaysIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outli
 import { supabase } from '@/lib/supabase'
 import { useToast } from '@/composables/useToast'
 import { calendarFeedUrls } from '@/utils/calendarFeed'
+import { currentPlatform } from '@/utils/device'
 
 /** Tarjeta del perfil: enlace de calendario (.ics) con las entregas. */
 
@@ -64,6 +82,7 @@ const busy = ref(false)
 const copied = ref(false)
 const errorText = ref('')
 const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
+const platform = currentPlatform()
 
 const urls = computed(() => (token.value ? calendarFeedUrls(import.meta.env.VITE_SUPABASE_URL ?? '', token.value) : null))
 

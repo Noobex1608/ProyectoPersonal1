@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { isMobileDevice } from '@/utils/device'
 
 /**
  * Instalar Apunta. Chrome y Edge avisan con «beforeinstallprompt» al poco de
@@ -7,6 +8,9 @@ import { computed, ref } from 'vue'
  * Firefox no lo lanzan (Samsung pone su propio icono en la barra de direcciones),
  * y Chrome tampoco si la app ya está instalada: entonces se explican los pasos
  * del navegador que se está usando.
+ *
+ * Solo se ofrece en móviles y tablets: en el ordenador la web ya se usa bien
+ * en el navegador y el aviso confundía.
  */
 
 interface InstallPromptEvent extends Event {
@@ -25,7 +29,7 @@ function runningStandalone() {
   )
 }
 
-export type InstallBrowser = 'ios' | 'samsung' | 'brave-android' | 'firefox-android' | 'android' | 'safari-mac'
+export type InstallBrowser = 'ios' | 'samsung' | 'brave-android' | 'firefox-android' | 'android'
 
 /** El navegador, para saber qué pasos explicar cuando no hay botón. Null si no se sabe cómo. */
 export function installBrowser(userAgent: string, maxTouchPoints = 0, isBrave = false): InstallBrowser | null {
@@ -38,10 +42,6 @@ export function installBrowser(userAgent: string, maxTouchPoints = 0, isBrave = 
     // userAgent es igual al de Chrome; se reconoce por navigator.brave
     if (isBrave) return 'brave-android'
     return /Firefox/i.test(userAgent) ? 'firefox-android' : 'android'
-  }
-  // Safari 17+ en Mac: Archivo → Añadir al Dock. Chrome y Edge en Mac también dicen «Safari»
-  if (/Macintosh/.test(userAgent) && /Version\/(1[7-9]|[2-9]\d)[.\d]* Safari/.test(userAgent) && !/Chrome|Chromium|Edg/.test(userAgent)) {
-    return 'safari-mac'
   }
   return null
 }
@@ -61,6 +61,7 @@ export function listenForInstallPrompt() {
 }
 
 export function useAppInstall() {
+  const mobile = isMobileDevice()
   const browser =
     typeof navigator === 'undefined'
       ? null
@@ -68,7 +69,7 @@ export function useAppInstall() {
 
   /** «prompt»: hay botón; si no, el navegador cuyos pasos hay que explicar; null: no se ofrece nada */
   const mode = computed<'prompt' | InstallBrowser | null>(() => {
-    if (installed.value) return null
+    if (installed.value || !mobile) return null
     // En Brave para Android el botón también acabaría en un simple acceso directo
     if (browser === 'brave-android') return browser
     if (promptEvent.value) return 'prompt'

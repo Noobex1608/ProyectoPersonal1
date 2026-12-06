@@ -80,7 +80,7 @@
         </li>
       </ol>
 
-      <!-- Instalar la app: botón donde el navegador lo permite, pasos en iPhone -->
+      <!-- Instalar la app (solo en móvil): botón donde el navegador lo permite, si no, los pasos -->
       <section v-if="installMode" class="install" aria-labelledby="install-title">
         <DevicePhoneMobileIcon class="install-icon" aria-hidden="true" />
         <div class="install-text">
@@ -104,12 +104,9 @@
           <p v-else-if="installMode === 'firefox-android'" class="install-lead">
             Abre el menú <strong>⋮</strong> y toca <strong>Instalar</strong>.
           </p>
-          <p v-else-if="installMode === 'android'" class="install-lead">
+          <p v-else class="install-lead">
             Abre el menú <strong>⋮</strong> del navegador y toca <strong>Instalar aplicación</strong> o
             <strong>Añadir a pantalla de inicio</strong>. Si ya la tienes instalada, ábrela desde su icono.
-          </p>
-          <p v-else class="install-lead">
-            En Safari, abre <strong>Archivo</strong> y elige <strong>Añadir al Dock</strong>.
           </p>
         </div>
         <button v-if="installMode === 'prompt'" type="button" class="btn btn-primary" @click="installApp">

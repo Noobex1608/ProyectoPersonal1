@@ -20,7 +20,7 @@ describe('installBrowser', () => {
     ['samsung', 5, 'samsung'],
     ['chromeAndroid', 5, 'android'],
     ['firefoxAndroid', 5, 'firefox-android'],
-    ['safariMac', 0, 'safari-mac'],
+    ['safariMac', 0, null],
     ['oldSafariMac', 0, null],
     ['chromeMac', 0, null],
     ['firefoxWindows', 0, null]
