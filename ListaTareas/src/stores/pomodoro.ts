@@ -92,12 +92,22 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
   }
 
   function notify(message: string) {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      try {
-        new Notification('Apunta', { body: message })
-      } catch {
-        // Algunos navegadores solo permiten notificaciones desde un service worker
-      }
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    const options = { body: message, icon: '/pwa-192x192.png', tag: 'apunta-pomodoro' }
+    // En Android solo se pueden mostrar desde el service worker; en escritorio vale cualquiera
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration()
+        .then(reg => {
+          if (reg) return reg.showNotification('Apunta', options)
+          new Notification('Apunta', options)
+        })
+        .catch(() => {})
+      return
+    }
+    try {
+      new Notification('Apunta', options)
+    } catch {
+      // Sin forma de notificar: el aviso queda en la barra del Pomodoro
     }
   }
 

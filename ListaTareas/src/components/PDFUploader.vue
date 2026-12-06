@@ -65,7 +65,7 @@
 
 <script setup lang="ts">
 import { logger } from '@/utils/logger'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import {
   DocumentArrowUpIcon,
   DocumentCheckIcon,
@@ -77,10 +77,13 @@ import {
 // Props
 interface Props {
   loading?: boolean
+  /** Un PDF que llega de fuera (compartido desde otra app): se deja elegido */
+  initialFile?: File | null
 }
 
-withDefaults(defineProps<Props>(), {
-  loading: false
+const props = withDefaults(defineProps<Props>(), {
+  loading: false,
+  initialFile: null
 })
 
 // Emits
@@ -141,6 +144,14 @@ function processFile(file: File) {
   selectedFile.value = file
   emit('pdf-uploaded', file)
 }
+
+watch(
+  () => props.initialFile,
+  file => {
+    if (file) processFile(file)
+  },
+  { immediate: true }
+)
 
 /**
  * Extrae texto del PDF usando PDF.js

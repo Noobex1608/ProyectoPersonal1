@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { installPageTransitions } from './transitions'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -136,5 +137,8 @@ router.beforeEach(async (to, from, next) => {
 
   return next()
 })
+
+// Deslizamiento suave al cambiar de sección
+installPageTransitions(router)
 
 export default router

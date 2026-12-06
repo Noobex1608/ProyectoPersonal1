@@ -115,6 +115,7 @@
             :error="errorPDF"
             :exam-busy="loadingExam"
             :map-busy="loadingMindMap"
+            :shared-file="sharedPdf"
             @analyze="analyzePDF"
             @clear="clearPDFAnalysis"
             @practice="generateExamFromPDF"
@@ -205,6 +206,8 @@ import PracticeHome from '@/components/study/PracticeHome.vue'
 import { useStudyMode, type ExamResult, type ExamHistory } from '@/composables/useStudyMode'
 import { useTodosStore } from '@/stores/todos'
 import { usePomodoroStore } from '@/stores/pomodoro'
+import { useRoute, useRouter } from 'vue-router'
+import { takeSharedPdf } from '@/utils/sharedFile'
 import { useToast } from '@/composables/useToast'
 import { dueInfo as dueInfoFor, scoreTone } from '@/utils/due'
 import { byDueThenPriority } from '@/utils/todoGroups'
@@ -440,9 +443,33 @@ const lastAttempt = computed(() => {
 })
 
 onMounted(() => {
+  void openSharedPdf()
   todosStore.fetchTodos({ silent: todosStore.todos.length > 0 })
   loadExamHistory()
 })
+
+// «Compartir → Apunta» con un PDF desde otra app (public/sw-extra.js): se abre en
+// la herramienta PDF, listo para analizarlo y luego practicar o hacer el mapa
+const route = useRoute()
+const router = useRouter()
+const sharedPdf = ref<File | null>(null)
+
+async function openSharedPdf() {
+  if (route.query.shared !== 'pdf') return
+  router.replace({ query: { ...route.query, shared: undefined } })
+  const file = await takeSharedPdf()
+  if (!file) {
+    toast.error('No llegó el PDF compartido. Vuelve a compartirlo o súbelo aquí.')
+    return
+  }
+  clearPDFAnalysis()
+  materialTab.value = 'pdf'
+  mobilePane.value = 'material'
+  sharedPdf.value = file
+  // En el teléfono la herramienta queda más abajo: se lleva la vista hasta ella
+  await nextTick()
+  document.getElementById('col-material')?.scrollIntoView({ block: 'start' })
+}
 </script>
 
 <style scoped src="../components/study/study-ui.css"></style>

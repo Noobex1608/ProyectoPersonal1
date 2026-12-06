@@ -126,6 +126,8 @@ async function handleSignOut() {
   z-index: 100;
   /* App instalada en Android/iOS: la página llega bajo la barra de estado */
   padding-top: var(--safe-top);
+  /* Se queda quieta mientras la página cambia (router/transitions.ts) */
+  view-transition-name: site-nav;
 }
 
 .nav-container {

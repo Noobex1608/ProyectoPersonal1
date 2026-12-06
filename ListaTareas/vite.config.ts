@@ -33,7 +33,9 @@ const HEAVY_CHUNKS = [
   '**/*diagram*',
   '**/cose-bilkent*',
   '**/mermaid*',
-  '**/StudyModeView*'
+  '**/StudyModeView*',
+  // Las capturas solo las usa el diálogo de instalación
+  'screenshots/**'
 ]
 
 // https://vite.dev/config/
@@ -58,7 +60,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         background_color: '#ffffff',
-        theme_color: '#F06543',
+        // Barras del sistema en blanco, como la cabecera (Chrome elige iconos oscuros)
+        theme_color: '#ffffff',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -79,12 +82,28 @@ export default defineConfig({
             icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
           }
         ],
-        // «Compartir → Apunta» desde otra app: abre una tarea nueva ya rellenada (TodosView)
+        // «Compartir → Apunta» desde otra app. Lo recibe public/sw-extra.js: un texto o
+        // un enlace abre una tarea nueva rellenada (TodosView); un PDF se abre en Estudio
         share_target: {
-          action: '/todos',
-          method: 'GET',
-          params: { title: 'title', text: 'text', url: 'url' }
-        }
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [{ name: 'pdf', accept: ['application/pdf', '.pdf'] }]
+          }
+        },
+        // Diálogo de instalación con capturas (Chrome en Android y escritorio)
+        screenshots: [
+          { src: 'screenshots/screenshot-dashboard.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Tu semana: entregas y gastos de un vistazo' },
+          { src: 'screenshots/screenshot-tasks.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Tus tareas ordenadas por fecha de entrega' },
+          { src: 'screenshots/screenshot-expenses.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Gastos de la semana con tu presupuesto' },
+          { src: 'screenshots/screenshot-wide.png', sizes: '1280x800', type: 'image/png', form_factor: 'wide', label: 'Apunta en el ordenador' }
+        ],
+        // Con la app ya abierta, los accesos directos y lo compartido usan esa ventana
+        launch_handler: { client_mode: ['navigate-existing', 'auto'] }
       },
       workbox: {
         // Se precachea la app; las librerías pesadas que solo usa Estudio (pdf.js,
@@ -92,6 +111,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         globIgnores: HEAVY_CHUNKS,
         navigateFallback: 'index.html',
+        // Compartir hacia Apunta y clic en notificaciones (ver el archivo)
+        importScripts: ['sw-extra.js'],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

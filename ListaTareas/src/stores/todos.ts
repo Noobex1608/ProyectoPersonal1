@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { tap } from '@/utils/haptics'
 import { ref, computed } from 'vue'
 import { useAuthStore } from './auth'
 import { TodoRepository } from '@/repositories'
@@ -361,6 +362,8 @@ export const useTodosStore = defineStore('todos', () => {
     if (!todo) return
 
     const newStatus = todo.status === 'completed' ? 'pending' : 'completed'
+    // Un toque al completarla, como en las apps nativas (solo Android)
+    if (newStatus === 'completed') tap()
     const completed_at = newStatus === 'completed' ? new Date().toISOString() : null
 
     return updateTodo(id, { status: newStatus, completed_at })

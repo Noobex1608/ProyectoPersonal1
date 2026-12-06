@@ -57,6 +57,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 
 <style scoped>
 .pomodoro-dock {
+  view-transition-name: pomodoro-dock;
   position: fixed;
   right: 1.25rem;
   bottom: calc(1.25rem + var(--safe-bottom));

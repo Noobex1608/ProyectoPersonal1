@@ -73,6 +73,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .update {
+  view-transition-name: update-prompt;
   position: fixed;
   left: 50%;
   bottom: calc(1rem + var(--safe-bottom));

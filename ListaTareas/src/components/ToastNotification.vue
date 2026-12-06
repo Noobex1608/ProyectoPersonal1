@@ -63,6 +63,7 @@ const LABELS: Record<ToastType, string> = {
 
 <style scoped>
 .toast-region {
+  view-transition-name: toasts;
   position: fixed;
   top: max(1rem, calc(var(--safe-top) + 0.5rem));
   right: 1rem;

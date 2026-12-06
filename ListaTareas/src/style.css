@@ -198,3 +198,45 @@ html.android-standalone {
 :where(html.android-standalone) body {
   padding-bottom: var(--safe-bottom);
 }
+
+/* Transición entre páginas (router/transitions.ts): la vieja se va hacia un lado
+   y la nueva entra desde el otro. La barra de navegación y lo flotante no se mueven */
+::view-transition-old(root) {
+  animation: 140ms cubic-bezier(0.4, 0, 1, 1) both page-out;
+}
+
+::view-transition-new(root) {
+  animation: 240ms cubic-bezier(0.16, 1, 0.3, 1) both page-in;
+}
+
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: page-out-back;
+}
+
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: page-in-back;
+}
+
+@keyframes page-out {
+  to { opacity: 0; transform: translateX(-1.5rem); }
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateX(1.5rem); }
+}
+
+@keyframes page-out-back {
+  to { opacity: 0; transform: translateX(1.5rem); }
+}
+
+@keyframes page-in-back {
+  from { opacity: 0; transform: translateX(-1.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

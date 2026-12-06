@@ -3,6 +3,7 @@
     <PDFUploader
       v-if="!analysis"
       :loading="loading"
+      :initial-file="sharedFile"
       @pdf-analyzed="(file: File, text: string) => emit('analyze', file, text)"
     />
 
@@ -74,6 +75,8 @@ const props = defineProps<{
   error: AIErrorInfo | null
   examBusy: boolean
   mapBusy: boolean
+  /** PDF compartido hacia Apunta desde otra app */
+  sharedFile?: File | null
 }>()
 
 const emit = defineEmits<{

@@ -4,12 +4,18 @@ import ToastNotification from './components/ToastNotification.vue'
 import PomodoroDock from './components/PomodoroDock.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import { useAppBadge } from './composables/useAppBadge'
+import { useWakeLock } from './composables/useWakeLock'
+import { usePomodoroStore } from './stores/pomodoro'
 
 // main.ts ya llama a authStore.initialize() antes de montar la app
 const authStore = useAuthStore()
 
 // Número de entregas atrasadas o de hoy en el icono de la app instalada
 useAppBadge()
+
+// Con el Pomodoro en marcha la pantalla no se apaga
+const pomodoro = usePomodoroStore()
+useWakeLock(() => pomodoro.running)
 </script>
 
 <template>
