@@ -511,7 +511,7 @@ onUnmounted(() => {
 .question fieldset {
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
   padding: 0.875rem 1rem 1rem;
   min-width: 0;
 }
@@ -605,7 +605,7 @@ onUnmounted(() => {
   font: inherit;
   font-size: 1rem;
   color: var(--color-gray-900);
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .answer-input::placeholder {
@@ -678,7 +678,7 @@ onUnmounted(() => {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-ghost {
@@ -696,7 +696,7 @@ onUnmounted(() => {
 }
 
 .btn-danger:hover {
-  background: var(--color-error-ink);
+  background: var(--color-error-fill);
 }
 
 .btn-icon {
@@ -803,7 +803,7 @@ onUnmounted(() => {
   padding: 0.875rem 1rem;
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .review-head {
@@ -936,7 +936,7 @@ onUnmounted(() => {
   width: min(26rem, 100%);
   padding: 1.25rem 1.25rem 1rem;
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: 0 20px 40px -12px rgba(26, 28, 29, 0.35);
 }
 

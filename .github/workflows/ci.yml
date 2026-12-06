@@ -40,3 +40,33 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+  e2e:
+    name: Pruebas de extremo a extremo
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ListaTareas
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ListaTareas/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Usan el Chrome que ya trae el runner y un Supabase simulado: sin descargas ni secretos
+      - name: Playwright
+        run: npm run test:e2e
+
+      - name: Guardar trazas si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-trazas
+          path: ListaTareas/test-results
+          retention-days: 7

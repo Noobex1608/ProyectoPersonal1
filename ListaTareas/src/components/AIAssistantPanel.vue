@@ -156,7 +156,7 @@ defineExpose({ openMenu })
 <style scoped>
 .ai-card {
   padding: 1rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
@@ -285,7 +285,7 @@ defineExpose({ openMenu })
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -328,7 +328,7 @@ defineExpose({ openMenu })
 .tool-list--drawer {
   margin: 0;
   padding: 0.5rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
 }

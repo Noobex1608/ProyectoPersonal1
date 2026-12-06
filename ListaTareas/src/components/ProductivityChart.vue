@@ -271,7 +271,7 @@ const getPriorityPercentage = (priority: 'urgent' | 'high' | 'medium' | 'low') =
 .bar-container {
   flex: 1;
   height: 32px;
-  background: white;
+  background: var(--color-surface);
   border-radius: 8px;
   position: relative;
   overflow: hidden;

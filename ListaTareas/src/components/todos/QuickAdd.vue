@@ -77,7 +77,7 @@ async function add() {
   gap: 0.5rem;
   margin-bottom: 1rem;
   padding: 0.375rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.06);

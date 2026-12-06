@@ -235,7 +235,7 @@ function goBack() {
   align-items: center;
   gap: 8px;
   padding: 12px 20px;
-  background: white;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   cursor: pointer;
@@ -277,7 +277,7 @@ function goBack() {
 }
 
 .selector-card {
-  background: white;
+  background: var(--color-surface);
   border-radius: 16px;
   padding: 60px;
   text-align: center;
@@ -313,7 +313,7 @@ function goBack() {
   font-size: 1rem;
   border: 2px solid var(--color-line);
   border-radius: 12px;
-  background: white;
+  background: var(--color-surface);
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -332,7 +332,7 @@ function goBack() {
 }
 
 .task-card {
-  background: white;
+  background: var(--color-surface);
   border-radius: 16px;
   padding: 24px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
@@ -393,7 +393,7 @@ function goBack() {
 
 /* Explanation Section */
 .explanation-section {
-  background: white;
+  background: var(--color-surface);
   border-radius: 16px;
   padding: 40px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
@@ -482,7 +482,7 @@ function goBack() {
 }
 
 .retry-button:hover {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .retry-button .icon {
@@ -625,7 +625,7 @@ function goBack() {
 
 /* Quick Actions */
 .quick-actions {
-  background: white;
+  background: var(--color-surface);
   border-radius: 16px;
   padding: 30px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);

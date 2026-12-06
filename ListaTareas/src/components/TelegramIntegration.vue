@@ -471,11 +471,11 @@ code {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-secondary {
-  background: #fff;
+  background: var(--color-surface);
   border-color: var(--color-gray-300);
   color: var(--color-gray-800);
 }
@@ -487,7 +487,7 @@ code {
 }
 
 .btn-danger {
-  background: var(--color-error-ink);
+  background: var(--color-error-fill);
   color: #fff;
 }
 

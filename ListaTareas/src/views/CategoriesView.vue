@@ -533,7 +533,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
 .btn-primary:hover {
   border-color: var(--color-primary-ink);
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-ghost {
@@ -554,7 +554,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: var(--color-error-ink);
+  background: var(--color-error-fill);
 }
 
 .btn-danger:disabled {
@@ -569,7 +569,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 /* La hoja con la lista */
 .sheet {
   overflow: clip;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
@@ -835,7 +835,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   padding: 0.25rem 1rem 0.25rem 0.375rem;
   border: 1px solid var(--color-gray-300);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--color-surface);
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--color-gray-900);
@@ -942,7 +942,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .modal {
   width: min(420px, 100%);
   padding: 1.5rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border-radius: 12px;
   box-shadow: 0 24px 48px -16px rgba(26, 28, 29, 0.35);
 }

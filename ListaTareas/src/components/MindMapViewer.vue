@@ -333,7 +333,7 @@ async function copyToClipboard() {
   position: relative;
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
   overflow: hidden;
 }
 
@@ -404,11 +404,11 @@ async function copyToClipboard() {
 }
 
 .btn-primary:hover {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-secondary {
-  background: #fff;
+  background: var(--color-surface);
   border-color: var(--color-gray-300);
   color: var(--color-gray-800);
 }
@@ -442,7 +442,7 @@ async function copyToClipboard() {
   padding: 3rem 1rem;
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
   text-align: center;
 }
 

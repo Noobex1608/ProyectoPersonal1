@@ -195,7 +195,7 @@ import { XMarkIcon } from '@heroicons/vue/24/outline'
 interface Props {
   todo?: TodoWithRelations | null
   /** Valores iniciales de una tarea nueva (p. ej. algo compartido desde otra app) */
-  initial?: { title: string; description: string | null } | null
+  initial?: { title: string; description: string | null; due_date?: string | null } | null
 }
 
 const props = defineProps<Props>()
@@ -434,7 +434,7 @@ async function addTagByName(tagName: string) {
 }
 
 .todo-form {
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
   width: 100%;
   max-width: 600px;
@@ -609,7 +609,7 @@ form {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-secondary {
@@ -760,7 +760,7 @@ form {
 
 .suggested-tag-btn {
   padding: 0.375rem 0.75rem;
-  background: white;
+  background: var(--color-surface);
   color: var(--color-success-strong);
   border: 1px solid var(--color-success);
   border-radius: 9999px;

@@ -58,7 +58,7 @@
           />
         </div>
 
-        <div v-if="errorMessage" class="error-message">
+        <div v-if="errorMessage" class="error-message" role="alert">
           {{ errorMessage }}
         </div>
 
@@ -79,6 +79,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { authErrorMessage } from '../utils/authErrors'
 import { ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
@@ -108,14 +109,14 @@ async function handleSignup() {
     const { error } = await authStore.signUp(email.value, password.value, fullName.value)
 
     if (error) {
-      errorMessage.value = error.message || 'Error al crear la cuenta'
+      errorMessage.value = authErrorMessage(error, 'No se pudo crear la cuenta.')
       showError(errorMessage.value)
     } else {
       success('¡Cuenta creada exitosamente! Por favor verifica tu correo.')
       router.push('/login')
     }
-  } catch (err: any) {
-    errorMessage.value = err.message || 'Error inesperado'
+  } catch (err: unknown) {
+    errorMessage.value = authErrorMessage(err)
     showError(errorMessage.value)
   } finally {
     loading.value = false
@@ -134,7 +135,7 @@ async function handleSignup() {
 }
 
 .signup-card {
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
   padding: 2rem;
@@ -226,7 +227,7 @@ async function handleSignup() {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-primary:disabled {

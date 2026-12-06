@@ -329,7 +329,7 @@ function formatFileSize(bytes: number): string {
   position: relative;
   border: 1.5px dashed var(--color-gray-300);
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
   transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
@@ -383,7 +383,7 @@ function formatFileSize(bytes: number): string {
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--color-gray-300);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
@@ -537,7 +537,7 @@ function formatFileSize(bytes: number): string {
 }
 
 .analyze-button:hover:not(:disabled) {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .analyze-button:disabled {

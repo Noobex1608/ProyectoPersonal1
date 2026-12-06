@@ -67,7 +67,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
   gap: 0.5rem;
   max-width: min(22rem, calc(100vw - 2.5rem));
   padding: 0.5rem 0.5rem 0.625rem 1rem;
-  background: #fff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 8px 24px -8px rgba(26, 28, 29, 0.25), 0 2px 4px rgba(26, 28, 29, 0.06);
@@ -147,7 +147,7 @@ onUnmounted(() => document.body.classList.remove('has-pomodoro-dock'))
 }
 
 .dock-btn:hover {
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .dock-icon {

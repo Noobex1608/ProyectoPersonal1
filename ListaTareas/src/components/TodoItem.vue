@@ -114,7 +114,7 @@ const subtasksProgress = computed(() => {
 
 <style scoped>
 .todo-item {
-  background: white;
+  background: var(--color-surface);
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 0.75rem;

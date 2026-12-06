@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Priority } from '@/interfaces'
 import {
   byDueThenPriority,
+  nextTodo,
   groupByDue,
   groupCompleted,
   openTodosSummary,
@@ -113,5 +114,28 @@ describe('groupCompleted', () => {
 
   it('sin tareas no hay grupo', () => {
     expect(groupCompleted([])).toEqual([])
+  })
+})
+
+describe('nextTodo', () => {
+  const base = { updated_at: '2027-03-01T00:00:00Z', priority: 'medium' as const, status: 'pending' }
+  it('elige la que vence antes, atrasadas incluidas, y salta las hechas', () => {
+    const todos = [
+      { ...base, title: 'Luego', due_date: '2027-03-20T10:00:00-05:00' },
+      { ...base, title: 'Hecha', due_date: '2027-03-01T10:00:00-05:00', status: 'completed' },
+      { ...base, title: 'Atrasada', due_date: '2027-03-05T10:00:00-05:00' },
+      { ...base, title: 'Sin fecha', due_date: null, priority: 'urgent' as const }
+    ]
+    expect(nextTodo(todos)?.title).toBe('Atrasada')
+  })
+
+  it('a igual fecha gana la prioridad; sin fechas, también', () => {
+    const at = '2027-03-10T10:00:00-05:00'
+    expect(nextTodo([{ ...base, title: 'Media', due_date: at }, { ...base, title: 'Alta', due_date: at, priority: 'high' as const }])?.title).toBe('Alta')
+    expect(nextTodo([{ ...base, title: 'Baja', due_date: null, priority: 'low' as const }, { ...base, title: 'Urgente', due_date: null, priority: 'urgent' as const }])?.title).toBe('Urgente')
+  })
+
+  it('nada pendiente: null', () => {
+    expect(nextTodo([{ ...base, title: 'Hecha', due_date: null, status: 'completed' }])).toBeNull()
   })
 })

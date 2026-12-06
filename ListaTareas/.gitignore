@@ -46,3 +46,7 @@ supabase/.branches
 supabase/.temp
 supabase/.env
 supabase/functions/**/.env
+
+# Pruebas de extremo a extremo (Playwright)
+test-results
+playwright-report

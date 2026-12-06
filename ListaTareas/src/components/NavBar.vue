@@ -119,7 +119,7 @@ async function handleSignOut() {
 
 <style scoped>
 .navbar {
-  background: white;
+  background: var(--color-surface);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
@@ -291,7 +291,7 @@ async function handleSignOut() {
     top: 100%;
     left: 0;
     right: 0;
-    background: white;
+    background: var(--color-surface);
     flex-direction: column;
     padding: 1rem;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);

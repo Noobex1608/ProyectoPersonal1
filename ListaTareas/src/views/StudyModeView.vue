@@ -489,7 +489,7 @@ async function openSharedPdf() {
   align-items: center;
   gap: 2rem;
   padding: 1rem 2rem;
-  background: #fff;
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -560,7 +560,7 @@ async function openSharedPdf() {
 }
 
 .col-deliveries {
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .col-head {
@@ -573,7 +573,7 @@ async function openSharedPdf() {
   gap: 0.75rem;
   min-height: 2.875rem;
   padding: 0.625rem 1.25rem;
-  background: #fff;
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -647,7 +647,7 @@ async function openSharedPdf() {
 }
 
 .seg.active {
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-primary-ink);
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.12);
 }
@@ -706,7 +706,7 @@ async function openSharedPdf() {
   .pane-switch {
     display: flex;
     padding: 0 1rem;
-    background: #fff;
+    background: var(--color-surface);
     border-bottom: 1px solid var(--color-line);
     order: 3;
   }

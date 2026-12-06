@@ -16,7 +16,7 @@ export const CATEGORY_SWATCHES = [
 
 export function tileStyle(color: string) {
   return {
-    backgroundColor: `color-mix(in srgb, ${color} 16%, #ffffff)`,
-    color: `color-mix(in srgb, ${color} 62%, #000000)`
+    backgroundColor: `color-mix(in srgb, ${color} 16%, var(--tile-base))`,
+    color: `color-mix(in srgb, ${color} 62%, var(--tile-ink-base))`
   }
 }

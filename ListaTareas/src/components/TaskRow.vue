@@ -123,7 +123,7 @@ const countdown = computed(() => {
   min-height: 3.25rem;
   padding: 0.375rem 0.5rem 0.375rem 0.75rem;
   border-top: 1px solid var(--color-line);
-  background: #ffffff;
+  background: var(--color-surface);
   transition: background-color var(--transition-fast);
 }
 
@@ -144,7 +144,7 @@ const countdown = computed(() => {
   padding: 0;
   border: 1.5px solid var(--color-gray-400);
   border-radius: 9999px;
-  background: #ffffff;
+  background: var(--color-surface);
   color: transparent;
   transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }

@@ -117,7 +117,7 @@ const upcomingLabel = computed(() => {
 .week {
   margin-bottom: 2rem;
   padding: 1.5rem;
-  background: #fff;
+  background: var(--color-surface);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }

@@ -94,7 +94,7 @@ const emit = defineEmits<{
 /* La hoja con el riel */
 .sheet {
   overflow: clip;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
@@ -152,7 +152,7 @@ const emit = defineEmits<{
   left: 0.75rem;
   width: 0.75rem;
   height: 0.75rem;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--color-surface);
   border-radius: 9999px;
   background: var(--node);
   box-shadow: 0 0 0 1px var(--node);
@@ -167,7 +167,7 @@ const emit = defineEmits<{
 }
 
 .day--none .rail-node {
-  background: #ffffff;
+  background: var(--color-surface);
   box-shadow: 0 0 0 1.5px var(--color-gray-400);
 }
 

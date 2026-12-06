@@ -118,6 +118,23 @@
         </button>
       </section>
 
+      <!-- Tus datos: descarga en CSV (también lo pide la protección de datos) -->
+      <section class="data" aria-labelledby="data-title">
+        <h2 id="data-title" class="data-title">Tus datos</h2>
+        <p class="data-lead">Descarga tus tareas y tus gastos para abrirlos en Excel o Google Sheets.</p>
+        <div class="data-actions">
+          <button type="button" class="btn btn-secondary" :disabled="exportBusy !== null || offline" @click="downloadTodos">
+            <ArrowDownTrayIcon class="btn-icon" aria-hidden="true" />
+            {{ exportBusy === 'todos' ? 'Preparando…' : 'Tareas (CSV)' }}
+          </button>
+          <button type="button" class="btn btn-secondary" :disabled="exportBusy !== null || offline" @click="downloadExpenses">
+            <ArrowDownTrayIcon class="btn-icon" aria-hidden="true" />
+            {{ exportBusy === 'expenses' ? 'Preparando…' : 'Gastos (CSV)' }}
+          </button>
+        </div>
+        <p v-if="offline" class="data-note">Necesitas conexión para descargar tus datos.</p>
+      </section>
+
       <footer class="account">
         <span class="account-since">
           <template v-if="memberSince">Cuenta creada en {{ memberSince }}<br /></template>
@@ -125,22 +142,47 @@
         </span>
         <button v-if="!showDelete" type="button" class="btn-text is-danger" @click="showDelete = true">Eliminar cuenta</button>
       </footer>
-      <div v-if="showDelete" class="confirm delete" role="region" aria-labelledby="delete-title">
-        <p id="delete-title" class="confirm-title">Eliminar la cuenta todavía no está disponible</p>
+      <form
+        v-if="showDelete"
+        class="confirm delete"
+        aria-labelledby="delete-title"
+        aria-describedby="delete-text"
+        @submit.prevent="confirmDeleteAccount"
+      >
+        <p id="delete-title" class="confirm-title">¿Eliminar tu cuenta?</p>
         <p id="delete-text" class="confirm-text">
-          Cuando lo esté, borrará tus tareas, gastos y apuntes y no se podrá deshacer. Mientras tanto puedes
-          desvincular Telegram y desconectar Moodle desde los pasos de arriba.
+          Se borrarán para siempre tus tareas, gastos, exámenes y PDFs, y se desvincularán Telegram y Moodle.
+          No se puede deshacer. Si quieres conservar algo, descarga antes <a href="#data-title">tus datos</a>.
         </p>
-        <div class="confirm-actions">
-          <button ref="deleteClose" type="button" class="btn btn-secondary" @click="showDelete = false">Entendido</button>
+        <div class="field delete-field">
+          <label for="delete-confirm">Escribe tu correo para confirmar</label>
+          <input
+            id="delete-confirm"
+            ref="deleteInput"
+            v-model="deleteConfirm"
+            type="email"
+            autocomplete="off"
+            :placeholder="authStore.user?.email ?? ''"
+            :disabled="deleting"
+          />
         </div>
-      </div>
+        <p v-if="offline" class="confirm-text">Necesitas conexión para eliminar la cuenta.</p>
+        <div class="confirm-actions">
+          <button type="submit" class="btn btn-danger" :disabled="!deleteMatches || deleting || offline">
+            {{ deleting ? 'Eliminando…' : 'Eliminar mi cuenta' }}
+          </button>
+          <button type="button" class="btn btn-secondary" :disabled="deleting" @click="cancelDelete">Cancelar</button>
+        </div>
+      </form>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
+import { useDataExport } from '../composables/useDataExport'
+import { isNetworkError } from '../utils/networkError'
 import {
   ArrowDownTrayIcon,
   ArrowUpOnSquareIcon,
@@ -165,7 +207,8 @@ type StepId = 'name' | 'telegram' | 'moodle' | 'alerts'
 type StepState = 'done' | 'next' | 'pending'
 
 const authStore = useAuthStore()
-const { success } = useToast()
+const { success, error: showError } = useToast()
+const router = useRouter()
 
 const { mode: installMode, install } = useAppInstall()
 const appVersion = __APP_VERSION__
@@ -181,7 +224,65 @@ const profile = computed(() => authStore.profile)
 
 const telegramId = ref<number | null>(null)
 const showDelete = ref(false)
-const deleteClose = ref<HTMLButtonElement | null>(null)
+const deleteInput = ref<HTMLInputElement | null>(null)
+const deleteConfirm = ref('')
+const deleting = ref(false)
+const deleteMatches = computed(
+  () => !!authStore.user?.email && deleteConfirm.value.trim().toLowerCase() === authStore.user.email.toLowerCase()
+)
+
+function cancelDelete() {
+  showDelete.value = false
+  deleteConfirm.value = ''
+}
+
+async function confirmDeleteAccount() {
+  if (!deleteMatches.value || deleting.value) return
+  deleting.value = true
+  try {
+    await authStore.deleteAccount()
+    success('Tu cuenta y tus datos se eliminaron')
+    await router.replace('/login')
+  } catch (err) {
+    console.error('Error eliminando la cuenta:', err)
+    showError(isNetworkError(err) ? 'Sin conexión: la cuenta no se eliminó.' : 'No se pudo eliminar la cuenta. Inténtalo de nuevo más tarde.')
+  } finally {
+    deleting.value = false
+  }
+}
+
+// ── Tus datos ──
+const { busy: exportBusy, exportTodos, exportExpenses } = useDataExport()
+const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
+const updateOnline = () => (offline.value = !navigator.onLine)
+onMounted(() => {
+  window.addEventListener('online', updateOnline)
+  window.addEventListener('offline', updateOnline)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('online', updateOnline)
+  window.removeEventListener('offline', updateOnline)
+})
+
+async function downloadTodos() {
+  try {
+    const n = await exportTodos()
+    success(n === 1 ? 'Descargaste 1 tarea' : `Descargaste ${n} tareas`)
+  } catch (err) {
+    console.error('Error exportando tareas:', err)
+    showError('No se pudieron descargar las tareas.')
+  }
+}
+
+async function downloadExpenses() {
+  try {
+    const n = await exportExpenses()
+    success(n === 1 ? 'Descargaste 1 gasto' : `Descargaste ${n} gastos`)
+  } catch (err) {
+    console.error('Error exportando gastos:', err)
+    showError('No se pudieron descargar los gastos.')
+  }
+}
 const openStep = ref<StepId | null>(null)
 
 const alertsOn = computed(() => !!profile.value?.notification_enabled)
@@ -294,7 +395,7 @@ watch(telegramId, (value, previous) => {
 watch(showDelete, async (open) => {
   if (open) {
     await nextTick()
-    deleteClose.value?.focus()
+    deleteInput.value?.focus()
   }
 })
 
@@ -375,7 +476,7 @@ function toggleStep(id: StepId) {
 }
 
 .step {
-  background: #fff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
@@ -580,6 +681,48 @@ function toggleStep(id: StepId) {
   width: 1.05em;
   height: 1.05em;
   vertical-align: -0.15em;
+}
+
+/* Tus datos */
+.data {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.data-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.data-lead,
+.data-note {
+  margin: 0.125rem 0 0.875rem;
+  font-size: 0.875rem;
+  color: var(--color-gray-600);
+}
+
+.data-note {
+  margin: 0.625rem 0 0;
+}
+
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.delete-field {
+  max-width: 24rem;
+  margin-bottom: 0.875rem;
+}
+
+.confirm-text a {
+  color: inherit;
+  font-weight: 600;
 }
 
 /* Pie de cuenta */

@@ -136,6 +136,35 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Elimina la cuenta en el servidor y luego todo lo guardado en este dispositivo
+   * (copias para usar sin red, cambios pendientes, PDFs compartidos).
+   */
+  async function deleteAccount() {
+    const userId = user.value?.id
+    if (!userId) throw new Error('Usuario no autenticado')
+    await repository.deleteAccount()
+    clearLocalData(userId)
+    await repository.signOutLocal().catch(() => {})
+    user.value = null
+    profile.value = null
+    session.value = null
+  }
+
+  function clearLocalData(userId: string) {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('apunta:') && key.includes(userId)) localStorage.removeItem(key)
+      }
+    } catch {
+      // Sin acceso al almacenamiento: no hay nada que limpiar
+    }
+    if ('caches' in window) {
+      void caches.delete('supabase-data')
+      void caches.delete('apunta-shared')
+    }
+  }
+
   /** Cambio sin red: se ve ya y queda guardado para subirlo al volver la conexión. */
   function queueProfileUpdate(userId: string, updates: Partial<Profile>) {
     const pending = { ...(loadPendingProfile(userId) ?? {}), ...updates }
@@ -207,6 +236,7 @@ export const useAuthStore = defineStore('auth', () => {
     signUp,
     signIn,
     signOut,
+    deleteAccount,
     updateProfile,
     syncProfile
   }

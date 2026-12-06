@@ -34,12 +34,12 @@
 
 .btn-primary:hover {
   border-color: var(--color-primary-ink);
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-secondary {
   border: 1px solid var(--color-gray-300);
-  background: #ffffff;
+  background: var(--color-surface);
   color: var(--color-gray-900);
 }
 
@@ -65,7 +65,7 @@
 }
 
 .btn-danger:hover {
-  background: var(--color-error-ink);
+  background: var(--color-error-fill);
 }
 
 .btn-text-danger {

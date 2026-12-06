@@ -129,3 +129,13 @@ export function groupByDue<T extends GroupableTodo>(list: T[], now: Date): TodoG
   for (const g of groups) g.items.sort(byDueThenPriority)
   return groups
 }
+
+/**
+ * La tarea a la que dedicarse ahora: sin terminar, la que vence antes (las
+ * atrasadas primero) y, a igual fecha, la de más prioridad. Las sin fecha van
+ * al final. Null si no queda nada por hacer.
+ */
+export function nextTodo<T extends GroupableTodo & { status: string }>(todos: T[]): T | null {
+  const open = todos.filter(t => t.status === 'pending' || t.status === 'in_progress')
+  return [...open].sort(byDueThenPriority)[0] ?? null
+}

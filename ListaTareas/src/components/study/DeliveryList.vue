@@ -62,7 +62,7 @@ const emit = defineEmits<{ select: [id: string] }>()
   padding: 0.875rem 1.25rem;
   border: none;
   border-bottom: 1px solid var(--color-line);
-  background: #fff;
+  background: var(--color-surface);
   text-align: left;
   font: inherit;
   cursor: pointer;

@@ -13,47 +13,12 @@
 
       <WeeklySummaryCard :summary="weekly" :loading="weeklyLoading" />
 
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-icon">
-            <ClipboardDocumentListIcon class="icon" />
-          </div>
-          <div class="stat-content">
-            <h3>{{ totalTodos }}</h3>
-            <p>Total de tareas</p>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon">
-            <ClockIcon class="icon" />
-          </div>
-          <div class="stat-content">
-            <h3>{{ pendingTodos }}</h3>
-            <p>Pendientes</p>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon">
-            <CheckCircleIcon class="icon" />
-          </div>
-          <div class="stat-content">
-            <h3>{{ completedTodos }}</h3>
-            <p>Completadas</p>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon">
-            <ExclamationTriangleIcon class="icon" />
-          </div>
-          <div class="stat-content">
-            <h3>{{ overdueTodos }}</h3>
-            <p>Vencidas</p>
-          </div>
-        </div>
-      </div>
+      <NextUpCard
+        :todo="nextUp"
+        :overdue-count="overdueTodosList.length"
+        :loading="loading"
+        @complete="toggleTodo"
+      />
 
       <!-- Filtro de tiempo -->
       <div class="time-filter-section">
@@ -94,54 +59,21 @@
         </div>
       </div>
 
-      <div class="content-grid">
-        <div class="section">
-          <div class="section-header">
-            <h2>Tareas de hoy</h2>
-            <router-link to="/todos" class="link">Ver todas →</router-link>
-          </div>
-          
-          <div v-if="loading" class="loading">Cargando...</div>
-          
-          <div v-else-if="todayTodosList.length === 0" class="empty-state">
-            <SparklesIcon class="empty-icon" />
-            <p>No tienes tareas para hoy</p>
-          </div>
-          
-          <div v-else class="todos-list">
-            <TodoItem 
-              v-for="todo in todayTodosList" 
-              :key="todo.id" 
-              :todo="todo"
-              @toggle="toggleTodo"
-              @edit="editTodo"
-              @delete="deleteTodo"
-            />
-          </div>
+      <!-- Las atrasadas no salen en «Hoy» ni en la semana: aparte, solo si hay -->
+      <div v-if="!loading && overdueTodosList.length" class="section overdue-section">
+        <div class="section-header">
+          <h2>Atrasadas</h2>
+          <router-link to="/todos" class="link">Ver todas →</router-link>
         </div>
-
-        <div class="section">
-          <div class="section-header">
-            <h2>Vencidas</h2>
-          </div>
-          
-          <div v-if="loading" class="loading">Cargando...</div>
-          
-          <div v-else-if="overdueTodosList.length === 0" class="empty-state">
-            <SparklesIcon class="empty-icon" />
-            <p>No tienes tareas vencidas</p>
-          </div>
-          
-          <div v-else class="todos-list">
-            <TodoItem 
-              v-for="todo in overdueTodosList" 
-              :key="todo.id" 
-              :todo="todo"
-              @toggle="toggleTodo"
-              @edit="editTodo"
-              @delete="deleteTodo"
-            />
-          </div>
+        <div class="todos-list">
+          <TodoItem
+            v-for="todo in overdueTodosList"
+            :key="todo.id"
+            :todo="todo"
+            @toggle="toggleTodo"
+            @edit="editTodo"
+            @delete="deleteTodo"
+          />
         </div>
       </div>
     </div>
@@ -164,16 +96,14 @@ import NavBar from '../components/NavBar.vue'
 import TodoItem from '../components/TodoItem.vue'
 import TodoForm from '../components/TodoForm.vue'
 import WeeklySummaryCard from '../components/WeeklySummaryCard.vue'
+import NextUpCard from '../components/NextUpCard.vue'
+import { nextTodo } from '../utils/todoGroups'
 import { useExpensesStore } from '../stores/expenses'
 import { getPeriod } from '../utils/expenseStats'
 import { buildWeeklySummary } from '../utils/weeklySummary'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'
 import { OFFLINE_QUEUED_MESSAGE } from '../utils/networkError'
-import { 
-  ClipboardDocumentListIcon,
-  ClockIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
+import {
   HandRaisedIcon,
   SparklesIcon,
   CalendarDaysIcon
@@ -200,13 +130,10 @@ const timeFilters = [
 
 const profile = computed(() => authStore.profile)
 const todos = computed(() => todosStore.todos)
-const todayTodosList = computed(() => todosStore.todayTodos)
 const overdueTodosList = computed(() => todosStore.overdueTodos)
 
-const totalTodos = computed(() => todos.value.length)
-const pendingTodos = computed(() => todosStore.pendingTodos.length)
-const completedTodos = computed(() => todosStore.completedTodos.length)
-const overdueTodos = computed(() => overdueTodosList.value.length)
+// Lo que toca ahora (tarjeta «Lo próximo»)
+const nextUp = computed(() => nextTodo(todos.value))
 
 // Funciones para filtrar por tiempo
 function getStartOfDay(date: Date): Date {
@@ -459,7 +386,7 @@ function closeForm() {
 
 /* Time Filter Section */
 .time-filter-section {
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
   padding: 1.5rem;
   margin-bottom: 2rem;
@@ -521,7 +448,7 @@ function closeForm() {
 }
 
 .filter-btn.active {
-  background: white;
+  background: var(--color-surface);
   color: var(--color-primary-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
@@ -544,62 +471,15 @@ function closeForm() {
   color: var(--color-primary-ink);
 }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-}
-
-.stat-card {
-  background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.stat-icon {
-  width: 3rem;
-  height: 3rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-gray-100);
-  border-radius: 12px;
-}
-
-.stat-icon .icon {
-  width: 2rem;
-  height: 2rem;
-  color: var(--color-primary);
-}
-
-.stat-content h3 {
-  margin: 0 0 0.25rem 0;
-  font-size: 2rem;
-  color: var(--color-gray-900);
-}
-
-.stat-content p {
-  margin: 0;
-  color: var(--color-gray-500);
-  font-size: 1rem;
-}
-
-.content-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
-  gap: 2rem;
-}
-
 .section {
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
   padding: 1.5rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.overdue-section {
+  margin-top: 2rem;
 }
 
 .section-header {
@@ -657,19 +537,9 @@ function closeForm() {
   font-size: 1.125rem;
 }
 
-@media (max-width: 1024px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 640px) {
   .container {
     padding: 1rem;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
   }
 
   .filter-header {

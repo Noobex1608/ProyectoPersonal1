@@ -154,7 +154,7 @@ defineExpose({ focusName })
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.25rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.08);
@@ -300,7 +300,7 @@ defineExpose({ focusName })
   padding: 0 0.75rem;
   border: 1px solid var(--color-gray-300);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--color-surface);
   font-size: 1rem;
   color: var(--color-gray-900);
 }
@@ -372,7 +372,7 @@ defineExpose({ focusName })
 
 .swatch:has(input:checked),
 .swatch--custom.is-custom {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--color-gray-900);
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-gray-900);
 }
 
 .swatch:has(input:focus-visible) {
@@ -381,7 +381,7 @@ defineExpose({ focusName })
 }
 
 .swatch--custom {
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1.5px dashed var(--color-gray-400);
   color: var(--color-gray-500);
 }
@@ -486,7 +486,7 @@ defineExpose({ focusName })
 
 .btn-primary:hover:not(:disabled) {
   border-color: var(--color-primary-ink);
-  background: var(--color-primary-ink);
+  background: var(--color-primary-deep);
 }
 
 .btn-primary:disabled {
@@ -495,7 +495,7 @@ defineExpose({ focusName })
 
 .btn-ghost {
   border: 1px solid var(--color-gray-300);
-  background: #ffffff;
+  background: var(--color-surface);
   color: var(--color-gray-700);
 }
 

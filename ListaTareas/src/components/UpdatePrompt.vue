@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
   max-width: calc(100vw - 1.5rem);
   padding: 0.625rem 0.625rem 0.625rem 1rem;
   border-radius: 12px;
-  background: var(--color-gray-900);
+  background: var(--color-snackbar);
   color: #fff;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   transform: translateX(-50%);

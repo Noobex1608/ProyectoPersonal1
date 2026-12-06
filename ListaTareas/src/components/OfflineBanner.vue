@@ -35,7 +35,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.4375rem 1rem;
-  background: var(--color-gray-900);
+  background: var(--color-snackbar);
   color: #fff;
   font-size: 0.8125rem;
   font-weight: 500;

@@ -363,7 +363,7 @@ async function confirmDelete(expense: Expense) {
 }
 
 .segment.is-active {
-  background: #ffffff;
+  background: var(--color-surface);
   color: var(--color-primary-ink);
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.12);
 }

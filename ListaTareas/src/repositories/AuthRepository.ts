@@ -66,6 +66,47 @@ export class AuthRepository {
   }
 
   /**
+   * Manda el correo para crear una contraseña nueva. El enlace del correo lleva a
+   * /reset-password (plantilla supabase/templates/recuperar-contrasena.html).
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`
+    })
+    if (error) throw error
+  }
+
+  /**
+   * Abre la sesión de recuperación con el token del enlace del correo. Funciona
+   * aunque el correo se abra en otro dispositivo (a diferencia del flujo PKCE).
+   */
+  async verifyRecovery(tokenHash: string): Promise<void> {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+    if (error) throw error
+  }
+
+  /** Cambia la contraseña del usuario con sesión (la de recuperación incluida). */
+  async updatePassword(password: string): Promise<void> {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw error
+  }
+
+  /**
+   * Borra la cuenta y todos sus datos en el servidor (función delete-account).
+   * No se puede deshacer.
+   */
+  async deleteAccount(): Promise<void> {
+    const { data, error } = await supabase.functions.invoke('delete-account', { method: 'POST' })
+    if (error) throw error
+    if (!data?.ok) throw new Error(data?.error ?? 'No se pudo eliminar la cuenta')
+  }
+
+  /** Cierra la sesión solo en este dispositivo (p. ej. si el usuario ya no existe). */
+  async signOutLocal(): Promise<void> {
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+
+  /**
    * Cierra sesión
    */
   async signOut(): Promise<void> {

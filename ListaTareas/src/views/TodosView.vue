@@ -24,7 +24,18 @@
         <QuickAdd :category-id="filterCategory?.id ?? null" />
 
         <div class="toolbar">
-          <div class="tabs" role="tablist" aria-label="Filtrar tareas">
+          <div class="view-switch" role="group" aria-label="Vista">
+            <button type="button" class="view-btn" :class="{ active: view === 'list' }" :aria-pressed="view === 'list'" @click="setView('list')">
+              <ListBulletIcon class="view-icon" aria-hidden="true" />
+              Lista
+            </button>
+            <button type="button" class="view-btn" :class="{ active: view === 'month' }" :aria-pressed="view === 'month'" @click="setView('month')">
+              <CalendarDaysIcon class="view-icon" aria-hidden="true" />
+              Mes
+            </button>
+          </div>
+
+          <div v-if="view === 'list'" class="tabs" role="tablist" aria-label="Filtrar tareas">
             <button
               v-for="tab in tabs"
               :key="tab.value"
@@ -40,7 +51,7 @@
             </button>
           </div>
 
-          <div class="search">
+          <div v-if="view === 'list'" class="search">
             <MagnifyingGlassIcon class="search-icon" aria-hidden="true" />
             <label for="task-search" class="visually-hidden">Buscar tareas</label>
             <input id="task-search" v-model="searchQuery" type="search" placeholder="Buscar" />
@@ -63,7 +74,17 @@
           </span>
         </div>
 
+        <TaskCalendar
+          v-if="view === 'month'"
+          :todos="scopedTodos"
+          @toggle="toggleTodo"
+          @edit="editTodo"
+          @delete="deleteTodo"
+          @create="createOnDay"
+        />
+
         <TaskTimeline
+          v-else
           :loading="showSkeleton"
           :groups="groups"
           :empty="emptyState"
@@ -119,7 +140,9 @@ import {
   CheckBadgeIcon,
   SparklesIcon,
   XMarkIcon,
-  TagIcon
+  TagIcon,
+  ListBulletIcon,
+  CalendarDaysIcon
 } from '@heroicons/vue/24/outline'
 import { useRoute, useRouter } from 'vue-router'
 import { useTodosStore } from '../stores/todos'
@@ -130,6 +153,7 @@ import QuickAdd from '../components/todos/QuickAdd.vue'
 import TaskTimeline, { type EmptyState } from '../components/todos/TaskTimeline.vue'
 import ConfirmDialog from '../components/todos/ConfirmDialog.vue'
 import TodoForm from '../components/TodoForm.vue'
+import TaskCalendar from '../components/todos/TaskCalendar.vue'
 import AIAssistantPanel from '../components/AIAssistantPanel.vue'
 import { groupByDue, groupCompleted, openTodosSummary, searchTodos, type TodoGroup } from '../utils/todoGroups'
 import type { TodoWithRelations, TodoInsert, TodoUpdate } from '../interfaces'
@@ -274,7 +298,28 @@ onMounted(async () => {
 // Lo que llega de fuera de la app: el acceso directo «Nueva tarea» (?new=1) y
 // «Compartir → Apunta» desde otra app (?title=&text=&url=). Se abre el formulario
 // y se limpia la URL para que no vuelva a abrirse al recargar
-const sharedTodo = ref<{ title: string; description: string | null } | null>(null)
+const sharedTodo = ref<{ title: string; description: string | null; due_date?: string | null } | null>(null)
+
+// Lista o calendario del mes; se recuerda entre visitas
+type View = 'list' | 'month'
+const VIEW_KEY = 'apunta:todos-view'
+const view = ref<View>(localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'list')
+
+function setView(next: View) {
+  view.value = next
+  try {
+    localStorage.setItem(VIEW_KEY, next)
+  } catch {
+    // Sin almacenamiento: vale solo para esta visita
+  }
+}
+
+// «Añadir» en un día del calendario: tarea nueva con esa fecha (al final del día)
+function createOnDay(day: string) {
+  selectedTodo.value = null
+  sharedTodo.value = { title: '', description: null, due_date: `${day}T23:59` }
+  showForm.value = true
+}
 const LAUNCH_PARAMS = ['new', 'title', 'text', 'url'] as const
 
 function queryText(value: unknown) {
@@ -438,6 +483,42 @@ function closeForm() {
   display: none;
 }
 
+/* Lista o calendario */
+.view-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--color-surface-muted);
+  border-radius: 8px;
+}
+
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-gray-700);
+  cursor: pointer;
+}
+
+.view-btn.active {
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(26, 28, 29, 0.1);
+  font-weight: 600;
+  color: var(--color-primary-ink);
+}
+
+.view-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* Pestañas y búsqueda */
 .toolbar {
   display: flex;
@@ -475,7 +556,7 @@ function closeForm() {
 }
 
 .tab.active {
-  background: #ffffff;
+  background: var(--color-surface);
   box-shadow: 0 1px 3px rgba(26, 28, 29, 0.1);
   font-weight: 600;
   color: var(--color-primary-ink);
@@ -513,7 +594,7 @@ function closeForm() {
   padding: 0 0.75rem 0 2.25rem;
   border: 1px solid var(--color-gray-300);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--color-surface);
   font-size: 0.875rem;
   color: var(--color-gray-900);
 }
@@ -545,7 +626,7 @@ function closeForm() {
   padding: 0 0.25rem 0 0.75rem;
   border: 1px solid var(--color-line);
   border-radius: 9999px;
-  background: #ffffff;
+  background: var(--color-surface);
   font-weight: 600;
   color: var(--color-gray-900);
 }
@@ -617,8 +698,14 @@ function closeForm() {
     align-items: stretch;
   }
 
-  .tabs {
+  .tabs,
+  .view-switch {
     display: flex;
+  }
+
+  .view-btn {
+    flex: 1;
+    justify-content: center;
   }
 
   .tab {

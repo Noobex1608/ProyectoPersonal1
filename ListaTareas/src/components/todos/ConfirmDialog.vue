@@ -52,7 +52,7 @@ const titleId = useId()
 .modal {
   width: min(420px, 100%);
   padding: 1.5rem;
-  background: #ffffff;
+  background: var(--color-surface);
   border-radius: 12px;
   box-shadow: 0 24px 48px -16px rgba(26, 28, 29, 0.35);
 }

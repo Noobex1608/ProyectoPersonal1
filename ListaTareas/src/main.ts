@@ -5,11 +5,15 @@ import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
 import { listenForInstallPrompt } from './composables/useAppInstall'
+import { installErrorReporter } from './utils/errorReporter'
 
 // El aviso de instalación llega al poco de cargar: se guarda para el botón del perfil
 listenForInstallPrompt()
 
 const app = createApp(App)
+
+// Lo que falle en el dispositivo de alguien queda registrado en Supabase
+installErrorReporter(app)
 const pinia = createPinia()
 
 // Configurar plugins

@@ -140,7 +140,7 @@ async function toggle() {
   width: 1.125rem;
   height: 1.125rem;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: 0 1px 2px rgba(26, 28, 29, 0.2);
   transition: transform var(--transition-base);
 }

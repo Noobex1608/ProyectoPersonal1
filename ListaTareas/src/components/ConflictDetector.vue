@@ -243,7 +243,7 @@ const getPriorityLabel = (priority: string) => {
 }
 
 .task-count {
-  background: white;
+  background: var(--color-surface);
   color: var(--color-gray-500);
   padding: 0.5rem 1rem;
   border-radius: 9999px;
@@ -262,7 +262,7 @@ const getPriorityLabel = (priority: string) => {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: white;
+  background: var(--color-surface);
   padding: 0.75rem 1rem;
   border-radius: 8px;
   border: 1px solid var(--color-line);

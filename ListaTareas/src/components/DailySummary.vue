@@ -192,7 +192,7 @@ const formatDate = (dateString: string) => {
 }
 
 .stat-card {
-  background: #ffffff;
+  background: var(--color-surface);
   border-radius: 12px;
   padding: 1.25rem;
   text-align: center;

@@ -114,7 +114,7 @@ const icon = computed(() => {
 }
 
 .ai-notice-retry:hover {
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
 }
 
 .ai-notice-retry:focus-visible {
