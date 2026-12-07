@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { offlineAwareStorage } from '@/utils/offlineSession'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -15,7 +16,8 @@ export const supabase = createClient(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      // Sin red no intenta renovar la sesión caducada: la app abre igual (utils/offlineSession)
+      storage: typeof window !== 'undefined' ? offlineAwareStorage(window.localStorage) : undefined,
       flowType: 'pkce', // Más seguro para SPAs
     },
     db: {
@@ -57,5 +59,13 @@ if (typeof document !== 'undefined') {
     } catch (err) {
       console.error('Error actualizando tareas al volver:', err)
     }
+  })
+}
+
+// Al volver la red, renovar ya la sesión que se aplazó sin conexión en lugar de
+// esperar al siguiente tic de autoRefreshToken (cada 30 s)
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    void supabase.auth.getSession().catch(() => {})
   })
 }
