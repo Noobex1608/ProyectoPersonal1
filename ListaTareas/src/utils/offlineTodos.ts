@@ -95,6 +95,7 @@ export function toLocalTodo(op: TodoCreateOp, userId: string, categories: Catego
     category_id: data.category_id ?? null,
     moodle_uid: data.moodle_uid ?? null,
     reminder_sent: false,
+    reminders: data.reminders ?? [],
     created_at: op.createdAt,
     updated_at: op.createdAt,
     category: categories.find(c => c.id === data.category_id),

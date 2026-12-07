@@ -6,6 +6,7 @@
         <p class="help">
           Una vez por cada tarea urgente, cuando falten menos de 72 horas. Por Telegram llega además,
           el domingo por la noche, el resumen de tus gastos y de las entregas de la semana siguiente.
+          Si a una tarea le pones recordatorios («Recordarme»), te avisa solo cuando elegiste.
         </p>
       </div>
       <button

@@ -70,6 +70,31 @@ test.describe('Tareas', () => {
       .toBe('completed')
   })
 
+  test('elige recordatorios para una tarea y el servidor los programa', async ({ page, user }) => {
+    const due = new Date(Date.now() + 3 * 24 * 3600_000)
+    due.setSeconds(0, 0)
+    await admin().insert('todos', { user_id: user.id, title: 'Exposición de física', status: 'pending', priority: 'medium', due_date: due.toISOString() })
+    await login(page, user)
+    await page.goto('/todos')
+
+    // Se abre tocando la tarea (en el móvil no se ven los iconos de la fila)
+    await page.getByRole('button', { name: /^Exposición de física/ }).click()
+    await page.getByRole('button', { name: '1 día antes' }).click()
+    await page.getByRole('button', { name: '1 hora antes' }).click()
+    await expect(page.getByRole('button', { name: '1 día antes' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Actualizar' }).click()
+
+    // La tarea guarda lo elegido y el trigger calcula cuándo suena cada uno
+    await expect.poll(async () => (await admin().select('todos', `user_id=eq.${user.id}&select=reminders`))[0]?.reminders)
+      .toEqual([{ before: 1440 }, { before: 60 }])
+    const times = (await admin().select('todo_reminders', `user_id=eq.${user.id}&select=remind_at&order=remind_at`))
+      .map(r => new Date(String(r.remind_at)).getTime())
+    expect(times).toEqual([due.getTime() - 1440 * 60_000, due.getTime() - 60 * 60_000])
+
+    // En la lista se ve que tiene recordatorio
+    await expect(page.locator('.task-row', { hasText: 'Exposición de física' }).getByText('Recordatorio:')).toBeAttached()
+  })
+
   test('no ve las tareas de otra persona', async ({ page, user }) => {
     const api = admin()
     const other = await api.createUser(`otra+${Date.now()}@example.test`, 'contraseña-de-prueba-123', 'Otra')

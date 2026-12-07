@@ -593,6 +593,41 @@ export type Database = {
           },
         ]
       }
+      todo_reminders: {
+        Row: {
+          created_at: string
+          id: string
+          remind_at: string
+          sent_at: string | null
+          todo_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          remind_at: string
+          sent_at?: string | null
+          todo_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          remind_at?: string
+          sent_at?: string | null
+          todo_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "todo_reminders_todo_id_fkey"
+            columns: ["todo_id"]
+            isOneToOne: false
+            referencedRelation: "todos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       todos: {
         Row: {
           category_id: string | null
@@ -604,6 +639,7 @@ export type Database = {
           moodle_uid: string | null
           priority: string
           reminder_sent: boolean
+          reminders: Json
           status: string
           title: string
           updated_at: string
@@ -620,6 +656,7 @@ export type Database = {
           moodle_uid?: string | null
           priority?: string
           reminder_sent?: boolean
+          reminders?: Json
           status?: string
           title: string
           updated_at?: string
@@ -635,6 +672,7 @@ export type Database = {
           moodle_uid?: string | null
           priority?: string
           reminder_sent?: boolean
+          reminders?: Json
           status?: string
           title?: string
           updated_at?: string

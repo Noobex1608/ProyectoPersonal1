@@ -1,4 +1,5 @@
 import type { Database } from './database.types'
+import type { TodoReminder } from '../utils/reminders'
 
 type Tables = Database['public']['Tables']
 
@@ -19,9 +20,10 @@ export type Category = Tables['categories']['Row']
 export type CategoryInsert = Tables['categories']['Insert']
 export type CategoryUpdate = Tables['categories']['Update']
 
-export type Todo = Override<Tables['todos']['Row'], { priority: Priority; status: TodoStatus }>
-export type TodoInsert = Override<Tables['todos']['Insert'], { priority?: Priority; status?: TodoStatus }>
-export type TodoUpdate = Override<Tables['todos']['Update'], { priority?: Priority; status?: TodoStatus }>
+// reminders es jsonb en la base: aquí, la lista que valida valid_todo_reminders (utils/reminders)
+export type Todo = Override<Tables['todos']['Row'], { priority: Priority; status: TodoStatus; reminders: TodoReminder[] }>
+export type TodoInsert = Override<Tables['todos']['Insert'], { priority?: Priority; status?: TodoStatus; reminders?: TodoReminder[] }>
+export type TodoUpdate = Override<Tables['todos']['Update'], { priority?: Priority; status?: TodoStatus; reminders?: TodoReminder[] }>
 
 export type Subtask = Tables['subtasks']['Row']
 export type SubtaskInsert = Tables['subtasks']['Insert']

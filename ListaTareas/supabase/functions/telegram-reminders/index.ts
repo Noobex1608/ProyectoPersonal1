@@ -10,6 +10,9 @@
  * (gastos frente al presupuesto y entregas de la semana siguiente). Lo lanza otro cron
  * el domingo por la noche.
  *
+ * Las tareas con recordatorios elegidos por el usuario (todos.reminders) no
+ * entran aquí: esos los manda task-reminders a la hora pedida.
+ *
  * Solo se avisa a usuarios con las notificaciones activadas
  * (profiles.notification_enabled) y con Telegram vinculado (profiles.telegram_id)
  * o algún dispositivo suscrito. Cada tarea se avisa una sola vez
@@ -25,8 +28,9 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { pushConfigured, sendPush, type PushTarget } from '../_shared/webpush.ts';
+import { escapeHtml, sendTelegramMessage, TELEGRAM_BOT_TOKEN } from '../_shared/telegram.ts';
+import { isServiceRoleRequest } from '../_shared/cronAuth.ts';
 
-const TELEGRAM_BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '');
@@ -42,11 +46,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
-}
-
-/** Escapa texto del usuario para el modo HTML de Telegram. */
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function buildMessage(title: string, description: string | null, dueDate: Date, hoursLeft: number): string {
@@ -66,26 +65,10 @@ function buildMessage(title: string, description: string | null, dueDate: Date, 
   return lines.join('\n');
 }
 
-async function sendTelegramMessage(chatId: number, text: string): Promise<{ ok: boolean; error?: string }> {
-  const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    }),
-  });
-  const data = await response.json().catch(() => ({}));
-  return data.ok ? { ok: true } : { ok: false, error: data.description ?? `HTTP ${response.status}` };
-}
-
 Deno.serve(async (req) => {
   // Solo el cron (con la service role key) puede ejecutar esta función.
   // verify_jwt no basta: también acepta la anon key y los tokens de usuarios.
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!SUPABASE_SERVICE_ROLE_KEY || token !== SUPABASE_SERVICE_ROLE_KEY) {
+  if (!(await isServiceRoleRequest(req))) {
     return json({ error: 'No autorizado' }, 401);
   }
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
@@ -111,6 +94,8 @@ Deno.serve(async (req) => {
       .select('id, title, description, due_date, user_id')
       .eq('priority', 'urgent')
       .eq('reminder_sent', false)
+      // Las que tienen recordatorios elegidos los reciben a su hora (task-reminders)
+      .eq('reminders', '[]')
       .in('status', ['pending', 'in_progress'])
       .gte('due_date', now.toISOString())
       .lte('due_date', until.toISOString());

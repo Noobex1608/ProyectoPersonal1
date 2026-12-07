@@ -113,6 +113,8 @@
           </div>
         </div>
 
+        <ReminderPicker v-model="reminders" :due-date="dueDateIso" />
+
         <div class="form-group">
           <label>
             Etiquetas
@@ -188,6 +190,8 @@ import { useSmartPriority } from '../composables/useSmartPriority'
 import { useTaskExpander } from '../composables/useTaskExpander'
 import { useSmartTags } from '../composables/useSmartTags'
 import AIErrorNotice from './AIErrorNotice.vue'
+import ReminderPicker from './todos/ReminderPicker.vue'
+import { parseReminders, type TodoReminder } from '../utils/reminders'
 import { useEscapeKey } from '../composables/useEscapeKey'
 import type { TodoWithRelations, TodoInsert, TodoUpdate, Tag } from '../interfaces'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
@@ -225,6 +229,15 @@ const tagInput = ref('')
 const selectedTags = ref<Tag[]>([])
 
 const isEditing = computed(() => !!props.todo)
+
+// Recordatorios elegidos (todos.reminders); van con la tarea al guardarla
+const reminders = ref<TodoReminder[]>([])
+const dueDateIso = computed(() => {
+  const value = formData.value.due_date
+  if (!value) return null
+  const time = Date.parse(value)
+  return Number.isNaN(time) ? null : new Date(time).toISOString()
+})
 
 const formData = ref<TodoInsert | TodoUpdate>({
   title: '',
@@ -274,6 +287,7 @@ onMounted(() => {
       due_date: formatDateForInput(props.todo.due_date)
     }
     selectedTags.value = [...(props.todo.tags || [])]
+    reminders.value = parseReminders(props.todo.reminders)
   } else if (props.initial) {
     formData.value = { ...formData.value, ...props.initial }
   }
@@ -290,6 +304,7 @@ watch(() => props.todo, (newTodo) => {
       due_date: formatDateForInput(newTodo.due_date)
     }
     selectedTags.value = [...(newTodo.tags || [])]
+    reminders.value = parseReminders(newTodo.reminders)
   }
 })
 
@@ -336,6 +351,7 @@ async function handleSubmit() {
     const dataToSubmit = {
       ...formData.value,
       due_date: dueDate,
+      reminders: reminders.value,
       tags: selectedTags.value
     }
     

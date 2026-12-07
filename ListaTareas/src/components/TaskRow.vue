@@ -27,6 +27,11 @@
           <ListBulletIcon class="meta-icon" aria-hidden="true" />
           {{ subtaskDone }}/{{ subtaskTotal }}
         </span>
+        <span v-if="nextReminder" class="meta-item" :title="`Próximo recordatorio: ${nextReminderTitle}`">
+          <BellAlertIcon class="meta-icon" aria-hidden="true" />
+          <span class="sr-only">Recordatorio:</span>
+          {{ nextReminderShort }}
+        </span>
         <span v-if="todo.moodle_uid" class="meta-item">Moodle</span>
         <span v-if="isLocal" class="meta-item meta-pending" title="Se subirá cuando vuelva la conexión">
           <CloudArrowUpIcon class="meta-icon" aria-hidden="true" />
@@ -55,7 +60,8 @@
 import { computed } from 'vue'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CheckIcon, PencilSquareIcon, TrashIcon, ListBulletIcon, CloudArrowUpIcon } from '@heroicons/vue/24/outline'
+import { CheckIcon, PencilSquareIcon, TrashIcon, ListBulletIcon, CloudArrowUpIcon, BellAlertIcon } from '@heroicons/vue/24/outline'
+import { nextReminderTime } from '@/utils/reminders'
 import { useTodosStore } from '@/stores/todos'
 import type { TodoWithRelations, Priority } from '../interfaces'
 
@@ -86,8 +92,19 @@ const subtaskDone = computed(() => props.todo.subtasks?.filter(s => s.completed)
 const todosStore = useTodosStore()
 const isLocal = computed(() => todosStore.unsyncedIds.has(props.todo.id))
 
+// El próximo recordatorio elegido que aún va a sonar (todos.reminders)
+const nextReminder = computed(() => (isDone.value ? null : nextReminderTime(props.todo.reminders, props.todo.due_date)))
+const nextReminderShort = computed(() => {
+  const at = nextReminder.value
+  if (!at) return ''
+  return differenceInCalendarDays(at, new Date()) === 0 ? format(at, 'HH:mm') : format(at, 'd MMM HH:mm', { locale: es })
+})
+const nextReminderTitle = computed(() =>
+  nextReminder.value ? format(nextReminder.value, "EEEE d 'de' MMMM, HH:mm", { locale: es }) : ''
+)
+
 const hasMeta = computed(() =>
-  props.todo.status === 'in_progress' || showPriority.value || !!props.todo.category || subtaskTotal.value > 0 || !!props.todo.moodle_uid || isLocal.value
+  !!nextReminder.value || props.todo.status === 'in_progress' || showPriority.value || !!props.todo.category || subtaskTotal.value > 0 || !!props.todo.moodle_uid || isLocal.value
 )
 
 // La cuenta atrás: cuántos días faltan, en la columna de la derecha
@@ -375,5 +392,14 @@ const countdown = computed(() => {
   .task-check.checked .task-check-icon {
     animation: none;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 </style>

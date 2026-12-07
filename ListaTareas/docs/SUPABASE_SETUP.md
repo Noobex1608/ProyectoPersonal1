@@ -66,6 +66,7 @@ npx supabase functions deploy ai-proxy
 npx supabase functions deploy ai-tutor
 npx supabase functions deploy sync-moodle
 npx supabase functions deploy telegram-reminders
+npx supabase functions deploy task-reminders
 npx supabase functions deploy telegram-bot --no-verify-jwt
 ```
 
@@ -76,6 +77,10 @@ Los nombres deben coincidir con los que usa el frontend (`ai-proxy`, `ai-tutor`,
   llamadas con la service role key (la clave `service_role` en formato JWT, de
   *Project Settings → API → Legacy API keys*), que es la que usa el cron del paso 7. Solo avisa a usuarios
   con Telegram vinculado y las notificaciones activadas.
+- `task-reminders` manda los recordatorios que cada usuario eligió para sus tareas («Recordarme» en el
+  formulario) como notificación push y, si tiene el bot vinculado, por Telegram. También solo acepta la
+  service role key; la llama cada minuto el cron del paso 7. Las tareas con recordatorios propios no
+  reciben el aviso automático de 72 h.
 
 ## 6. Registrar el webhook de Telegram
 
@@ -88,6 +93,10 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
 ## 7. Aviso de tareas urgentes cada hora (sin GitHub Actions)
 
 En el **SQL Editor** del dashboard, guarda la service role key en Vault y programa la llamada con `pg_cron`:
+
+`timeout_milliseconds` evita que `pg_net` corte la llamada a los 5 s (su límite por defecto) si la función tarda en arrancar.
+Las funciones comprueban que la clave sea de rol `service_role` preguntándole a Auth (`_shared/cronAuth.ts`), así que vale
+tanto la `service_role` en formato JWT como una clave secreta nueva (`sb_secret_…`).
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_cron;
@@ -104,7 +113,8 @@ SELECT cron.schedule(
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key')
-    )
+    ),
+    timeout_milliseconds := 30000
   );
   $$
 );
@@ -123,7 +133,27 @@ SELECT cron.schedule(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key')
     ),
-    body := '{"job": "weekly-summary"}'::jsonb
+    body := '{"job": "weekly-summary"}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+  $$
+);
+```
+
+Los recordatorios elegidos por tarea se revisan **cada minuto** (si no, uno de las 15:40 podría llegar a las 16:00):
+
+```sql
+SELECT cron.schedule(
+  'task-reminders',
+  '* * * * *',
+  $$
+  SELECT net.http_post(
+    url := 'https://<ref>.supabase.co/functions/v1/task-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key')
+    ),
+    timeout_milliseconds := 30000
   );
   $$
 );
