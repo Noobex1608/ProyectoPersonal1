@@ -11,6 +11,10 @@
  * - Cada tarea creada llega con botones para corregir título, fecha y prioridad, o deshacerla.
  * - /hoy y /semana listan lo pendiente con un botón para marcar cada tarea como hecha.
  * - Responder a la tarjeta de una tarea («pásala al viernes y ponla urgente») la corrige.
+ * - Las tareas que ya existían se cambian igual: «✏️ Editar una» en /hoy y /semana,
+ *   /buscar palabra, o pidiéndolo («pasa la de física al viernes»), que enseña el
+ *   cambio y espera a «Aplicar». La tarjeta permite además marcarla como hecha,
+ *   ponerle recordatorios (todos.reminders) o eliminarla tras confirmar.
  * - Un PDF se guarda como apunte (Storage study-pdfs + study_sessions); sus fechas se
  *   apuntan como tareas. Después se le puede preguntar y /quiz genera encuestas de repaso.
  * - «Gasté 4,50 en almuerzo» apunta un gasto (tabla expenses); /gastos y «¿cuánto llevo
@@ -35,6 +39,9 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const APP_TIMEZONE = Deno.env.get('APP_TIMEZONE') ?? 'UTC'
 const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
+// Solo para probar el bot en local contra servidores falsos; en producción no se definen
+const TELEGRAM_API = (Deno.env.get('TELEGRAM_API_URL') ?? 'https://api.telegram.org').replace(/\/$/, '')
+const GROQ_API = (Deno.env.get('GROQ_API_URL') ?? 'https://api.groq.com/openai/v1').replace(/\/$/, '')
 
 // Se prueban en orden; si el primero no está disponible se usa el siguiente.
 // Groq retiró los modelos Llama 3.x en agosto de 2026.
@@ -73,7 +80,7 @@ const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, { emoji: string; name: str
 // En Supabase la función puede seguir trabajando después de responder a Telegram
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void }
 
-const TODO_SELECT = 'id, user_id, title, description, due_date, priority, status, category_id, category:categories(name)'
+const TODO_SELECT = 'id, user_id, title, description, due_date, priority, status, category_id, reminders, category:categories(name)'
 
 // Enlace oculto en el mensaje de «escribe el nuevo título»: al responderlo, Telegram
 // devuelve ese mensaje con sus enlaces y de ahí se saca qué tarea se está editando.
@@ -178,6 +185,7 @@ type Extraction =
   | { intent: 'budget'; weekly: number | null }
   | { intent: 'question'; question: ExtractedQuestion }
   | { intent: 'study'; study: { query: string; document_id: string | null } }
+  | { intent: 'edit'; target: string }
   | { intent: 'other' }
 
 interface CategoryRef {
@@ -194,12 +202,21 @@ interface TodoRow {
   priority: Priority
   status: string
   category_id: string | null
+  reminders?: unknown
   category?: { name: string } | null
 }
 
 type TaskChanges = Partial<Pick<TodoRow, 'title' | 'due_date' | 'priority' | 'category_id' | 'status'>> & {
   completed_at?: string | null
+  reminders?: Reminder[]
 }
+
+// Recordatorios elegidos para una tarea (todos.reminders, ver task-reminders):
+// minutos antes de la fecha límite o una hora exacta
+type Reminder = { before: number } | { at: string }
+
+// Lo que se va a cambiar al confirmar una edición pedida con palabras
+type PlannedEdit = { delete: true } | { changes: TaskChanges }
 
 type InlineKeyboard = { text: string; callback_data: string }[][]
 type ReplyMarkup = { inline_keyboard: InlineKeyboard } | { force_reply: true; input_field_placeholder?: string }
@@ -220,6 +237,7 @@ async function setupBot() {
       commands: [
         { command: 'hoy', description: 'Lo que vence hoy y lo atrasado' },
         { command: 'semana', description: 'Lo que vence en los próximos 7 días' },
+        { command: 'buscar', description: 'Buscar una tarea para cambiarla' },
         { command: 'gastos', description: 'Lo que llevas gastado esta semana' },
         { command: 'presupuesto', description: 'Ver o cambiar tu presupuesto semanal' },
         { command: 'apuntes', description: 'Tus PDFs guardados' },
@@ -350,6 +368,12 @@ async function handleMessage(message: TelegramMessage) {
       '/hoy: lo que vence hoy y lo atrasado',
       '/semana: lo que vence en los próximos 7 días',
       '',
+      '<b>Cambiar una tarea</b>',
+      '• Dímelo: «pasa la de física al viernes», «la exposición ya la terminé»',
+      '• En /hoy o /semana pulsa «✏️ Editar una» y elige el número',
+      '• <code>/buscar física</code>: busca entre lo pendiente',
+      'En la tarea puedes cambiar la fecha o la prioridad, marcarla como hecha, ponerle un recordatorio 🔔 o eliminarla.',
+      '',
       '<b>Vincular cuenta</b>',
       'Usa el enlace desde tu Perfil en Apunta o envía <code>/link CODIGO</code>'
     ].join('\n'))
@@ -416,6 +440,11 @@ async function handleMessage(message: TelegramMessage) {
     return
   }
 
+  if (command === '/buscar' || command === '/editar') {
+    await searchCommand(chatId, profileId, text.split(/\s+/).slice(1).join(' ').trim())
+    return
+  }
+
   if (command) {
     await sendTelegramMessage(chatId, 'No conozco ese comando. Envía /help para ver lo que puedo hacer.')
     return
@@ -459,6 +488,8 @@ async function handleMessage(message: TelegramMessage) {
   const categories = await listCategories(profileId)
   let extraction: Extraction
   let progressId: number | null
+  // Lo que dijo el usuario (texto o audio transcrito)
+  let source = text
 
   if (photo) {
     if (!GEMINI_API_KEY) {
@@ -473,7 +504,6 @@ async function handleMessage(message: TelegramMessage) {
     const image = await downloadTelegramFile(photo.fileId)
     extraction = await extractFromImage(image, photo.mimeType, message.caption?.trim() ?? '', categories)
   } else {
-    let source: string
     if (audio) {
       if (audio.duration > MAX_AUDIO_SECONDS) {
         await sendTelegramMessage(chatId, `⏱️ El audio es muy largo. Envía uno de menos de ${MAX_AUDIO_SECONDS / 60} minutos.`)
@@ -501,6 +531,11 @@ async function handleMessage(message: TelegramMessage) {
   if (extraction.intent === 'question') {
     const view = await renderQuestion(profileId, extraction.question, categories)
     await editOrSend(chatId, progressId, view.text, view.markup)
+    return
+  }
+
+  if (extraction.intent === 'edit') {
+    await handleEditRequest(chatId, progressId, profileId, extraction.target, source, categories)
     return
   }
 
@@ -542,7 +577,7 @@ async function handleMessage(message: TelegramMessage) {
   }
 
   if (created.length === 1) {
-    await editOrSend(chatId, progressId, taskCardText(created[0], 'created'), mainKeyboard(created[0].id))
+    await editOrSend(chatId, progressId, taskCardText(created[0], 'created'), mainKeyboard(created[0].id, true))
   } else {
     await editOrSend(chatId, progressId, batchText(created), batchKeyboard(created))
   }
@@ -644,6 +679,26 @@ async function handleCallback(query: TelegramCallbackQuery) {
       return
     }
 
+    // Lista en modo edición (le) o de vuelta a marcar hechas (lb): le:<h|w|q>
+    if (action === 'le' || action === 'lb') {
+      const scope = (['h', 'w', 'q'].includes(args[0]) ? args[0] : 'q') as 'h' | 'w' | 'q'
+      const ids = idsFromKeyboard(query.message!, action === 'le' ? 'dn' : 'op')
+      await telegram('editMessageReplyMarkup', {
+        chat_id: chatId,
+        message_id: messageId,
+        reply_markup: listKeyboard(ids, scope, action === 'le' ? 'edit' : 'done')
+      }).catch(error => {
+        if (!String(error).includes('message is not modified')) throw error
+      })
+      return await answerCallback(query.id, action === 'le' ? 'Elige el número de la tarea' : undefined)
+    }
+
+    // Cambio pedido con palabras: cancelar (cx)
+    if (action === 'cx') {
+      await editMessage(chatId, messageId, '👌 No he cambiado nada.')
+      return await answerCallback(query.id)
+    }
+
     // Botones de gastos: xc, xs, xb, xr, xo, xu
     if (action.startsWith('x')) {
       return await handleExpenseCallback(query, action, args, chatId, messageId, profileId)
@@ -698,6 +753,87 @@ async function handleCallback(query: TelegramCallbackQuery) {
         await editMessage(chatId, messageId, taskCardText(task, 'updated'), mainKeyboard(id))
         return await answerCallback(query.id)
 
+      case 'dt': { // marcar como hecha desde la tarjeta
+        const updated = task.status === 'completed'
+          ? task
+          : await updateTask(id, { status: 'completed', completed_at: new Date().toISOString() })
+        await editMessage(chatId, messageId, `✅ <b>Hecha:</b> ${escapeHtml(updated.title)}`, doneKeyboard(id))
+        return await answerCallback(query.id, '✅ Hecha')
+      }
+
+      case 'ro': { // reabrir una tarea marcada como hecha
+        const updated = await updateTask(id, { status: 'pending', completed_at: null })
+        await editMessage(chatId, messageId, taskCardText(updated, 'updated'), mainKeyboard(id))
+        return await answerCallback(query.id, 'Pendiente otra vez')
+      }
+
+      case 'er': // elegir recordatorios
+        await editMessage(chatId, messageId, taskCardText(task, 'pick-reminder'), reminderKeyboard(task))
+        return await answerCallback(query.id)
+
+      case 'sr': { // poner o quitar un recordatorio: sr:<id>:<código|x>
+        const current = parseReminders(task.reminders)
+        let next: Reminder[]
+        let notice: string
+        if (args[1] === 'x') {
+          next = []
+          notice = '🔕 Sin recordatorios'
+        } else {
+          const option = reminderOptions(task).find(o => o.code === args[1])
+          if (!option) return await answerCallback(query.id, 'Esa hora ya pasó. Elige otra.', true)
+          if (current.some(r => sameReminder(r, option.reminder))) {
+            next = current.filter(r => !sameReminder(r, option.reminder))
+            notice = `🔕 Quitado: ${option.label}`
+          } else {
+            if (current.length >= MAX_REMINDERS) {
+              return await answerCallback(query.id, `Como mucho ${MAX_REMINDERS} recordatorios por tarea.`, true)
+            }
+            next = [...current, option.reminder]
+            notice = `🔔 Te aviso: ${reminderLabel(option.reminder)}`
+          }
+        }
+        const updated = await updateTask(id, { reminders: next })
+        await editMessage(chatId, messageId, taskCardText(updated, 'pick-reminder'), reminderKeyboard(updated))
+        return await answerCallback(query.id, notice)
+      }
+
+      case 'dl': // pedir confirmación antes de eliminar
+        await editMessage(chatId, messageId, taskCardText(task, 'confirm-delete'), deleteKeyboard(id))
+        return await answerCallback(query.id)
+
+      case 'dy': { // eliminar confirmado
+        const { error } = await supabase.from('todos').delete().eq('id', id).eq('user_id', profileId)
+        if (error) throw error
+        await editMessage(chatId, messageId, `🗑️ Tarea eliminada: <s>${escapeHtml(task.title)}</s>`)
+        return await answerCallback(query.id, 'Tarea eliminada')
+      }
+
+      case 'pk': { // elegida la tarea de un cambio pedido con palabras
+        const instruction = dataFromMessage(query.message!, 'pedido')
+        if (typeof instruction !== 'string') return await answerCallback(query.id, 'Vuelve a pedirme el cambio.', true)
+        await answerCallback(query.id, '⏳ Un momento…')
+        await previewEdit(chatId, messageId, profileId, task, instruction)
+        return
+      }
+
+      case 'ap': { // aplicar el cambio confirmado
+        const plan = sanitizePlan(dataFromMessage(query.message!, 'cambio'))
+        if (!plan) return await answerCallback(query.id, 'Vuelve a pedirme el cambio.', true)
+        if ('delete' in plan) {
+          const { error } = await supabase.from('todos').delete().eq('id', id).eq('user_id', profileId)
+          if (error) throw error
+          await editMessage(chatId, messageId, `🗑️ Tarea eliminada: <s>${escapeHtml(task.title)}</s>`)
+          return await answerCallback(query.id, 'Tarea eliminada')
+        }
+        const updated = await updateTask(id, plan.changes)
+        if (updated.status === 'completed') {
+          await editMessage(chatId, messageId, `✅ <b>Hecha:</b> ${escapeHtml(updated.title)}`, doneKeyboard(id))
+        } else {
+          await editMessage(chatId, messageId, taskCardText(updated, 'updated'), mainKeyboard(id))
+        }
+        return await answerCallback(query.id, '✏️ Hecho')
+      }
+
       case 'rm': { // deshacer: borra la tarea recién creada
         const { error } = await supabase.from('todos').delete().eq('id', id)
         if (error) throw error
@@ -736,7 +872,9 @@ function editTargetFrom(reply?: TelegramMessage): string | null {
   return null
 }
 
-function mainKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
+// fresh: tarjeta de una tarea recién creada, que se puede deshacer de un toque.
+// Las demás piden confirmación antes de eliminar.
+function mainKeyboard(id: string, fresh = false): { inline_keyboard: InlineKeyboard } {
   return {
     inline_keyboard: [
       [
@@ -744,9 +882,42 @@ function mainKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
         { text: '📅 Fecha', callback_data: `ed:${id}` },
         { text: '⚡ Prioridad', callback_data: `ep:${id}` }
       ],
-      [{ text: '↩️ Deshacer', callback_data: `rm:${id}` }]
+      [
+        { text: '✅ Hecha', callback_data: `dt:${id}` },
+        { text: '🔔 Recordarme', callback_data: `er:${id}` },
+        fresh
+          ? { text: '↩️ Deshacer', callback_data: `rm:${id}` }
+          : { text: '🗑️ Eliminar', callback_data: `dl:${id}` }
+      ]
     ]
   }
+}
+
+function doneKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
+  return { inline_keyboard: [[{ text: '↩️ Reabrir', callback_data: `ro:${id}` }]] }
+}
+
+function deleteKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
+  return {
+    inline_keyboard: [[
+      { text: '🗑️ Sí, eliminar', callback_data: `dy:${id}` },
+      { text: '← Volver', callback_data: `bk:${id}` }
+    ]]
+  }
+}
+
+function reminderKeyboard(task: TodoRow): { inline_keyboard: InlineKeyboard } {
+  const current = parseReminders(task.reminders)
+  const buttons = reminderOptions(task).map(option => ({
+    text: `${current.some(r => sameReminder(r, option.reminder)) ? '✓ ' : ''}${option.label}`,
+    callback_data: `sr:${task.id}:${option.code}`
+  }))
+  const rows: InlineKeyboard = []
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2))
+  const last = [{ text: '← Volver', callback_data: `bk:${task.id}` }]
+  if (current.length) last.unshift({ text: '🔕 Quitar todos', callback_data: `sr:${task.id}:x` })
+  rows.push(last)
+  return { inline_keyboard: rows }
 }
 
 function dateKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
@@ -782,13 +953,17 @@ function priorityKeyboard(id: string): { inline_keyboard: InlineKeyboard } {
   }
 }
 
-function taskCardText(task: TodoRow, state: 'created' | 'open' | 'updated' | 'pick-date' | 'pick-priority'): string {
+type CardState = 'created' | 'open' | 'updated' | 'pick-date' | 'pick-priority' | 'pick-reminder' | 'confirm-delete'
+
+function taskCardText(task: TodoRow, state: CardState): string {
   const heading = {
     created: '✅ <b>Tarea creada</b>',
     open: '📝 <b>Tarea</b>',
     updated: '✏️ <b>Tarea actualizada</b>',
     'pick-date': '📅 <b>¿Para cuándo es?</b>',
-    'pick-priority': '⚡ <b>¿Qué prioridad tiene?</b>'
+    'pick-priority': '⚡ <b>¿Qué prioridad tiene?</b>',
+    'pick-reminder': '🔔 <b>¿Cuándo te aviso?</b>',
+    'confirm-delete': '🗑️ <b>¿Eliminar esta tarea?</b>'
   }[state]
 
   const lines = [heading, '', `📝 ${escapeHtml(task.title)}`]
@@ -796,7 +971,13 @@ function taskCardText(task: TodoRow, state: 'created' | 'open' | 'updated' | 'pi
   lines.push(task.due_date ? `📅 ${capitalize(formatDay(localDay(new Date(task.due_date))))}` : '📅 Sin fecha')
   lines.push(`⚡ Prioridad: ${PRIORITY_LABEL[task.priority] ?? task.priority}`)
   if (task.category?.name) lines.push(`🏷️ ${escapeHtml(task.category.name)}`)
+  const reminders = parseReminders(task.reminders)
+  if (reminders.length) lines.push(`🔔 ${reminders.map(r => reminderLabel(r)).join(', ')}`)
   if (state === 'created') lines.push('', '¿Algo no cuadra? Corrígelo con los botones.')
+  if (state === 'pick-reminder') {
+    lines.push('', 'Te llega como notificación en la app y por aquí. Pulsa de nuevo para quitarlo.')
+  }
+  if (state === 'confirm-delete') lines.push('', 'No se puede deshacer.')
   return lines.join('\n')
 }
 
@@ -899,12 +1080,23 @@ function renderList(title: string, tasks: TodoRow[], scope: 'h' | 'w' | 'q', emp
     lines.push(`${index + 1}. ${escapeHtml(truncate(task.title, 70))}${flag}${late}${doing}`)
   })
   if (tasks.length > MAX_LIST_ITEMS) lines.push('', '…y más en la app.')
-  lines.push('', 'Pulsa un número cuando la termines.')
+  lines.push('', 'Pulsa ✅ y el número cuando la termines, o «✏️ Editar una» para cambiarla.')
 
-  const buttons = shown.map((task, index) => ({ text: `✅ ${index + 1}`, callback_data: `dn:${scope}:${task.id}` }))
+  return { text: lines.join('\n'), markup: listKeyboard(shown.map(task => task.id), scope, 'done') }
+}
+
+// Botones de una lista: ✅ n marca como hecha; en modo edición, ✏️ n abre la tarea.
+// Los IDs viajan en los propios botones, así se puede cambiar de modo sin volver a consultar.
+function listKeyboard(ids: string[], scope: 'h' | 'w' | 'q', mode: 'done' | 'edit'): { inline_keyboard: InlineKeyboard } {
+  const buttons = ids.map((id, index) => mode === 'done'
+    ? { text: `✅ ${index + 1}`, callback_data: `dn:${scope}:${id}` }
+    : { text: `✏️ ${index + 1}`, callback_data: `op:${id}` })
   const rows: InlineKeyboard = []
   for (let i = 0; i < buttons.length; i += 5) rows.push(buttons.slice(i, i + 5))
-  return { text: lines.join('\n'), markup: { inline_keyboard: rows } }
+  rows.push(mode === 'done'
+    ? [{ text: '✏️ Editar una', callback_data: `le:${scope}` }]
+    : [{ text: '← Volver a marcar hechas', callback_data: `lb:${scope}` }])
+  return { inline_keyboard: rows }
 }
 
 function idsFromKeyboard(message: TelegramMessage, action: string): string[] {
@@ -1031,12 +1223,12 @@ async function linkWithCode(code: string, telegramUserId: number, chatId: number
 
 async function downloadTelegramFile(fileId: string): Promise<Blob> {
   const infoResponse = await fetch(
-    `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`
+    `${TELEGRAM_API}/bot${TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`
   )
   const info = await infoResponse.json()
   if (!info.ok) throw new Error(`getFile falló: ${info.description ?? infoResponse.status}`)
 
-  const fileResponse = await fetch(`https://api.telegram.org/file/bot${TELEGRAM_BOT_TOKEN}/${info.result.file_path}`)
+  const fileResponse = await fetch(`${TELEGRAM_API}/file/bot${TELEGRAM_BOT_TOKEN}/${info.result.file_path}`)
   if (!fileResponse.ok) throw new Error(`Descarga del audio falló: ${fileResponse.status}`)
   return await fileResponse.blob()
 }
@@ -1052,7 +1244,7 @@ async function transcribeWithGroq(audio: Blob, mimeType = 'audio/ogg'): Promise<
   formData.append('temperature', '0')
   formData.append('response_format', 'json')
 
-  const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+  const response = await fetch(`${GROQ_API}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
     body: formData
@@ -1123,6 +1315,14 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
     "label": "resumen corto de lo que pregunta, p. ej. «el jueves 10 de diciembre» o «Cálculo»"
   }`
     : ''
+  const editShape = allowQuestions
+    ? `,
+  "edit": { "target": "palabras del título de la tarea que quiere cambiar, p. ej. «física» o «exposición de historia»" }`
+    : ''
+  const editRule = allowQuestions
+    ? `
+- intent "edit" si quiere CAMBIAR, mover, completar o borrar una tarea que YA tiene apuntada: "cambia la de física al viernes", "la exposición ya la terminé", "borra lo de química", "pon urgente el informe". Apuntar algo nuevo es "tasks".`
+    : ''
   const questionRule = allowQuestions
     ? `
 - intent "question" si pregunta qué tiene pendiente: "¿qué tengo el jueves?" (from = to = ese día), "¿qué tengo esta semana?" (from = hoy, to = hoy + 6), "¿qué tengo atrasado?" (from null, to = ayer), "¿cuánto me queda de Cálculo?" (category, sin fechas).`
@@ -1138,7 +1338,7 @@ ${sourceBlock}
 
 Devuelve este JSON:
 {
-  "intent": "tasks" | "expenses"${allowQuestions ? ' | "question" | "spending" | "budget"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
+  "intent": "tasks" | "expenses"${allowQuestions ? ' | "question" | "edit" | "spending" | "budget"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
   "tasks": [
     {
       "title": "qué hay que hacer, breve, en infinitivo, máximo 60 caracteres, sin la fecha",
@@ -1147,11 +1347,11 @@ Devuelve este JSON:
       "priority": "low | medium | high | urgent",
       "category": "nombre EXACTO de una categoría de la lista si encaja claramente, o null"
     }
-  ]${questionShape}${studyShape}${expenseShape}
+  ]${questionShape}${editShape}${studyShape}${expenseShape}
 }
 
 Reglas:
-- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${studyRule}${expenseRule}${receiptRule}
+- intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${editRule}${studyRule}${expenseRule}${receiptRule}
 - intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
 - Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
 - Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
@@ -1180,7 +1380,7 @@ async function extractFromText(source: string, categories: CategoryRef[], docume
 
   for (const model of GROQ_CHAT_MODELS) {
     try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const response = await fetch(`${GROQ_API}/chat/completions`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${GROQ_API_KEY}`,
@@ -1310,6 +1510,12 @@ function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryR
     }
   }
 
+  if (raw.intent === 'edit' && allowQuestions) {
+    const e = (raw.edit && typeof raw.edit === 'object' ? raw.edit : {}) as Record<string, unknown>
+    const target = text(e.target)
+    if (target) return { intent: 'edit', target: truncate(target, 80) }
+  }
+
   if (raw.intent === 'question' && allowQuestions) {
     const q = (raw.question && typeof raw.question === 'object' ? raw.question : {}) as Record<string, unknown>
     const search = text(q.search)
@@ -1358,7 +1564,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 // ── Telegram ─────────────────────────────────────────────────────────────
 
 async function telegram(method: string, body: Record<string, unknown>) {
-  const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${method}`, {
+  const response = await fetch(`${TELEGRAM_API}/bot${TELEGRAM_BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -1523,7 +1729,7 @@ function cardTaskFrom(reply?: TelegramMessage): string | null {
   for (const row of reply.reply_markup?.inline_keyboard ?? []) {
     for (const button of row) {
       const [action, id] = button.callback_data?.split(':') ?? []
-      if (['et', 'ed', 'ep', 'rm', 'bk', 'sd', 'sp'].includes(action) && /^[0-9a-f-]{36}$/i.test(id ?? '')) return id
+      if (['et', 'ed', 'ep', 'rm', 'bk', 'sd', 'sp', 'dt', 'ro', 'er', 'sr', 'dl', 'dy'].includes(action) && /^[0-9a-f-]{36}$/i.test(id ?? '')) return id
     }
   }
   return null
@@ -1536,7 +1742,38 @@ async function applyNaturalEdit(chatId: number, profileId: string, id: string, i
     await sendTelegramMessage(chatId, '🗑️ Esa tarea ya no existe.')
     return
   }
-  const categories = await listCategories(profileId)
+  const plan = await planEdit(task, instruction, await listCategories(profileId))
+
+  if (plan === null) {
+    await sendTelegramMessage(chatId, '😕 No pude entender el cambio ahora mismo. Usa los botones de la tarjeta.')
+    return
+  }
+  if (plan === 'none') {
+    await sendTelegramMessage(chatId, '🤔 No vi qué cambiar. Prueba con «pásala al viernes», «ponla urgente» o «ya la terminé».')
+    return
+  }
+
+  // Respondiendo a la tarjeta la tarea es inequívoca: se aplica sin preguntar
+  if ('delete' in plan) {
+    const { error } = await supabase.from('todos').delete().eq('id', id)
+    if (error) throw error
+    await sendTelegramMessage(chatId, `🗑️ Tarea eliminada: <s>${escapeHtml(task.title)}</s>`)
+    return
+  }
+
+  const updated = await updateTask(id, plan.changes)
+  if (updated.status === 'completed') {
+    await sendTelegramMessage(chatId, `✅ <b>Hecha:</b> ${escapeHtml(updated.title)}`, doneKeyboard(id))
+    return
+  }
+  await sendTelegramMessage(chatId, taskCardText(updated, 'updated'), mainKeyboard(id))
+}
+
+/**
+ * Qué cambiar en una tarea según lo que pide el usuario («pásala al viernes»).
+ * null si la IA no respondió; 'none' si no pidió ningún cambio reconocible.
+ */
+async function planEdit(task: TodoRow, instruction: string, categories: CategoryRef[]): Promise<PlannedEdit | 'none' | null> {
   const current = {
     title: task.title,
     due_date: task.due_date ? localDay(new Date(task.due_date)) : null,
@@ -1571,35 +1808,31 @@ Devuelve SOLO los campos que cambian; null en los que no:
   "status": "pending | in_progress | completed | null",
   "delete": true si pide borrarla, si no false
 }
-Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progress; un día de la semana es su PRÓXIMA aparición en el calendario; "un día más" o "pásala a mañana" se calcula desde la fecha actual de la tarea.`
+Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progress; un día de la semana es su PRÓXIMA aparición en el calendario; "un día más" o "pásala a mañana" se calcula desde la fecha actual de la tarea. Si el mensaje nombra la tarea («la de física»), eso solo sirve para identificarla: no cambies el título salvo que pida renombrarla.`
     }
   ], 1500)
 
-  if (!parsed) {
-    await sendTelegramMessage(chatId, '😕 No pude entender el cambio ahora mismo. Usa los botones de la tarjeta.')
-    return
-  }
-
-  if (parsed.delete === true) {
-    const { error } = await supabase.from('todos').delete().eq('id', id)
-    if (error) throw error
-    await sendTelegramMessage(chatId, `🗑️ Tarea eliminada: <s>${escapeHtml(task.title)}</s>`)
-    return
-  }
+  if (!parsed) return null
+  if (parsed.delete === true) return { delete: true }
 
   const changes: TaskChanges = {}
-  if (typeof parsed.title === 'string' && parsed.title.trim() && parsed.title.trim().toLowerCase() !== 'null') {
+  if (typeof parsed.title === 'string' && parsed.title.trim() && parsed.title.trim().toLowerCase() !== 'null' && parsed.title.trim() !== task.title) {
     changes.title = truncate(parsed.title.trim(), 100)
   }
-  if (parsed.due_date === 'none') changes.due_date = null
-  else if (typeof parsed.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.due_date)) {
-    changes.due_date = endOfLocalDayIso(parsed.due_date)
+  if (parsed.due_date === 'none') {
+    if (task.due_date) changes.due_date = null
+  } else if (typeof parsed.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.due_date)) {
+    const due = endOfLocalDayIso(parsed.due_date)
+    if (!task.due_date || localDay(new Date(task.due_date)) !== parsed.due_date) changes.due_date = due
   }
-  if (PRIORITIES.includes(parsed.priority as Priority)) changes.priority = parsed.priority as Priority
-  if (parsed.category === 'none') changes.category_id = null
-  else if (typeof parsed.category === 'string') {
+  if (PRIORITIES.includes(parsed.priority as Priority) && parsed.priority !== task.priority) {
+    changes.priority = parsed.priority as Priority
+  }
+  if (parsed.category === 'none') {
+    if (task.category_id) changes.category_id = null
+  } else if (typeof parsed.category === 'string') {
     const match = categories.find(c => c.name.trim().toLowerCase() === (parsed.category as string).trim().toLowerCase())
-    if (match) changes.category_id = match.id
+    if (match && match.id !== task.category_id) changes.category_id = match.id
   }
   if (parsed.status === 'pending' || parsed.status === 'in_progress' || parsed.status === 'completed') {
     if (parsed.status !== task.status) {
@@ -1607,18 +1840,333 @@ Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progr
       changes.completed_at = parsed.status === 'completed' ? new Date().toISOString() : null
     }
   }
+  return Object.keys(changes).length ? { changes } : 'none'
+}
 
-  if (Object.keys(changes).length === 0) {
-    await sendTelegramMessage(chatId, '🤔 No vi qué cambiar. Prueba con «pásala al viernes», «ponla urgente» o «ya la terminé».')
+// ── Cambiar una tarea pidiéndolo con palabras ────────────────────────────
+//
+// «Pasa la de física al viernes»: se busca la tarea por sus palabras; si hay
+// varias que encajan se pregunta cuál, y antes de tocar nada se enseña el cambio
+// con «Aplicar / Cancelar». Lo pedido y el cambio viajan en enlaces del propio
+// mensaje (como EDIT_LINK_BASE), así los botones no dependen de ningún estado.
+
+const MAX_EDIT_CANDIDATES = 8
+
+async function handleEditRequest(
+  chatId: number,
+  progressId: number | null,
+  profileId: string,
+  target: string,
+  instruction: string,
+  categories: CategoryRef[]
+) {
+  const found = await findTasks(profileId, target)
+  if (found.length === 0) {
+    await editOrSend(chatId, progressId, [
+      `🔎 No encontré ninguna tarea pendiente que encaje con «${escapeHtml(target)}».`,
+      '',
+      'Búscala con <code>/buscar palabra</code> o mira /semana.'
+    ].join('\n'))
     return
   }
 
-  const updated = await updateTask(id, changes)
-  if (updated.status === 'completed') {
-    await sendTelegramMessage(chatId, `✅ <b>Hecha:</b> ${escapeHtml(updated.title)}`)
+  // Una sola, o una que encaja claramente mejor que las demás
+  const [first, second] = found
+  if (!second || first.matched > second.matched || first.score > second.score) {
+    await previewEdit(chatId, progressId, profileId, first.task, instruction, categories)
     return
   }
-  await sendTelegramMessage(chatId, taskCardText(updated, 'updated'), mainKeyboard(id))
+
+  const shown = found.slice(0, MAX_EDIT_CANDIDATES)
+  const lines = [
+    '🤔 <b>¿Cuál quieres cambiar?</b>',
+    '',
+    `✏️ <a href="${dataLink('pedido', truncate(instruction, 300))}">«${escapeHtml(truncate(instruction, 120))}»</a>`,
+    ''
+  ]
+  shown.forEach(({ task }, index) => {
+    const day = task.due_date ? formatDay(localDay(new Date(task.due_date))) : 'sin fecha'
+    lines.push(`${index + 1}. ${escapeHtml(truncate(task.title, 70))} · ${day}`)
+  })
+  const buttons = shown.map(({ task }, index) => ({ text: `${index + 1}`, callback_data: `pk:${task.id}` }))
+  const rows: InlineKeyboard = []
+  for (let i = 0; i < buttons.length; i += 5) rows.push(buttons.slice(i, i + 5))
+  rows.push([{ text: '✖️ Cancelar', callback_data: 'cx' }])
+  await editOrSend(chatId, progressId, lines.join('\n'), { inline_keyboard: rows })
+}
+
+/** Calcula el cambio y lo enseña con «Aplicar / Cancelar», sin tocar la tarea todavía. */
+async function previewEdit(
+  chatId: number,
+  messageId: number | null,
+  profileId: string,
+  task: TodoRow,
+  instruction: string,
+  categories?: CategoryRef[]
+) {
+  const cats = categories ?? (await listCategories(profileId))
+  const plan = await planEdit(task, instruction, cats)
+  const title = escapeHtml(truncate(task.title, 80))
+
+  if (plan === null) {
+    await editOrSend(chatId, messageId, '😕 No pude entender el cambio ahora mismo. Ábrela y usa los botones.', {
+      inline_keyboard: [[{ text: '📝 Abrir la tarea', callback_data: `op:${task.id}` }]]
+    })
+    return
+  }
+  if (plan === 'none') {
+    await editOrSend(chatId, messageId, [
+      `📝 ${title}`,
+      '',
+      '🤔 No vi qué cambiar. Prueba con «pásala al viernes», «ponla urgente» o «ya la terminé».'
+    ].join('\n'), { inline_keyboard: [[{ text: '📝 Abrir la tarea', callback_data: `op:${task.id}` }]] })
+    return
+  }
+
+  const lines = ['✏️ <b>¿Aplico este cambio?</b>', '', `📝 <a href="${dataLink('cambio', plan)}">${title}</a>`]
+  if ('delete' in plan) {
+    lines.push('', '🗑️ Eliminar la tarea (no se puede deshacer)')
+  } else {
+    lines.push('', ...describeChanges(task, plan.changes, cats))
+  }
+  await editOrSend(chatId, messageId, lines.join('\n'), {
+    inline_keyboard: [[
+      { text: '✅ Aplicar', callback_data: `ap:${task.id}` },
+      { text: '✖️ Cancelar', callback_data: 'cx' }
+    ]]
+  })
+}
+
+function describeChanges(task: TodoRow, changes: TaskChanges, categories: CategoryRef[]): string[] {
+  const dayOf = (iso: string | null | undefined) => (iso ? formatDay(localDay(new Date(iso))) : 'sin fecha')
+  const lines: string[] = []
+  if (changes.title !== undefined) lines.push(`✏️ Título: «${escapeHtml(changes.title)}»`)
+  if (changes.due_date !== undefined) lines.push(`📅 ${dayOf(task.due_date)} → <b>${dayOf(changes.due_date)}</b>`)
+  if (changes.priority !== undefined) {
+    lines.push(`⚡ ${PRIORITY_LABEL[task.priority] ?? task.priority} → <b>${PRIORITY_LABEL[changes.priority]}</b>`)
+  }
+  if (changes.category_id !== undefined) {
+    const name = categories.find(c => c.id === changes.category_id)?.name ?? 'sin categoría'
+    lines.push(`🏷️ ${escapeHtml(task.category?.name ?? 'sin categoría')} → <b>${escapeHtml(name)}</b>`)
+  }
+  if (changes.status === 'completed') lines.push('✅ Marcarla como hecha')
+  else if (changes.status === 'in_progress') lines.push('▶️ Marcarla como en curso')
+  else if (changes.status === 'pending') lines.push('↩️ Volver a dejarla pendiente')
+  return lines
+}
+
+/** Solo lo que la tabla acepta: el cambio vuelve del mensaje al pulsar «Aplicar». */
+function sanitizePlan(raw: unknown): PlannedEdit | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  if (value.delete === true) return { delete: true }
+  const c = (value.changes && typeof value.changes === 'object' ? value.changes : null) as Record<string, unknown> | null
+  if (!c) return null
+  const changes: TaskChanges = {}
+  if (typeof c.title === 'string' && c.title.trim()) changes.title = truncate(c.title.trim(), 100)
+  if (c.due_date === null || (typeof c.due_date === 'string' && !isNaN(Date.parse(c.due_date)))) changes.due_date = c.due_date as string | null
+  if (PRIORITIES.includes(c.priority as Priority)) changes.priority = c.priority as Priority
+  if (c.category_id === null || (typeof c.category_id === 'string' && /^[0-9a-f-]{36}$/i.test(c.category_id))) {
+    changes.category_id = c.category_id as string | null
+  }
+  if (c.status === 'pending' || c.status === 'in_progress' || c.status === 'completed') {
+    changes.status = c.status
+    changes.completed_at = c.status === 'completed' ? new Date().toISOString() : null
+  }
+  return Object.keys(changes).length ? { changes } : null
+}
+
+// Datos que viajan en un enlace del mensaje: Telegram los devuelve con los botones
+function dataLink(key: string, value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value))
+  let binary = ''
+  bytes.forEach(b => (binary += String.fromCharCode(b)))
+  const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${APP_URL || 'https://example.com'}/todos?${key}=${encoded}`
+}
+
+function dataFromMessage(message: TelegramMessage, key: string): unknown {
+  for (const entity of message.entities ?? []) {
+    const url = entity.type === 'text_link' ? entity.url : undefined
+    const marker = `?${key}=`
+    if (!url?.includes(marker)) continue
+    try {
+      const encoded = url.slice(url.indexOf(marker) + marker.length).replace(/-/g, '+').replace(/_/g, '/')
+      const binary = atob(encoded + '='.repeat((4 - (encoded.length % 4)) % 4))
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, ch => ch.charCodeAt(0))))
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+// ── Buscar tareas: /buscar y «la de física» ──────────────────────────────
+
+const SEARCH_STOPWORDS = new Set([
+  'el', 'la', 'los', 'las', 'lo', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a', 'en', 'y', 'o',
+  'que', 'para', 'por', 'con', 'mi', 'mis', 'tu', 'tus', 'su', 'sus', 'tarea', 'tareas'
+])
+
+function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+/** Palabras con las que buscar; se recortan un poco para que «exposiciones» encuentre «exposición». */
+function searchWords(query: string): string[] {
+  return [...new Set(
+    normalizeSearch(query)
+      .split(/[^a-z0-9ñ]+/)
+      .filter(w => w.length >= 2 && !SEARCH_STOPWORDS.has(w))
+      .map(w => (w.length > 5 ? w.slice(0, w.length - 2) : w))
+  )]
+}
+
+interface FoundTask {
+  task: TodoRow
+  /** Cuántas palabras de la búsqueda aparecen */
+  matched: number
+  /** Peso: en el título cuenta más que en la descripción o la categoría */
+  score: number
+}
+
+/** Tareas pendientes que encajan con las palabras, de la que más a la que menos. */
+async function findTasks(profileId: string, query: string): Promise<FoundTask[]> {
+  const words = searchWords(query)
+  if (!words.length) return []
+
+  const { data, error } = await supabase
+    .from('todos')
+    .select(TODO_SELECT)
+    .eq('user_id', profileId)
+    .in('status', ['pending', 'in_progress'])
+    .order('due_date', { ascending: true, nullsFirst: false })
+    .limit(300)
+  if (error) throw error
+
+  const found: FoundTask[] = []
+  for (const task of (data ?? []) as unknown as TodoRow[]) {
+    const title = normalizeSearch(task.title)
+    const other = normalizeSearch(`${task.description ?? ''} ${task.category?.name ?? ''}`)
+    let matched = 0
+    let score = 0
+    for (const word of words) {
+      if (title.includes(word)) {
+        matched++
+        score += 2
+      } else if (other.includes(word)) {
+        matched++
+        score += 1
+      }
+    }
+    if (matched > 0) found.push({ task, matched, score })
+  }
+
+  // Si alguna tiene todas las palabras, sobran las que solo tienen parte
+  const best = Math.max(0, ...found.map(f => f.matched))
+  const pool = best === words.length ? found.filter(f => f.matched === best) : found
+  // sort es estable: a igualdad, queda el orden por fecha de la consulta
+  return pool.sort((a, b) => b.matched - a.matched || b.score - a.score)
+}
+
+async function searchCommand(chatId: number, profileId: string, query: string) {
+  if (!query) {
+    await sendTelegramMessage(chatId, 'Dime qué buscar, por ejemplo: <code>/buscar física</code>')
+    return
+  }
+  const found = await findTasks(profileId, query)
+  if (found.length === 0) {
+    await sendTelegramMessage(chatId, `🔎 No encontré tareas pendientes con «${escapeHtml(truncate(query, 60))}».`)
+    return
+  }
+  if (found.length === 1) {
+    await sendTelegramMessage(chatId, taskCardText(found[0].task, 'open'), mainKeyboard(found[0].task.id))
+    return
+  }
+  const view = renderList(
+    `🔎 <b>«${escapeHtml(truncate(query, 60))}»</b>`,
+    found.map(f => f.task),
+    'q',
+    '🎉 No tienes nada pendiente que encaje.'
+  )
+  await sendTelegramMessage(chatId, view.text, view.markup)
+}
+
+// ── Recordatorios desde el bot ───────────────────────────────────────────
+
+const MAX_REMINDERS = 5
+
+function parseReminders(value: unknown): Reminder[] {
+  if (!Array.isArray(value)) return []
+  const out: Reminder[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const { before, at } = item as { before?: unknown; at?: unknown }
+    if (typeof before === 'number' && Number.isInteger(before) && before >= 0) out.push({ before })
+    else if (typeof at === 'string' && !isNaN(Date.parse(at))) out.push({ at: new Date(at).toISOString() })
+  }
+  return out.slice(0, MAX_REMINDERS)
+}
+
+function sameReminder(a: Reminder, b: Reminder): boolean {
+  if ('before' in a && 'before' in b) return a.before === b.before
+  if ('at' in a && 'at' in b) return Date.parse(a.at) === Date.parse(b.at)
+  return false
+}
+
+const timeFmt = new Intl.DateTimeFormat('es', { timeZone: APP_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** Un instante a una hora del día local: «2026-12-08», 8 → 08:00 en la zona de la app */
+function localTimeIso(day: string, hour: number): string {
+  const guess = Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00Z`)
+  return new Date(guess - tzOffsetMs(new Date(guess))).toISOString()
+}
+
+function reminderLabel(reminder: Reminder): string {
+  if ('before' in reminder) {
+    const m = reminder.before
+    if (m === 0) return 'a la hora de entrega'
+    if (m % 1440 === 0) return m === 1440 ? '1 día antes' : `${m / 1440} días antes`
+    if (m % 60 === 0) return `${m / 60} h antes`
+    return `${m} min antes`
+  }
+  const at = new Date(reminder.at)
+  return `${shortDay(localDay(at))} ${timeFmt.format(at)}`
+}
+
+/**
+ * Atajos para el teclado de recordatorios. Las tareas del bot vencen al final del
+ * día (23:59), así que se ofrece avisar por la mañana; si la tarea tiene hora, también
+ * «1 h antes». El código va en el botón y se recalcula al pulsarlo.
+ */
+function reminderOptions(task: TodoRow): { code: string; label: string; reminder: Reminder }[] {
+  const now = Date.now()
+  const today = localDay(new Date())
+  const options: { code: string; label: string; reminder: Reminder }[] = []
+  if (task.due_date) {
+    const due = new Date(task.due_date)
+    const dueDay = localDay(due)
+    if (timeFmt.format(due) !== '23:59') {
+      options.push({ code: 'b60', label: '1 h antes', reminder: { before: 60 } })
+      options.push({ code: 'b180', label: '3 h antes', reminder: { before: 180 } })
+    }
+    options.push({ code: 'd0', label: 'El mismo día, 8:00', reminder: { at: localTimeIso(dueDay, 8) } })
+    options.push({ code: 'd1', label: 'El día antes, 8:00', reminder: { at: localTimeIso(addDays(dueDay, -1), 8) } })
+    options.push({ code: 'd2', label: '2 días antes, 8:00', reminder: { at: localTimeIso(addDays(dueDay, -2), 8) } })
+  }
+  options.push({ code: 't1', label: 'Mañana, 8:00', reminder: { at: localTimeIso(addDays(today, 1), 8) } })
+  options.push({ code: 't0', label: 'Hoy, 18:00', reminder: { at: localTimeIso(today, 18) } })
+
+  // Solo lo que todavía puede sonar, sin repetir la misma hora con dos nombres
+  const seen = new Set<number>()
+  return options.filter(option => {
+    const at = 'at' in option.reminder
+      ? Date.parse(option.reminder.at)
+      : task.due_date ? Date.parse(task.due_date) - option.reminder.before * 60_000 : NaN
+    if (!(at > now) || seen.has(at)) return false
+    seen.add(at)
+    return true
+  })
 }
 
 // ── Apuntes: PDFs guardados para preguntar y repasar ─────────────────────
@@ -1944,7 +2492,7 @@ async function geminiJson(parts: GeminiPart[]): Promise<Record<string, unknown> 
 async function groqJson(messages: { role: string; content: string }[], maxTokens = 2500): Promise<Record<string, unknown> | null> {
   for (const model of GROQ_CHAT_MODELS) {
     try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const response = await fetch(`${GROQ_API}/chat/completions`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${GROQ_API_KEY}`,
