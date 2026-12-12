@@ -1,9 +1,10 @@
 /**
  * Fallback entre proveedores de texto de `ai-proxy`.
  *
- * Si Groq se queda sin cuota, falla o no responde, la misma conversación se
- * envía a Gemini (y al revés para `generateContent` de texto). La respuesta se
- * convierte al formato del proveedor pedido, así el cliente no nota el cambio.
+ * Si el proveedor pedido se queda sin cuota, falla o no responde, la misma
+ * conversación se envía a los otros (Groq, Cloudflare Workers AI y Gemini).
+ * La respuesta se convierte al formato del proveedor pedido, así el cliente
+ * no nota el cambio.
  *
  * Solo funciones puras: sin Deno ni red, para poder probarlas con Vitest.
  */
@@ -57,6 +58,29 @@ export function geminiText(data: unknown): string {
 export function chatText(data: unknown): string {
   const content = (data as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
   return typeof content === 'string' ? content : '';
+}
+
+/**
+ * Texto de una respuesta de Cloudflare Workers AI. Su endpoint compatible con
+ * OpenAI responde como Groq, pero se aceptan también el formato nativo
+ * (`result.response`) y el de la Responses API (`output_text` / `output`).
+ */
+export function cloudflareText(data: unknown): string {
+  const fromChat = chatText(data) || chatText((data as { result?: unknown })?.result);
+  if (fromChat) return fromChat;
+
+  const d = data as { result?: { response?: unknown }; response?: unknown; output_text?: unknown; output?: unknown };
+  for (const candidate of [d?.result?.response, d?.response, d?.output_text]) {
+    if (typeof candidate === 'string' && candidate) return candidate;
+  }
+  if (Array.isArray(d?.output)) {
+    return d.output
+      .filter((item: { type?: unknown }) => item?.type === 'message')
+      .flatMap((item: { content?: unknown }) => (Array.isArray(item.content) ? item.content : []))
+      .map((part: { text?: unknown }) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('');
+  }
+  return '';
 }
 
 /** Respuesta en formato OpenAI (la que espera el cliente de Groq) a partir de texto. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   chatText,
   chatToGeminiBody,
+  cloudflareText,
   geminiText,
   NETWORK_FAILURE_STATUS,
   shouldFallback,
@@ -63,5 +64,29 @@ describe('conversión de respuestas', () => {
   it('las respuestas convertidas se leen igual que las originales', () => {
     expect(chatText(toChatResponse('desde Gemini', 'gemini-2.5-flash'))).toBe('desde Gemini')
     expect(geminiText(toGeminiResponse('desde Groq', 'openai/gpt-oss-120b'))).toBe('desde Groq')
+  })
+})
+
+describe('cloudflareText', () => {
+  it('lee el formato compatible con OpenAI', () => {
+    expect(cloudflareText({ choices: [{ message: { content: 'chat' } }] })).toBe('chat')
+  })
+
+  it('lee el formato nativo de Workers AI', () => {
+    expect(cloudflareText({ result: { response: 'nativo' }, success: true })).toBe('nativo')
+  })
+
+  it('lee el formato de la Responses API', () => {
+    expect(cloudflareText({ output_text: 'directo' })).toBe('directo')
+    const output = [
+      { type: 'reasoning', content: [{ text: 'pensando' }] },
+      { type: 'message', content: [{ type: 'output_text', text: 'Hola ' }, { type: 'output_text', text: 'mundo' }] },
+    ]
+    expect(cloudflareText({ output })).toBe('Hola mundo')
+  })
+
+  it('devuelve vacío ante errores', () => {
+    expect(cloudflareText({ success: false, errors: [{ message: 'Unauthorized' }] })).toBe('')
+    expect(cloudflareText(undefined)).toBe('')
   })
 })
