@@ -1,6 +1,7 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { readPendingTelegramLink } from '../utils/telegramLinkResume'
 import { installPageTransitions } from './transitions'
 
 const router = createRouter({
@@ -137,6 +138,19 @@ router.beforeEach(async (to, from, next) => {
       path: '/login',
       query: { redirect: to.fullPath }
     })
+  }
+
+  // La app se abre de nuevo en el inicio tras ir a Telegram a vincular la cuenta
+  // (el sistema suele cerrarla mientras tanto): se vuelve al paso de Telegram
+  if (
+    from === START_LOCATION &&
+    to.path === '/' &&
+    Object.keys(to.query).length === 0 &&
+    isAuthenticated &&
+    authStore.user &&
+    readPendingTelegramLink(authStore.user.id)
+  ) {
+    return next({ path: '/profile', replace: true })
   }
 
   // Si intenta acceder a Login/Signup estando autenticado

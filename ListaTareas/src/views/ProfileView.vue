@@ -198,6 +198,7 @@ import { useMoodleSync } from '../composables/useMoodleSync'
 import { supabase } from '../lib/supabase'
 import { formatMoney } from '../utils/expenses'
 import { urlHost } from '../utils/text'
+import { readPendingTelegramLink, clearPendingTelegramLink } from '../utils/telegramLinkResume'
 import NavBar from '../components/NavBar.vue'
 import AppearanceCard from '../components/profile/AppearanceCard.vue'
 import CalendarFeedCard from '../components/profile/CalendarFeedCard.vue'
@@ -389,6 +390,11 @@ onMounted(async () => {
     telegramId.value = data?.telegram_id == null ? null : Number(data.telegram_id)
   }
   await push.refresh()
+  // De vuelta de Telegram a medio vincular: se reabre ese paso con su código
+  if (authStore.user) {
+    if (telegramId.value !== null) clearPendingTelegramLink(authStore.user.id)
+    else if (readPendingTelegramLink(authStore.user.id)) openStep.value ??= 'telegram'
+  }
   // Abre el siguiente paso, salvo que la persona ya haya abierto otro mientras cargaba
   openStep.value ??= steps.value.find(s => s.state === 'next')?.id ?? null
 })

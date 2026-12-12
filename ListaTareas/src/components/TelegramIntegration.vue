@@ -95,6 +95,11 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { supabase } from '@/lib/supabase'
+import {
+  savePendingTelegramLink,
+  readPendingTelegramLink,
+  clearPendingTelegramLink
+} from '@/utils/telegramLinkResume'
 
 const props = defineProps<{ telegramId: number | null }>()
 const emit = defineEmits<{ 'update:telegramId': [value: number | null] }>()
@@ -136,9 +141,32 @@ const clock = window.setInterval(() => { now.value = Date.now() }, 1000)
 let pollTimer: number | undefined
 let pollUntil = 0
 
+// Vuelta desde Telegram con la app recién abierta: se retoma el código y la espera
+const pending = authStore.user && !linked.value ? readPendingTelegramLink(authStore.user.id) : null
+if (pending) {
+  linkCode.value = pending
+  startWaiting()
+}
+
+// Vuelta desde Telegram sin que la app se cerrara: los temporizadores en segundo
+// plano van lentos o la espera ya terminó, así que se comprueba al momento
+function onVisible() {
+  if (document.visibilityState !== 'visible' || linked.value || !activeCode.value) return
+  now.value = Date.now()
+  void fetchTelegramId()
+  startWaiting()
+}
+document.addEventListener('visibilitychange', onVisible)
+
 onUnmounted(() => {
   window.clearInterval(clock)
+  document.removeEventListener('visibilitychange', onVisible)
   stopWaiting()
+})
+
+// Vinculado (aquí o desde otra pestaña): ya no hay nada que retomar
+watch(linked, (isLinked) => {
+  if (isLinked && authStore.user) clearPendingTelegramLink(authStore.user.id)
 })
 
 watch(confirmingUnlink, async (open) => {
@@ -203,6 +231,7 @@ async function createLinkCode(): Promise<string | null> {
   }
 
   linkCode.value = { code, expiresAt }
+  savePendingTelegramLink(authStore.user.id, linkCode.value)
   now.value = Date.now()
   return code
 }
