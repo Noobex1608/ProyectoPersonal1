@@ -185,8 +185,12 @@ type Extraction =
   | { intent: 'budget'; weekly: number | null }
   | { intent: 'question'; question: ExtractedQuestion }
   | { intent: 'study'; study: { query: string; document_id: string | null } }
-  | { intent: 'edit'; target: string }
+  // instruction: la parte del mensaje que pide este cambio (el mensaje puede pedir más cosas)
+  | { intent: 'edit'; target: string; instruction: string | null }
   | { intent: 'other' }
+
+// Un mensaje puede pedir varias cosas de tipos distintos: se hacen en orden
+const MAX_ACTIONS_PER_MESSAGE = 3
 
 interface CategoryRef {
   id: string
@@ -486,7 +490,7 @@ async function handleMessage(message: TelegramMessage) {
   if (!(await aiAllowed(chatId, profileId))) return
 
   const categories = await listCategories(profileId)
-  let extraction: Extraction
+  let actions: Extraction[]
   let progressId: number | null
   // Lo que dijo el usuario (texto o audio transcrito)
   let source = text
@@ -502,7 +506,7 @@ async function handleMessage(message: TelegramMessage) {
     }
     progressId = await sendTelegramMessage(chatId, '⏳ Leyendo la foto…')
     const image = await downloadTelegramFile(photo.fileId)
-    extraction = await extractFromImage(image, photo.mimeType, message.caption?.trim() ?? '', categories)
+    actions = await extractFromImage(image, photo.mimeType, message.caption?.trim() ?? '', categories)
   } else {
     if (audio) {
       if (audio.duration > MAX_AUDIO_SECONDS) {
@@ -525,9 +529,26 @@ async function handleMessage(message: TelegramMessage) {
       source = text
       progressId = await sendTelegramMessage(chatId, '⏳ Pensando…')
     }
-    extraction = await extractFromText(source, categories, await listDocuments(profileId))
+    actions = await extractFromText(source, categories, await listDocuments(profileId))
   }
 
+  // La primera respuesta reemplaza el «Pensando…»; las siguientes van en mensajes nuevos
+  for (const [index, action] of actions.entries()) {
+    // Con varias acciones, la edición solo recibe su parte del mensaje; con una, el mensaje entero
+    const instruction = actions.length > 1 && action.intent === 'edit' ? action.instruction ?? source : source
+    await runAction(chatId, index === 0 ? progressId : null, profileId, action, instruction, categories, !!photo)
+  }
+}
+
+async function runAction(
+  chatId: number,
+  progressId: number | null,
+  profileId: string,
+  extraction: Extraction,
+  source: string,
+  categories: CategoryRef[],
+  photo: boolean
+) {
   if (extraction.intent === 'question') {
     const view = await renderQuestion(profileId, extraction.question, categories)
     await editOrSend(chatId, progressId, view.text, view.markup)
@@ -1317,7 +1338,10 @@ function extractionPrompt(sourceBlock: string, categories: CategoryRef[], allowQ
     : ''
   const editShape = allowQuestions
     ? `,
-  "edit": { "target": "palabras del título de la tarea que quiere cambiar, p. ej. «física» o «exposición de historia»" }`
+  "edit": {
+    "target": "palabras del título de la tarea que quiere cambiar, p. ej. «física» o «exposición de historia»",
+    "instruction": "la frase completa que pide este cambio, copiada tal cual, sin las otras cosas que pida (p. ej. «pasa lo de química al lunes»)"
+  }`
     : ''
   const editRule = allowQuestions
     ? `
@@ -1336,7 +1360,8 @@ ${categoryList}${studyBlock}${expenseBlock}
 
 ${sourceBlock}
 
-Devuelve este JSON:
+Devuelve este JSON, con una lista de acciones; cada acción lleva su intent y solo el campo de ese intent:
+{ "actions": [
 {
   "intent": "tasks" | "expenses"${allowQuestions ? ' | "question" | "edit" | "spending" | "budget"' : ''}${allowStudy ? ' | "study"' : ''} | "other",
   "tasks": [
@@ -1349,17 +1374,19 @@ Devuelve este JSON:
     }
   ]${questionShape}${editShape}${studyShape}${expenseShape}
 }
+] }
 
 Reglas:
+- Casi siempre hay UNA sola acción. Solo si pide cosas de tipos distintos (p. ej. apunta un gasto Y una tarea${allowQuestions ? ', o cambia una tarea Y pregunta qué tiene' : ''}) devuelve una acción por cada una, en el orden en que las dijo, máximo ${MAX_ACTIONS_PER_MESSAGE}. Varias tareas van juntas en UNA acción "tasks" y varios gastos en UNA acción "expenses". No partas una misma petición en dos acciones.
 - intent "tasks" si hay que apuntar algo. Una tarea por cada entrega o actividad distinta, máximo ${MAX_TASKS_PER_MESSAGE}. No repitas tareas.${questionRule}${editRule}${studyRule}${expenseRule}${receiptRule}
 - intent "other" si no hay nada que apuntar${allowQuestions ? ' ni preguntar' : ''}: un saludo, un agradecimiento o texto sin sentido.
-- Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es su PRÓXIMA aparición en el calendario, nunca hoy; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
+- Fechas: "hoy" y "mañana" son las dos primeras líneas; un día de la semana ("el lunes") es la fecha que le da la tabla de días de la semana, nunca hoy; "el lunes de la semana que viene" sale de la tabla de la semana que viene; "el 12" es el próximo día 12. Si la fecha ya pasó, null.
 - Prioridad: urgent si lo dice o vence hoy o mañana; high si es un examen, entrega final o vence en 3 días; low si es opcional; si no, medium.`
 }
 
-async function extractFromText(source: string, categories: CategoryRef[], documents: DocumentRef[] = []): Promise<Extraction> {
+async function extractFromText(source: string, categories: CategoryRef[], documents: DocumentRef[] = []): Promise<Extraction[]> {
   // Si el modelo falla o responde algo inválido, la tarea se crea igual con el texto
-  const fallback: Extraction = {
+  const fallback: Extraction[] = [{
     intent: 'tasks',
     tasks: [{
       title: truncate(source.split(/[.,;]/)[0].trim() || source, 80),
@@ -1368,7 +1395,7 @@ async function extractFromText(source: string, categories: CategoryRef[], docume
       priority: 'medium',
       category_id: null
     }]
-  }
+  }]
 
   const messages = [
     {
@@ -1407,7 +1434,7 @@ async function extractFromText(source: string, categories: CategoryRef[], docume
         console.error(`Groq ${model} no devolvió JSON válido`)
         continue
       }
-      return normalizeExtraction(parsed, categories, true, documents) ?? fallback
+      return normalizeActions(parsed, categories, true, documents) ?? fallback
     } catch (error) {
       console.error(`Error entendiendo el mensaje con ${model}:`, error)
     }
@@ -1416,7 +1443,7 @@ async function extractFromText(source: string, categories: CategoryRef[], docume
   return fallback
 }
 
-async function extractFromImage(image: Blob, mimeType: string, caption: string, categories: CategoryRef[]): Promise<Extraction> {
+async function extractFromImage(image: Blob, mimeType: string, caption: string, categories: CategoryRef[]): Promise<Extraction[]> {
   const sourceBlock = [
     'Imagen adjunta: una foto que ha enviado el estudiante (pizarra, programa de la asignatura, calendario, enunciado, o un ticket de compra).',
     'Si es un ticket o factura, apúntalo como gasto. Si no, saca las entregas, exámenes y actividades con fecha e ignora lo que no sea una tarea.',
@@ -1444,7 +1471,22 @@ async function extractFromImage(image: Blob, mimeType: string, caption: string, 
   const data = await response.json()
   const content = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
   const parsed = parseJsonObject(content)
-  return (parsed && normalizeExtraction(parsed, categories, false)) ?? { intent: 'other' }
+  return (parsed && normalizeActions(parsed, categories, false)) ?? [{ intent: 'other' }]
+}
+
+// { actions: [...] } → una acción normalizada por cada una; sin acciones válidas, null.
+// Un objeto suelto (el formato antiguo) cuenta como una sola acción.
+function normalizeActions(raw: Record<string, unknown>, categories: CategoryRef[], allowQuestions: boolean, documents: DocumentRef[] = []): Extraction[] | null {
+  const items = Array.isArray(raw.actions) ? raw.actions : [raw]
+  const actions: Extraction[] = []
+  for (const item of items.slice(0, MAX_ACTIONS_PER_MESSAGE)) {
+    if (!item || typeof item !== 'object') continue
+    const action = normalizeExtraction(item as Record<string, unknown>, categories, allowQuestions, documents)
+    if (action) actions.push(action)
+  }
+  const useful = actions.filter(a => a.intent !== 'other')
+  if (useful.length) return useful
+  return actions.length ? [{ intent: 'other' }] : null
 }
 
 // El modelo puede inventar campos o formatos: solo pasa lo que la tabla acepta
@@ -1513,7 +1555,8 @@ function normalizeExtraction(raw: Record<string, unknown>, categories: CategoryR
   if (raw.intent === 'edit' && allowQuestions) {
     const e = (raw.edit && typeof raw.edit === 'object' ? raw.edit : {}) as Record<string, unknown>
     const target = text(e.target)
-    if (target) return { intent: 'edit', target: truncate(target, 80) }
+    const instruction = text(e.instruction)
+    if (target) return { intent: 'edit', target: truncate(target, 80), instruction: instruction ? truncate(instruction, 300) : null }
   }
 
   if (raw.intent === 'question' && allowQuestions) {
@@ -1705,6 +1748,18 @@ function nextDaysCalendar(days: number): string {
     const label = i === 0 ? ' (hoy)' : i === 1 ? ' (mañana)' : ''
     lines.push(`${day} ${weekdayFmt.format(new Date(`${day}T12:00:00Z`))}${label}`)
   }
+  // Los modelos pequeños eligen mal la línea de la lista: se les da el día ya resuelto
+  lines.push('', 'Cada día de la semana dicho sin más («el lunes», «el viernes») es esta fecha:')
+  for (let i = 1; i <= 7; i++) {
+    const day = addDays(today, i)
+    lines.push(`- ${weekdayFmt.format(new Date(`${day}T12:00:00Z`))} → ${day}`)
+  }
+  const nextMonday = addDays(weekStart(today), 7)
+  lines.push('', '«La semana que viene» / «la próxima semana» (de lunes a domingo):')
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(nextMonday, i)
+    lines.push(`- ${weekdayFmt.format(new Date(`${day}T12:00:00Z`))} de la semana que viene → ${day}`)
+  }
   return lines.join('\n')
 }
 
@@ -1808,7 +1863,7 @@ Devuelve SOLO los campos que cambian; null en los que no:
   "status": "pending | in_progress | completed | null",
   "delete": true si pide borrarla, si no false
 }
-Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progress; un día de la semana es su PRÓXIMA aparición en el calendario; "un día más" o "pásala a mañana" se calcula desde la fecha actual de la tarea. Si el mensaje nombra la tarea («la de física»), eso solo sirve para identificarla: no cambies el título salvo que pida renombrarla.`
+Reglas: "ya la terminé" o "hecha" es status completed; "la empiezo" es in_progress; un día de la semana es la fecha que le da la tabla de días de la semana; "un día más" o "pásala a mañana" se calcula desde la fecha actual de la tarea. Si el mensaje nombra la tarea («la de física»), eso solo sirve para identificarla: no cambies el título salvo que pida renombrarla.`
     }
   ], 1500)
 
