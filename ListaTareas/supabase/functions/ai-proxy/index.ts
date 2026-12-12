@@ -8,6 +8,10 @@
  * Cada usuario tiene un límite diario de llamadas (ver _shared/quota.ts) y
  * solo los orígenes de ALLOWED_ORIGINS pueden llamarlo desde el navegador.
  *
+ * Fallback de texto (ver _shared/aiFallback.ts): si Groq o Gemini fallan por
+ * cuota, caída o tiempo agotado, responde el otro en el formato del pedido.
+ * Imágenes y embeddings no tienen fallback.
+ *
  * Variables de entorno (secrets) requeridas:
  * - GEMINI_API_KEY
  * - GROQ_API_KEY
@@ -22,6 +26,16 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeadersFor, isForbiddenOrigin } from '../_shared/cors.ts';
 import { consumeAIQuota, DAILY_LIMIT_MESSAGE } from '../_shared/quota.ts';
+import {
+  chatText,
+  chatToGeminiBody,
+  geminiText,
+  NETWORK_FAILURE_STATUS,
+  shouldFallback,
+  toChatResponse,
+  toGeminiResponse,
+  type ChatMessage,
+} from '../_shared/aiFallback.ts';
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY') ?? '';
@@ -31,8 +45,9 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
 const ALLOWED_GEMINI_MODELS = new Set([
-  'gemini-2.5-flash',
+  GEMINI_TEXT_MODEL,
   'gemini-2.5-flash-image',
   'gemini-embedding-001',
 ]);
@@ -41,6 +56,11 @@ const ALLOWED_GEMINI_MODELS = new Set([
 const EMBEDDING_DIMENSIONS = 768;
 // Groq retiró los modelos Llama 3.x en agosto de 2026
 const ALLOWED_GROQ_MODELS = new Set(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+const GROQ_FALLBACK_MODEL = 'openai/gpt-oss-120b';
+
+// Tiempo máximo por proveedor: con el fallback, el total sigue bajo el límite de 150 s de la función
+const GROQ_TIMEOUT_MS = 30_000;
+const GEMINI_TIMEOUT_MS = 90_000;
 
 // Límite de tamaño del prompt para evitar abuso
 const MAX_PROMPT_CHARS = 200_000;
@@ -72,6 +92,44 @@ type GroqRequest = {
   max_tokens?: number;
 };
 
+type Upstream = { status: number; data: unknown };
+
+/** POST con tiempo límite; un fallo de red o de tiempo se devuelve como estado 0. */
+async function postJSON(url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<Upstream> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  } catch (err) {
+    console.error(`ai-proxy: sin respuesta de ${new URL(url).host}:`, err);
+    return { status: NETWORK_FAILURE_STATUS, data: { error: { message: 'El servicio de IA no respondió a tiempo' } } };
+  }
+}
+
+/** Reenvía la respuesta del proveedor con su código (p. ej. 429) para que el cliente lo detecte. */
+function forward(upstream: Upstream, json: Reply): Response {
+  return json(upstream.data, upstream.status === NETWORK_FAILURE_STATUS ? 504 : upstream.status);
+}
+
+function geminiRequest(model: string, operation: string, body: unknown): Promise<Upstream> {
+  return postJSON(`${GEMINI_BASE_URL}/${model}:${operation}`, { 'x-goog-api-key': GEMINI_API_KEY }, body, GEMINI_TIMEOUT_MS);
+}
+
+function groqChat(model: string, messages: ChatMessage[], temperature: number, maxTokens: number): Promise<Upstream> {
+  return postJSON(GROQ_API_URL, { Authorization: `Bearer ${GROQ_API_KEY}` }, {
+    model,
+    messages,
+    temperature,
+    // gpt-oss razona antes de responder: con esfuerzo bajo el razonamiento no se come la respuesta
+    reasoning_effort: 'low',
+    max_completion_tokens: Math.min(maxTokens, MAX_GROQ_TOKENS) + 1000,
+  }, GROQ_TIMEOUT_MS);
+}
+
 async function callGemini(req: GeminiRequest, json: Reply): Promise<Response> {
   if (!GEMINI_API_KEY) return json({ error: 'GEMINI_API_KEY no configurada en el servidor' }, 500);
   if (!ALLOWED_GEMINI_MODELS.has(req.model)) return json({ error: `Modelo no permitido: ${req.model}` }, 400);
@@ -87,13 +145,19 @@ async function callGemini(req: GeminiRequest, json: Reply): Promise<Response> {
     return json({ error: 'operation inválida' }, 400);
   }
 
-  const upstream = await fetch(`${GEMINI_BASE_URL}/${req.model}:${req.operation}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-    body: JSON.stringify(body),
-  });
-  // Se reenvía el código de estado (p. ej. 429) para que el cliente lo detecte
-  return json(await upstream.json().catch(() => ({})), upstream.status);
+  const primary = await geminiRequest(req.model, req.operation, body);
+  // Solo el texto tiene equivalente en Groq: imágenes y embeddings no tienen fallback
+  const isText = req.operation === 'generateContent' && req.model === GEMINI_TEXT_MODEL;
+  if (!isText || !shouldFallback(primary.status) || !GROQ_API_KEY) return forward(primary, json);
+
+  const backup = await groqChat(GROQ_FALLBACK_MODEL, [{ role: 'user', content: req.prompt }], 0.7, MAX_GROQ_TOKENS);
+  const text = chatText(backup.data);
+  if (backup.status !== 200 || !text) {
+    console.error(`ai-proxy: Gemini falló (${primary.status}) y el fallback a Groq también (${backup.status})`);
+    return forward(primary, json);
+  }
+  console.warn(`ai-proxy: Gemini falló (${primary.status}); respondió Groq`);
+  return json(toGeminiResponse(text, GROQ_FALLBACK_MODEL));
 }
 
 async function callGroq(req: GroqRequest, json: Reply): Promise<Response> {
@@ -103,19 +167,21 @@ async function callGroq(req: GroqRequest, json: Reply): Promise<Response> {
   const totalChars = req.messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0);
   if (totalChars > MAX_PROMPT_CHARS) return json({ error: 'prompt demasiado largo' }, 413);
 
-  const upstream = await fetch(GROQ_API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_API_KEY}` },
-    body: JSON.stringify({
-      model: req.model,
-      messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
-      temperature: typeof req.temperature === 'number' ? req.temperature : 0.7,
-      // gpt-oss razona antes de responder: con esfuerzo bajo el razonamiento no se come la respuesta
-      reasoning_effort: 'low',
-      max_completion_tokens: Math.min((req.max_tokens ?? 2000) + 1000, MAX_GROQ_TOKENS + 1000),
-    }),
-  });
-  return json(await upstream.json().catch(() => ({})), upstream.status);
+  const messages: ChatMessage[] = req.messages.map((m) => ({ role: m.role, content: m.content }));
+  const temperature = typeof req.temperature === 'number' ? req.temperature : 0.7;
+  const maxTokens = req.max_tokens ?? 2000;
+
+  const primary = await groqChat(req.model, messages, temperature, maxTokens);
+  if (!shouldFallback(primary.status) || !GEMINI_API_KEY) return forward(primary, json);
+
+  const backup = await geminiRequest(GEMINI_TEXT_MODEL, 'generateContent', chatToGeminiBody(messages, temperature, maxTokens));
+  const text = geminiText(backup.data);
+  if (backup.status !== 200 || !text) {
+    console.error(`ai-proxy: Groq falló (${primary.status}) y el fallback a Gemini también (${backup.status})`);
+    return forward(primary, json);
+  }
+  console.warn(`ai-proxy: Groq falló (${primary.status}); respondió Gemini`);
+  return json(toChatResponse(text, GEMINI_TEXT_MODEL));
 }
 
 Deno.serve(async (req) => {

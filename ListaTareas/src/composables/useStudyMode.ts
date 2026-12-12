@@ -4,11 +4,13 @@
  * la Edge Function `ai-proxy`, que aplica el límite diario por usuario.
  */
 
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   studyTopicWithGroq,
   generateMindMapWithGroq,
   generateExamWithGroq,
+  type MindMapDetail,
+  type MindMapSource,
   analyzePDFWithGroq,
   answerQuestionWithGroq,
   GroqError
@@ -28,11 +30,32 @@ import { splitTextIntoChunks } from '@/utils/text'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { logger } from '@/utils/logger'
+import { mindMapSourceKey, type MindMapNode } from '@/utils/mindmap'
+import {
+  deleteSavedMindMap,
+  findSavedMindMap,
+  listSavedMindMaps,
+  saveMindMap,
+  type MindMapSourceType,
+  type SavedMindMap
+} from '@/services/mindMaps'
 
 export interface FreeStudyContent {
   explanation: string
   keyPoints: string[]
   examples?: string[]
+}
+
+export interface CurrentMindMap {
+  tree: MindMapNode
+  source: MindMapSourceType
+  /** Tema o nombre del PDF con el que se guarda */
+  sourceText: string
+  title: string
+  savedId: string | null
+  savedAt: string | null
+  /** true si se abrió de los guardados en vez de pedirlo a la IA */
+  fromSaved: boolean
 }
 
 export interface PDFAnalysis {
@@ -128,9 +151,13 @@ export function useStudyMode() {
   const currentExamResult = ref<ExamResult | null>(null)
   const examHistory = ref<ExamHistory[]>([])
   const educationalResources = ref<EducationalResources | null>(null)
-  const currentMindMap = ref<string | null>(null)
-  const currentMindMapImage = ref<string | null>(null) // Para imágenes de Gemini Imagen
-  const mindMapService = ref<'groq' | null>(null) // Rastrear servicio usado
+  const currentMindMap = ref<CurrentMindMap | null>(null)
+  const savedMindMaps = ref<SavedMindMap[]>([])
+  // Cómo se pidió cada mapa en esta sesión, para reintentar o generarlo de nuevo con el mismo material
+  type MindMapBuild = { source: MindMapSourceType; sourceText: string; title: string; material: () => MindMapSource; detail: MindMapDetail }
+  const mindMapBuilds = new Map<string, MindMapBuild>()
+  let lastMindMapBuild: MindMapBuild | null = null
+  const buildKey = (source: MindMapSourceType, text: string) => `${source}:${mindMapSourceKey(text)}`
   
   // Pomodoro
   const pomodoroSession = ref<PomodoroSession>({
@@ -834,19 +861,55 @@ export function useStudyMode() {
     pomodoroSession.value.sessionCount = 0
   }
 /**
-   * Genera el código Mermaid con Groq
+   * Abre el mapa guardado de este tema o PDF; si no hay, lo pide a la IA y lo
+   * guarda. Con `force` se ignora el guardado y se genera uno nuevo.
    */
-  async function generateMindMapFromFreeStudy(topic: string): Promise<void> {
-    if (!freeStudyContent.value) return
-    
+  async function buildMindMap(
+    source: MindMapSourceType,
+    sourceText: string,
+    title: string,
+    material: () => MindMapSource,
+    detail: MindMapDetail,
+    force: boolean
+  ): Promise<void> {
+    const build: MindMapBuild = { source, sourceText, title, material, detail }
+    mindMapBuilds.set(buildKey(source, sourceText), build)
+    lastMindMapBuild = build
+
     loadingMindMap.value = true
     errorMindMap.value = null
-    currentMindMapImage.value = null
     currentMindMap.value = null
-    
+
     try {
-      currentMindMap.value = await generateMindMapWithGroq(topic, 'medium')
-      mindMapService.value = 'groq'
+      if (!force && authStore.user) {
+        const saved = await findSavedMindMap(source, sourceText).catch((error: unknown) => {
+          // Sin conexión o sin tabla: se genera igualmente
+          logger.debug('No se pudo buscar el mapa guardado', error)
+          return null
+        })
+        if (saved) {
+          currentMindMap.value = fromSavedMindMap(saved)
+          return
+        }
+      }
+
+      const tree = await generateMindMapWithGroq(material(), detail)
+      const map: CurrentMindMap = { tree, source, sourceText, title, savedId: null, savedAt: null, fromSaved: false }
+      currentMindMap.value = map
+
+      if (authStore.user) {
+        try {
+          const saved = await saveMindMap(source, sourceText, title, tree)
+          if (saved) {
+            if (currentMindMap.value?.tree === tree) {
+              currentMindMap.value = { ...currentMindMap.value, savedId: saved.id, savedAt: saved.updatedAt }
+            }
+            savedMindMaps.value = [saved, ...savedMindMaps.value.filter(m => m.id !== saved.id)]
+          }
+        } catch (error) {
+          console.warn('⚠️ No se pudo guardar el mapa mental:', error)
+        }
+      }
     } catch (error) {
       errorMindMap.value = classifyAIError(error, 'No se pudo generar el mapa mental')
       console.error('❌ Error generando el mapa mental:', error)
@@ -855,29 +918,97 @@ export function useStudyMode() {
     }
   }
 
-  /**
-   * Generar mapa mental desde análisis de PDF
-   * Genera el código Mermaid con Groq
-   */
-  async function generateMindMapFromPDF(): Promise<void> {
-    if (!pdfAnalysis.value) return
-    
-    loadingMindMap.value = true
-    errorMindMap.value = null
-    
-    try {
-      // Crear un tema más específico para el PDF
-      const topic = pdfAnalysis.value.fileName.replace('.pdf', '')
-      
-      currentMindMapImage.value = null
-      currentMindMap.value = await generateMindMapWithGroq(topic, 'detailed')
-      mindMapService.value = 'groq'
-    } catch (error) {
-      errorMindMap.value = classifyAIError(error, 'No se pudo generar el mapa mental')
-      console.error('❌ Error generando el mapa mental:', error)
-    } finally {
-      loadingMindMap.value = false
+  /** Mapa mental de la explicación actual, hecho con su texto, puntos clave y ejemplos */
+  async function generateMindMapFromFreeStudy(topic: string, { force = false } = {}): Promise<void> {
+    const content = freeStudyContent.value
+    if (!content) return
+    await buildMindMap('topic', topic, topic, () => ({
+      topic,
+      material: [
+        content.explanation,
+        content.keyPoints.length ? `Puntos clave:\n${content.keyPoints.map(p => `- ${p}`).join('\n')}` : '',
+        content.examples?.length ? `Ejemplos:\n${content.examples.map(e => `- ${e}`).join('\n')}` : ''
+      ].filter(Boolean).join('\n\n')
+    }), 'medium', force)
+  }
+
+  /** Mapa mental del PDF analizado: resumen, temas y conceptos, no el nombre del archivo */
+  async function generateMindMapFromPDF({ force = false } = {}): Promise<void> {
+    const analysis = pdfAnalysis.value
+    if (!analysis) return
+    const topic = analysis.fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim()
+    await buildMindMap('pdf', analysis.fileName, analysis.fileName, () => ({
+      topic,
+      material: [
+        `Resumen:\n${analysis.summary}`,
+        analysis.mainTopics.length ? `Temas principales:\n${analysis.mainTopics.map(t => `- ${t}`).join('\n')}` : '',
+        analysis.keyConcepts.length
+          ? `Conceptos clave:\n${analysis.keyConcepts.map(c => `- ${c.term}: ${c.definition}`).join('\n')}`
+          : ''
+      ].filter(Boolean).join('\n\n')
+    }), 'detailed', force)
+  }
+
+  function fromSavedMindMap(saved: SavedMindMap): CurrentMindMap {
+    return {
+      tree: saved.tree,
+      source: saved.source,
+      sourceText: saved.sourceKey,
+      title: saved.title,
+      savedId: saved.id,
+      savedAt: saved.updatedAt,
+      fromSaved: true
     }
+  }
+
+  /** Abre un mapa de la lista de guardados, sin llamar a la IA */
+  function openSavedMindMap(saved: SavedMindMap) {
+    errorMindMap.value = null
+    currentMindMap.value = fromSavedMindMap(saved)
+  }
+
+  async function loadSavedMindMaps(): Promise<void> {
+    if (!authStore.user) return
+    try {
+      savedMindMaps.value = await listSavedMindMaps()
+    } catch (error) {
+      logger.debug('No se pudieron cargar los mapas guardados', error)
+    }
+  }
+
+  async function removeSavedMindMap(id: string): Promise<boolean> {
+    try {
+      await deleteSavedMindMap(id)
+      savedMindMaps.value = savedMindMaps.value.filter(m => m.id !== id)
+      if (currentMindMap.value?.savedId === id) {
+        currentMindMap.value = { ...currentMindMap.value, savedId: null, savedAt: null, fromSaved: false }
+      }
+      return true
+    } catch (error) {
+      console.error('❌ Error borrando el mapa mental:', error)
+      return false
+    }
+  }
+
+  /** Solo se puede regenerar un mapa cuyo material se tiene a mano en esta sesión */
+  const canRegenerateMindMap = computed(() => {
+    const map = currentMindMap.value
+    return !!map && mindMapBuilds.has(buildKey(map.source, map.sourceText))
+  })
+
+  /** Pide a la IA un mapa nuevo con el mismo material y reemplaza el guardado */
+  async function regenerateMindMap(): Promise<void> {
+    const map = currentMindMap.value
+    const build = map ? mindMapBuilds.get(buildKey(map.source, map.sourceText)) : undefined
+    if (!build) return
+    await buildMindMap(build.source, build.sourceText, build.title, build.material, build.detail, true)
+  }
+
+  /** Repite la última petición que falló */
+  async function retryMindMap(): Promise<void> {
+    const build = lastMindMapBuild
+    if (!build) return
+    await buildMindMap(build.source, build.sourceText, build.title, build.material, build.detail, false)
   }
 
   /**
@@ -908,9 +1039,9 @@ export function useStudyMode() {
     examHistory,
     educationalResources,
     pomodoroSession,
-    currentMindMapImage,
     currentMindMap,
-    mindMapService,
+    savedMindMaps,
+    canRegenerateMindMap,
 
     // Acciones
     studyFreeTopic,
@@ -930,6 +1061,11 @@ export function useStudyMode() {
     clearCurrentExam,
     generateMindMapFromFreeStudy,
     generateMindMapFromPDF,
+    openSavedMindMap,
+    regenerateMindMap,
+    retryMindMap,
+    loadSavedMindMaps,
+    removeSavedMindMap,
     clearMindMap
   }
 }

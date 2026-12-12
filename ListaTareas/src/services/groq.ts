@@ -4,6 +4,7 @@
  */
 
 import { callAIProxy, AIProxyError, AIDailyLimitError } from './aiProxy'
+import { MindMapFormatError, parseMindMapResponse, type MindMapNode } from '@/utils/mindmap'
 
 const GROQ_MODEL = 'openai/gpt-oss-120b' // Groq retiró Llama 3.x en agosto de 2026
 
@@ -87,63 +88,74 @@ export async function generateWithGroq(
   }
 }
 
+export type MindMapDetail = 'basic' | 'medium' | 'detailed'
+
+/** Material que la IA debe resumir en el mapa: el texto ya trabajado, no solo el título */
+export interface MindMapSource {
+  topic: string
+  material?: string
+}
+
+// El material se recorta para no gastar tokens de más; el resumen y los conceptos caben de sobra
+const MAX_MINDMAP_MATERIAL = 12_000
+
 /**
- * Genera un mapa mental con Groq
+ * Genera un mapa mental con Groq. La IA devuelve un árbol en JSON; el código
+ * Mermaid se construye después en el cliente, así el formato siempre es válido.
  */
 export async function generateMindMapWithGroq(
-  topic: string,
-  detailLevel: 'basic' | 'medium' | 'detailed' = 'medium'
-): Promise<string> {
-  const systemPrompt = `Eres un experto en crear mapas mentales educativos usando la sintaxis de Mermaid.js.
+  source: MindMapSource,
+  detailLevel: MindMapDetail = 'medium'
+): Promise<MindMapNode> {
+  const systemPrompt = `Eres un experto en crear mapas mentales para estudiar.
+Organizas un material en un árbol de ideas: el tema central, sus ramas principales y los detalles de cada rama.
 
-REGLAS ESTRICTAS:
-1. Devuelve ÚNICAMENTE código Mermaid puro, sin explicaciones, sin bloques de código markdown.
-2. Primera línea: mindmap
-3. Segunda línea: root((Tema Principal)) con DOBLE paréntesis
-4. Usa indentación de 2 espacios por nivel
-5. Los nodos hijos NO usan paréntesis
-6. NO uses comillas, símbolos especiales ni emojis
-7. Máximo 3 niveles de profundidad
-8. Nombres cortos (máximo 3-4 palabras)
+Responde ÚNICAMENTE con un objeto JSON, sin texto antes ni después, con esta forma:
+{"label": "Tema central", "children": [{"label": "Rama", "children": [{"label": "Detalle", "children": []}]}]}
 
-EJEMPLO:
-mindmap
-  root((Fotosíntesis))
-    Proceso
-      Luz solar
-      Clorofila
-    Productos
-      Oxígeno
-      Glucosa`
+REGLAS:
+- Cada "label" tiene como mucho 6 palabras y es una idea concreta del material, no una etiqueta genérica como "Introducción" o "Otros".
+- Las ramas principales son los bloques de ideas del material; los detalles son definiciones, causas, ejemplos o datos clave.
+- Máximo 3 niveles por debajo del tema central.
+- Escribe en el mismo idioma que el material.
+- Si se da material, usa SOLO lo que dice; no inventes contenido que no aparezca.`
 
-  const detailInstructions = {
-    basic: 'Crea un mapa simple con 3-5 conceptos principales.',
-    medium: 'Crea un mapa balanceado con 5-7 conceptos y 2 niveles.',
-    detailed: 'Crea un mapa completo con 7-10 conceptos y 3 niveles.'
+  const detailInstructions: Record<MindMapDetail, string> = {
+    basic: 'Haz un mapa sencillo: 3-5 ramas principales con 1-2 detalles cada una.',
+    medium: 'Haz un mapa equilibrado: 4-6 ramas principales con 2-3 detalles cada una.',
+    detailed: 'Haz un mapa completo: 5-8 ramas principales con 2-4 detalles, y un tercer nivel donde aporte.'
   }
 
-  const prompt = `Genera un mapa mental sobre: "${topic}"
+  const material = source.material?.trim().slice(0, MAX_MINDMAP_MATERIAL)
+  const prompt = material
+    ? `Tema: "${source.topic}"
+
+MATERIAL A RESUMIR EN EL MAPA:
+"""
+${material}
+"""
 
 ${detailInstructions[detailLevel]}
+Devuelve solo el JSON.`
+    : `Tema: "${source.topic}"
 
-IMPORTANTE: Devuelve SOLO el código Mermaid, comenzando con "mindmap".`
+${detailInstructions[detailLevel]}
+Devuelve solo el JSON.`
 
-  const response = await generateWithGroq(prompt, systemPrompt, 0.7)
-  
-  // Limpiar respuesta
-  let cleanCode = response.trim()
-  cleanCode = cleanCode.replace(/```mermaid\s*/g, '').replace(/```\s*/g, '').trim()
-  
-  const mindmapIndex = cleanCode.indexOf('mindmap')
-  if (mindmapIndex !== -1) {
-    cleanCode = cleanCode.substring(mindmapIndex)
+  // Si la IA devuelve un JSON roto, se reintenta una vez con menos temperatura
+  let lastError: unknown
+  for (const temperature of [0.4, 0.1]) {
+    const response = await generateWithGroq(prompt, systemPrompt, temperature)
+    try {
+      return parseMindMapResponse(response)
+    } catch (error) {
+      if (!(error instanceof MindMapFormatError)) throw error
+      lastError = error
+    }
   }
-  
-  if (!cleanCode.startsWith('mindmap')) {
-    throw new GroqError('El código generado no es válido')
-  }
-  
-  return cleanCode
+  throw new GroqError(
+    lastError instanceof Error ? `La IA no devolvió un mapa válido: ${lastError.message}` : 'La IA no devolvió un mapa válido'
+  )
 }
 
 /**

@@ -24,7 +24,6 @@ ListaTareas/            App web (Vue) y proyecto de Supabase
                         telegram-bot, telegram-reminders, sync-moodle
   docs/                 Documentación detallada
   e2e/                  Pruebas de extremo a extremo (Playwright)
-python-service/         Microservicio opcional de mapas mentales
 ```
 
 ## Ejecutarlo en local

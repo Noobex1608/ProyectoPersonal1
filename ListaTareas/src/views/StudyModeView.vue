@@ -125,28 +125,66 @@
           <!-- Mapa mental -->
           <div v-show="materialTab === 'map'" class="tool">
             <MindMapViewer
-              v-if="currentMindMap || currentMindMapImage || loadingMindMap || errorMindMap"
-              :mermaid-code="currentMindMap ?? undefined"
-              :image-url="currentMindMapImage ?? undefined"
+              v-if="currentMindMap || loadingMindMap || errorMindMap"
+              :tree="currentMindMap?.tree"
               :loading="loadingMindMap"
               :error="mindMapErrorText"
-              :service="mindMapService"
+              :saved-at="currentMindMap?.savedAt"
+              :from-saved="currentMindMap?.fromSaved"
+              :can-regenerate="canRegenerateMindMap"
               @close="clearMindMap"
               @retry="retryMindMap"
+              @regenerate="regenerateMindMap"
+              @explain="explainConcept"
             />
-            <div v-else class="tool-empty">
-              <p>Convierte tu material en un mapa de conceptos.</p>
-              <div class="tool-actions">
-                <button type="button" class="btn btn-secondary" :disabled="!freeStudyContent" @click="mindMapFromExplanation">
-                  Desde la explicación
-                </button>
-                <button type="button" class="btn btn-secondary" :disabled="!pdfAnalysis" @click="mindMapFromPDF">
-                  Desde el PDF
-                </button>
+            <template v-else>
+              <div class="tool-empty">
+                <p>Convierte tu material en un mapa de conceptos.</p>
+                <div class="tool-actions">
+                  <button type="button" class="btn btn-secondary" :disabled="!freeStudyContent" @click="mindMapFromExplanation">
+                    Desde la explicación
+                  </button>
+                  <button type="button" class="btn btn-secondary" :disabled="!pdfAnalysis" @click="mindMapFromPDF">
+                    Desde el PDF
+                  </button>
+                </div>
+                <p v-if="!freeStudyContent && !pdfAnalysis" class="hint">Primero pide una explicación o analiza un PDF.</p>
               </div>
-              <p v-if="!freeStudyContent && !pdfAnalysis" class="hint">Primero pide una explicación o analiza un PDF.</p>
-            </div>
+
+              <section v-if="savedMindMaps.length" class="saved-maps" aria-labelledby="saved-maps-title">
+                <h3 id="saved-maps-title" class="sub-head">Tus mapas guardados</h3>
+                <ul class="saved-list">
+                  <li v-for="map in savedMindMaps" :key="map.id" class="saved-item">
+                    <button type="button" class="saved-open" @click="openSavedMindMap(map)">
+                      <component :is="map.source === 'pdf' ? DocumentTextIcon : ChatBubbleLeftRightIcon" class="saved-icon" aria-hidden="true" />
+                      <span class="saved-text">
+                        <span class="saved-title">{{ map.title }}</span>
+                        <span class="saved-meta">{{ map.source === 'pdf' ? 'PDF' : 'Tema' }} · {{ savedDate(map.updatedAt) }}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-icon-only"
+                      :aria-label="`Borrar el mapa de «${map.title}»`"
+                      @click="mapToDelete = map"
+                    >
+                      <TrashIcon class="saved-icon" />
+                    </button>
+                  </li>
+                </ul>
+              </section>
+            </template>
           </div>
+
+          <ConfirmDialog
+            :open="!!mapToDelete"
+            title="¿Borrar este mapa?"
+            :subject="mapToDelete?.title"
+            text="Se borra de tus mapas guardados. Podrás crearlo otra vez desde su explicación o su PDF."
+            confirm-label="Borrar mapa"
+            @confirm="confirmDeleteMap"
+            @cancel="mapToDelete = null"
+          />
         </div>
       </section>
 
@@ -192,11 +230,16 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import {
   MapIcon,
   ChatBubbleLeftRightIcon,
-  DocumentTextIcon
+  DocumentTextIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
+import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
 import NavBar from '@/components/NavBar.vue'
 import ExamGenerator from '@/components/ExamGenerator.vue'
-import MindMapViewer from '@/components/MindMapViewer.vue'
+import MindMapViewer, { type ExplainRequest } from '@/components/MindMapViewer.vue'
+import ConfirmDialog from '@/components/todos/ConfirmDialog.vue'
+import type { SavedMindMap } from '@/services/mindMaps'
 import AIErrorNotice from '@/components/AIErrorNotice.vue'
 import StudyPomodoro from '@/components/study/StudyPomodoro.vue'
 import DeliveryList from '@/components/study/DeliveryList.vue'
@@ -233,8 +276,8 @@ const {
   currentExam,
   examHistory,
   currentMindMap,
-  currentMindMapImage,
-  mindMapService,
+  savedMindMaps,
+  canRegenerateMindMap,
   studyFreeTopic,
   analyzePDF,
   generateExam,
@@ -246,6 +289,11 @@ const {
   clearCurrentExam,
   generateMindMapFromFreeStudy,
   generateMindMapFromPDF,
+  openSavedMindMap,
+  regenerateMindMap,
+  retryMindMap,
+  loadSavedMindMaps,
+  removeSavedMindMap,
   clearMindMap
 } = useStudyMode()
 
@@ -366,9 +414,30 @@ function mindMapFromPDF() {
   generateMindMapFromPDF()
 }
 
-function retryMindMap() {
-  if (pdfAnalysis.value && !freeStudyContent.value) mindMapFromPDF()
-  else mindMapFromExplanation()
+// «Explícame esto» en un nodo del mapa: se explica el concepto dentro de su tema
+async function explainConcept({ concept, context }: ExplainRequest) {
+  freeTopic.value = concept
+  explainedTopic.value = concept
+  materialTab.value = 'explain'
+  mobilePane.value = 'material'
+  await nextTick()
+  document.getElementById('col-material')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  const where = context.length ? ` (dentro de ${context.join(' › ')})` : ''
+  await studyFreeTopic(`${concept}${where}`)
+}
+
+const mapToDelete = ref<SavedMindMap | null>(null)
+
+function savedDate(iso: string) {
+  return format(new Date(iso), "d MMM", { locale: es })
+}
+
+async function confirmDeleteMap() {
+  const map = mapToDelete.value
+  mapToDelete.value = null
+  if (!map) return
+  if (await removeSavedMindMap(map.id)) toast.success('Mapa borrado.')
+  else toast.error('No se pudo borrar el mapa. Revisa tu conexión e inténtalo de nuevo.')
 }
 
 // ---------- Práctica ----------
@@ -446,6 +515,7 @@ onMounted(() => {
   void openSharedPdf()
   todosStore.fetchTodos({ silent: todosStore.todos.length > 0 })
   loadExamHistory()
+  loadSavedMindMaps()
 })
 
 // «Compartir → Apunta» con un PDF desde otra app (public/sw-extra.js): se abre en
@@ -475,6 +545,84 @@ async function openSharedPdf() {
 <style scoped src="../components/study/study-ui.css"></style>
 
 <style scoped>
+/* Mapas mentales guardados */
+.saved-maps {
+  margin-top: 0.5rem;
+}
+
+.saved-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.saved-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.375rem;
+}
+
+.saved-item + .saved-item {
+  border-top: 1px solid var(--color-line);
+}
+
+.saved-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.saved-open:hover .saved-title {
+  color: var(--color-accent-ink);
+}
+
+.saved-open:focus-visible,
+.saved-item .btn-icon-only:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.saved-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  color: var(--color-gray-600);
+}
+
+.saved-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.saved-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-gray-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-meta {
+  font-size: 0.8125rem;
+  color: var(--color-gray-600);
+}
+
 .study-view {
   min-height: 100vh;
   display: flex;
