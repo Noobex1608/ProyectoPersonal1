@@ -83,6 +83,8 @@ class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) = Push.tokenChanged()
 
     override fun onMessageReceived(message: RemoteMessage) = runBlocking(Dispatchers.Main) {
+        // Algo cambió en la web o por Telegram: el widget y las alarmas se ponen al día
+        if ("sync" in message.data) return@runBlocking SyncWorker.now(this@PushService)
         AuthStore.ready()
         val id = message.data["todo_id"] ?: return@runBlocking
         // De otra cuenta que usó este teléfono, o de una tarea ya hecha aquí y sin subir

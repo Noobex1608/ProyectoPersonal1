@@ -39,8 +39,8 @@ Estados: ✅ hecho · 🔜 pendiente (con su fase) · ❓ espera una decisión �
 
 | PWA | En Android | Estado |
 |---|---|---|
-| Recordatorios por tarea (`todos.reminders`) | **Alarma local** calculada en el teléfono: suena sin red, con la app cerrada y tras reiniciar. Lo creado en la web o por Telegram llega con la app cerrada en una hora como mucho | ✅ Fase 2 |
-| Avisos automáticos por push (`push_subscriptions`, VAPID) | Por Firebase (proyecto `apunta-avisos-1608`): la tabla `device_tokens` guarda los teléfonos y `telegram-reminders` les manda el aviso de 72 h. `task-reminders` no manda nada aquí: esos suenan en el teléfono | ✅ 1.1.0 |
+| Recordatorios por tarea (`todos.reminders`) | **Alarma local** calculada en el teléfono: suena sin red, con la app cerrada y tras reiniciar. Lo creado en la web o por Telegram llega con la app cerrada en un minuto más o menos (mensaje silencioso de Firebase) o, si ese mensaje falla, en una hora | ✅ Fase 2 |
+| Avisos automáticos por push (`push_subscriptions`, VAPID) | Por Firebase (proyecto `apunta-avisos-1608`): la tabla `device_tokens` guarda los teléfonos y `telegram-reminders` les manda el aviso de 72 h. `task-reminders` no manda avisos aquí, porque suenan en el teléfono: solo le pide que sincronice cuando cambia una tarea (`device_tokens.stale`), y así el widget se pone al día | ✅ 1.1.0 |
 | **Widgets de inicio** (pedido por el usuario el 1-ene-2027) | Ver las próximas tareas y marcarlas sin abrir la app (Glance). Usa la letra del sistema: un widget no admite Figtree | ✅ Fase 2, nuevo |
 | **Notificaciones con acciones** (pedido por el usuario el 1-ene-2027) | «Completar» y «Posponer 1 h» en cada recordatorio. Posponer añade el recordatorio a la tarea, así que también se ve en la web | ✅ Fase 2, nuevo |
 | Accesos directos del icono: nueva tarea, apuntar gasto | `ShortcutManager` | ✅ Fases 2 y 4 |
@@ -230,7 +230,7 @@ Con el Supabase **local** y el Firebase real, en el emulador: registro al entrar
 desde el aviso, y que al cerrar sesión el servidor borre el teléfono y no dé la tarea por avisada. En la base de datos: un teléfono
 solo avisa a la última cuenta, y nadie puede leer la tabla ni registrarse sin sesión o sin el segundo paso.
 
-Sin probar: un teléfono físico. En uno sin los servicios de Google, el perfil dice que los avisos no llegan.
+En producción, el aviso llegó al teléfono del usuario con la 1.1.0. Sin probar: un teléfono sin los servicios de Google; ahí, el perfil dice que los avisos no llegan.
 
 ## Publicar una versión
 

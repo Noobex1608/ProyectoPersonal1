@@ -26,16 +26,18 @@ const auth = account && new JWT({
   scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
 });
 
+// Si el móvil está apagado, el aviso espera hasta 12 horas
+const NOTICE = { priority: 'HIGH', ttl: '43200s' };
+
 /** Solo datos: la notificación la monta la app, con sus botones. Los valores tienen que ser texto. */
-export async function sendToDevice(token: string, data: Record<string, string>): Promise<PushResult> {
+export async function sendToDevice(token: string, data: Record<string, string>, android: Record<string, string> = NOTICE): Promise<PushResult> {
   if (!auth) return { ok: false, gone: false, error: 'Firebase no configurado' };
   try {
     const { token: access } = await auth.getAccessToken();
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
-      // Si el móvil está apagado, el aviso espera hasta 12 horas
-      body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '43200s' } } }),
+      body: JSON.stringify({ message: { token, data, android } }),
     });
     const text = await res.text();
     if (res.ok) return { ok: true };

@@ -39,7 +39,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             )
         }
 
-        // shortcut: lo nuevo de la web tarda hasta una hora en llegar con la app cerrada; para menos, mandarlo por Firebase
+        /** Por si no llega el mensaje de Firebase que avisa de cada cambio. */
         fun everyHour(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "sync", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS).setConstraints(online).build(),
