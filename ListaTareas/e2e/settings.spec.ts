@@ -112,3 +112,25 @@ test.describe('Verificación en dos pasos', () => {
     await expect(page.getByText('Tarea protegida')).toBeVisible()
   })
 })
+
+test.describe('App para Android', () => {
+  test('el perfil ofrece en Android la misma descarga que mira la app, y en otros equipos no', async ({ page, user, request }, info) => {
+    const { url } = await (await request.get('/android.json')).json()
+    await loginToDashboard(page, user)
+    await page.goto('/profile')
+    await expect(page.getByRole('heading', { name: 'Apariencia' })).toBeVisible()
+    const download = page.getByRole('link', { name: 'Descargar la app' })
+    if (info.project.name === 'movil') await expect(download).toHaveAttribute('href', url)
+    else await expect(download).toHaveCount(0)
+  })
+
+  test.describe('en iPhone', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' })
+    test('no sale la descarga y sí cómo instalar la web', async ({ page, user }) => {
+      await loginToDashboard(page, user)
+      await page.goto('/profile')
+      await expect(page.getByRole('heading', { name: 'Instala Apunta' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Descargar la app' })).toHaveCount(0)
+    })
+  })
+})

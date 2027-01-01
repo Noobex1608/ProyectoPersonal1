@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "apunta.apunta",
+      "sha256_cert_fingerprints": ["C1:2C:60:D6:14:2B:D2:D8:B5:9D:0D:99:98:E0:8D:B1:72:24:7A:D3:D3:08:9F:7C:74:6F:7A:CB:D8:F2:AE:1E"]
+    }
+  }
+]

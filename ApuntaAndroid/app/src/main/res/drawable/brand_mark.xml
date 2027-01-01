@@ -1,0 +1,10 @@
+<!-- El mismo dibujo que ListaTareas/public/favicon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="64dp" android:height="64dp"
+  android:viewportWidth="64" android:viewportHeight="64">
+  <path android:fillColor="#F06543" android:pathData="M16,0H48A16,16 0,0 1,64 16V48A16,16 0,0 1,48 64H16A16,16 0,0 1,0 48V16A16,16 0,0 1,16 0Z" />
+  <group android:translateX="-1">
+    <path android:pathData="M17,50 L30,15 L43,50" android:strokeColor="#fff" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M21.5,36.5 L28,43 L49,21" android:strokeColor="#fff" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+  </group>
+</vector>

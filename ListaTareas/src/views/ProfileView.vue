@@ -115,6 +115,7 @@
         </button>
       </section>
 
+      <AndroidAppCard />
       <AppearanceCard />
       <CalendarFeedCard />
       <SecurityCard />
@@ -200,6 +201,7 @@ import { formatMoney } from '../utils/expenses'
 import { urlHost } from '../utils/text'
 import { readPendingTelegramLink, clearPendingTelegramLink } from '../utils/telegramLinkResume'
 import NavBar from '../components/NavBar.vue'
+import AndroidAppCard from '../components/profile/AndroidAppCard.vue'
 import AppearanceCard from '../components/profile/AppearanceCard.vue'
 import CalendarFeedCard from '../components/profile/CalendarFeedCard.vue'
 import SecurityCard from '../components/profile/SecurityCard.vue'
