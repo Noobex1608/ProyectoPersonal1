@@ -57,6 +57,8 @@ El consumo se guarda en la tabla `ai_usage` (migración `20261205174825_ai_daily
 SELECT user_id, kind, calls FROM ai_usage WHERE day = current_date ORDER BY calls DESC;
 ```
 
+- `FIREBASE_SERVICE_ACCOUNT` es el JSON de la cuenta de servicio de Firebase, entero. Con él, `telegram-reminders` avisa también en la app de Android (tabla `device_tokens`).
+
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase automáticamente.
 
 ## 5. Desplegar las Edge Functions

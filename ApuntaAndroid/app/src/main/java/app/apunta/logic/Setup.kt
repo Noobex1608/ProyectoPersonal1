@@ -15,7 +15,7 @@ enum class StepState(val label: String) { Done("Hecho"), Next("Siguiente"), Pend
 data class SetupStep(val id: StepId, val state: StepState, val summary: String)
 
 /** Los pasos de la puesta a punto: el primero sin hacer es el siguiente. */
-fun setupSteps(profile: Profile?, email: String?): List<SetupStep> {
+fun setupSteps(profile: Profile?, email: String?, phone: Boolean): List<SetupStep> {
     val name = profile?.fullName?.ifBlank { null }
     val telegram = profile?.telegramId != null
     val moodle = profile?.moodleUrl?.ifBlank { null }
@@ -31,13 +31,12 @@ fun setupSteps(profile: Profile?, email: String?): List<SetupStep> {
             StepId.Moodle, moodle != null,
             if (moodle != null) "Conectado a ${hostOf(moodle) ?: moodle}" else "Pega el enlace del calendario y tus entregas llegan solas",
         ),
-        // Los avisos automáticos los manda el servidor y a este teléfono solo llegan por el bot
         Triple(
-            StepId.Alerts, alerts && telegram,
+            StepId.Alerts, alerts && (telegram || phone),
             when {
                 !alerts -> "Desactivados: no te llegará ningún aviso"
-                !telegram -> "Activados; vincula Telegram para recibirlos"
-                else -> "Urgentes con 72 h de margen, por Telegram"
+                !telegram && !phone -> "Activados; permite las notificaciones o vincula Telegram"
+                else -> "Urgentes con 72 h de margen, " + listOfNotNull("aquí".takeIf { phone }, "por Telegram".takeIf { telegram }).joinToString(" y ")
             } + budget,
         ),
     )

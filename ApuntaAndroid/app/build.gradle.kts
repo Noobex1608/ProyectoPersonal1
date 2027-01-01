@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.gms.google-services")
 }
 
 // La URL, la clave pública y el nombre del bot salen del .env de la PWA; con -PsupabaseUrl y -PsupabaseAnonKey se usa otro Supabase
@@ -31,8 +32,8 @@ android {
         applicationId = "apunta.apunta"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         val webHost = "proyecto-personal1.vercel.app"
         manifestPlaceholders["webHost"] = webHost
@@ -82,6 +83,8 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:functions-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
     implementation("io.ktor:ktor-client-okhttp:3.4.1")
+
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
 
     // Android no saca texto de un PDF hasta la versión 15
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")

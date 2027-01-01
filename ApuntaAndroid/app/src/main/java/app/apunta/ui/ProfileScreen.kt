@@ -82,6 +82,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import app.apunta.BuildConfig
+import app.apunta.background.Push
 import app.apunta.R
 import app.apunta.data.AppUpdate
 import app.apunta.data.AuthStore
@@ -211,7 +212,7 @@ fun Context.openLink(link: String): Boolean = try {
 fun ProfileScreen(goExpenses: () -> Unit) {
     val profile = AuthStore.profile
     val email = AuthStore.session?.user?.email
-    val steps = setupSteps(profile, email)
+    val steps = setupSteps(profile, email, Push.on)
     val linked = profile?.telegramId != null
     var open by rememberSaveable { mutableStateOf<StepId?>(null) }
     var started by rememberSaveable { mutableStateOf(false) }
@@ -371,8 +372,8 @@ private fun AlertsStep(on: Boolean, linked: Boolean, budget: Double?, linkTelegr
         Column(Modifier.weight(1f), Arrangement.spacedBy(0.25.rem)) {
             Text("Avisarme de las entregas", fontSize = 0.875.remSp, fontWeight = FontWeight.SemiBold, color = colors.gray800)
             Muted(
-                "Una vez por cada tarea urgente, cuando falten menos de 72 horas y, el domingo por la noche, el resumen de tus gastos y de las " +
-                    "entregas de la semana siguiente. Si a una tarea le pones recordatorios («Recordarme»), te avisa solo cuando elegiste.",
+                "Una vez por cada tarea urgente, cuando falten menos de 72 horas. Por Telegram llega además, el domingo por la noche, el resumen de tus " +
+                    "gastos y de las entregas de la semana siguiente. Si a una tarea le pones recordatorios («Recordarme»), te avisa solo cuando elegiste.",
             )
         }
         val knob by animateDpAsState(if (on) 1.4375.rem else 0.1875.rem)
@@ -384,16 +385,18 @@ private fun AlertsStep(on: Boolean, linked: Boolean, budget: Double?, linkTelegr
     Column(Modifier.fillMaxWidth().border(1.dp, colors.line, shape)) {
         Channel(
             R.drawable.hi_bell_alert, "Notificaciones en este teléfono",
-            if (allowed) "Activadas: los recordatorios de tus tareas suenan aquí, también sin conexión."
-            else "Desactivadas: los recordatorios de tus tareas no sonarán aquí.",
+            when {
+                !allowed -> "Desactivadas: aquí no llegará ningún aviso ni recordatorio."
+                Push.on -> "Activadas: aquí llegan los avisos, y los recordatorios de tus tareas suenan también sin conexión."
+                else -> "Los recordatorios de tus tareas suenan aquí, también sin conexión. Los avisos aún no: el teléfono no se ha podido registrar."
+            },
         ) { if (!allowed) AppButton("Activar", ButtonKind.Secondary, onClick = allow) }
         HorizontalDivider(color = colors.line)
         Channel(R.drawable.hi_chat_bubble_left_right, "Telegram", if (linked) "Vinculado: los avisos llegan al bot." else "Sin vincular.") {
             if (!linked) LinkText("Vincular", fontSize = 0.875.remSp, onClick = linkTelegram)
         }
     }
-    // Hasta que haya Firebase, los avisos que decide el servidor no pueden llegar a la app
-    if (on && !linked) Note("Los avisos automáticos llegan por Telegram: vincúlalo para recibirlos.", Tone.Info)
+    if (on && !linked && !Push.on) Note("No te llegará ningún aviso hasta que actives las notificaciones en este teléfono o vincules Telegram.", Tone.Info)
     HorizontalDivider(color = colors.line)
     Column {
         Muted(

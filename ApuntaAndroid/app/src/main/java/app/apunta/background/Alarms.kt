@@ -14,7 +14,6 @@ import app.apunta.MainActivity
 import app.apunta.R
 import app.apunta.data.AuthStore
 import app.apunta.data.Status
-import app.apunta.data.Todo
 import app.apunta.data.TodosStore
 import app.apunta.data.appScope
 import app.apunta.data.logError
@@ -70,7 +69,7 @@ object Alarms {
     fun ring() {
         val now = Instant.now()
         val since = Instant.ofEpochMilli(prefs.getLong("since", now.toEpochMilli()))
-        TodosStore.todos.filter { it.isOpen && remindersDue(it.reminders, it.due, since, now) }.forEach { notify(it, now) }
+        TodosStore.todos.filter { it.isOpen && remindersDue(it.reminders, it.due, since, now) }.forEach { notify(it.id, it.title, dueLine(it.due, now)) }
         prefs.edit().putLong("planned", 0).apply()
         schedule()
     }
@@ -85,19 +84,19 @@ object Alarms {
 
     private fun ringIntent() = broadcast(RING, null)
 
-    private fun notify(todo: Todo, now: Instant) = notifications.notify(
+    fun notify(todoId: String, title: String, text: String) = notifications.notify(
         // Uno nuevo de la misma tarea sustituye al anterior en vez de apilarse
-        todo.id, 1,
+        todoId, 1,
         Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(app.getColor(R.color.accent))
-            .setContentTitle(todo.title)
-            .setContentText(dueLine(todo.due, now))
+            .setContentTitle(title)
+            .setContentText(text)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(app, 0, MainActivity.open(app, todo.id), FLAGS))
-            .addAction(action("Completar", COMPLETE, todo.id))
-            .addAction(action("Posponer 1 h", SNOOZE, todo.id))
+            .setContentIntent(PendingIntent.getActivity(app, 0, MainActivity.open(app, todoId), FLAGS))
+            .addAction(action("Completar", COMPLETE, todoId))
+            .addAction(action("Posponer 1 h", SNOOZE, todoId))
             .build(),
     )
 

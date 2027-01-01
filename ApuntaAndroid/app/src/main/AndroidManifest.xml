@@ -64,5 +64,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tasks_widget" />
         </receiver>
+
+        <!-- Los avisos que decide el servidor. El teléfono no se registra hasta entrar en una cuenta -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <service android:name=".background.PushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

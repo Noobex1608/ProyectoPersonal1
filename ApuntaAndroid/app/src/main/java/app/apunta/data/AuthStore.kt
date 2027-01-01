@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.apunta.background.Pomodoro
+import app.apunta.background.Push
 import app.apunta.BuildConfig
 import app.apunta.logic.tokenAal
 import io.github.jan.supabase.auth.OtpType
@@ -93,6 +94,7 @@ object AuthStore {
         launch { TodosStore.fetch() }
         launch { ExpensesStore.fetch() }
         launch { fetchProfile() }
+        launch { Push.register() }
     }
 
     val hasUnsynced get() = pendingProfile.isNotEmpty() || TodosStore.unsyncedIds.isNotEmpty() || ExpensesStore.unsyncedIds.isNotEmpty()
@@ -111,6 +113,7 @@ object AuthStore {
         userId?.let {
             files.delete("profile-$it.json")
             TelegramLink.clear(it)
+            Push.forget()
         }
         Moodle.reset()
         StudyStore.reset()

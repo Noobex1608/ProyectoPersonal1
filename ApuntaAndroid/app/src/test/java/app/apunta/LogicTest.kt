@@ -413,15 +413,18 @@ class LogicTest {
     }
 
     @Test fun puestaAPunto() {
-        val empty = setupSteps(Profile("1"), "yo@example.com")
+        val empty = setupSteps(Profile("1"), "yo@example.com", phone = false)
         assertEquals(listOf(StepState.Next, StepState.Pending, StepState.Pending, StepState.Pending), empty.map { it.state })
         assertEquals("Te falta poner tu nombre, vincular Telegram y conectar Moodle para sacarle todo el partido a Apunta.", setupLead(empty, true))
         val full = Profile("1", "Ana", 50.0, JsonPrimitive(7), "https://campus.edu/calendar/x.ics")
-        val done = setupSteps(full, "yo@example.com")
+        val done = setupSteps(full, "yo@example.com", phone = false)
         assertEquals("Todo listo: tus entregas llegan de Moodle y Apunta te avisa a tiempo.", setupLead(done, true))
         assertEquals("Conectado a campus.edu", done[2].summary)
-        val off = setupSteps(full.copy(alertsOn = false), null)
+        val off = setupSteps(full.copy(alertsOn = false), null, phone = true)
         assertEquals("Te falta activar los avisos para sacarle todo el partido a Apunta.", setupLead(off, false))
+        val phone = setupSteps(full.copy(telegramId = null), null, phone = true).last()
+        assertEquals(StepState.Done, phone.state)
+        assertTrue(phone.summary.startsWith("Urgentes con 72 h de margen, aquí ·"))
     }
 
     @Test fun enlaceDeCalendarioYQr() {

@@ -15,7 +15,7 @@ Estados: ✅ hecho · 🔜 pendiente (con su fase) · ❓ espera una decisión �
 | Código de verificación en dos pasos al entrar (`MfaCodeForm`) | Igual | ✅ Fase 1 |
 | Crear cuenta (`SignupView`) | Igual. El correo de confirmación abre la web; luego se entra en la app | ✅ Fase 1 |
 | Pedir enlace de recuperación (`ForgotPasswordView`) | Igual | ✅ Fase 1 |
-| Contraseña nueva desde el correo (`ResetPasswordView`) | La pantalla existe y la app acepta el enlace, pero Android solo lo abre en la app si el dominio publica `assetlinks.json`. Mientras, el correo abre la web, que sigue sirviendo | ✅ · 🔜 publicar `assetlinks.json` |
+| Contraseña nueva desde el correo (`ResetPasswordView`) | La pantalla existe y la app acepta el enlace. Android lo abre en la app porque la web publica `assetlinks.json`; sin la app, abre la web | ✅ Fases 1 y 7 |
 | Abrir la app sin red con la sesión caducada (`offlineSession`) | La sesión guardada basta para entrar; se renueva al volver la red | ✅ Fase 1 |
 | Activar o quitar la verificación en dos pasos (`SecurityCard`) | Igual; el QR viene de Supabase | ✅ Fase 5 |
 | Eliminar la cuenta (función `delete-account`) | Igual | ✅ Fase 5 |
@@ -40,7 +40,7 @@ Estados: ✅ hecho · 🔜 pendiente (con su fase) · ❓ espera una decisión �
 | PWA | En Android | Estado |
 |---|---|---|
 | Recordatorios por tarea (`todos.reminders`) | **Alarma local** calculada en el teléfono: suena sin red, con la app cerrada y tras reiniciar. Lo creado en la web o por Telegram llega con la app cerrada en una hora como mucho | ✅ Fase 2 |
-| Avisos automáticos por push (`push_subscriptions`, VAPID) | Web Push no existe en una app nativa: hace falta Firebase (FCM), una columna o tabla nueva y cambiar `_shared/webpush.ts` | 🔜 con el usuario (decisión 3) |
+| Avisos automáticos por push (`push_subscriptions`, VAPID) | Por Firebase (proyecto `apunta-avisos-1608`): la tabla `device_tokens` guarda los teléfonos y `telegram-reminders` les manda el aviso de 72 h. `task-reminders` no manda nada aquí: esos suenan en el teléfono | ✅ 1.1.0 |
 | **Widgets de inicio** (pedido por el usuario el 1-ene-2027) | Ver las próximas tareas y marcarlas sin abrir la app (Glance). Usa la letra del sistema: un widget no admite Figtree | ✅ Fase 2, nuevo |
 | **Notificaciones con acciones** (pedido por el usuario el 1-ene-2027) | «Completar» y «Posponer 1 h» en cada recordatorio. Posponer añade el recordatorio a la tarea, así que también se ve en la web | ✅ Fase 2, nuevo |
 | Accesos directos del icono: nueva tarea, apuntar gasto | `ShortcutManager` | ✅ Fases 2 y 4 |
@@ -64,7 +64,7 @@ Estados: ✅ hecho · 🔜 pendiente (con su fase) · ❓ espera una decisión �
 
 | PWA | En Android | Estado |
 |---|---|---|
-| Nombre, avisos y pasos de puesta a punto | Igual. Los avisos automáticos los decide el servidor y solo llegan por Telegram hasta que se conecte Firebase; los recordatorios de cada tarea suenan en el teléfono | ✅ Fase 5 |
+| Nombre, avisos y pasos de puesta a punto | Igual. Los avisos automáticos llegan por Firebase y por Telegram; el resumen del domingo, solo por Telegram, como en la web; los recordatorios de cada tarea suenan en el teléfono | ✅ Fase 5 |
 | Vincular Telegram y **retomarlo al volver** (`telegramLinkResume`, 10 min) | Igual: se guarda el código y se reabre el paso aunque el sistema cierre la app | ✅ Fase 5 |
 | Moodle: URL del calendario e importación (`sync-moodle`) | Igual | ✅ Fase 5 |
 | Calendario suscribible (`calendar-feed`) | Igual: copiar, o abrir en Google Calendar | ✅ Fase 5 |
@@ -90,7 +90,7 @@ Estados: ✅ hecho · 🔜 pendiente (con su fase) · ❓ espera una decisión �
 4. **Gastos** ✅, y sus dos enlaces del dashboard.
 5. **Perfil e integraciones** ✅: Telegram, Moodle, calendario, seguridad, tema, CSV, errores y eliminar la cuenta.
 6. **Estudio e IA** ✅, y «Estudiar 25 min» en el dashboard.
-7. **Salida** (hecha, 🔜 publicarla): firma, `assetlinks.json`, aviso de versión nueva y, en el perfil de la web, **un apartado para descargar la app** (pedido por el
+7. **Salida** ✅ (1.0.0, publicada el 1-ene-2027): firma, `assetlinks.json`, aviso de versión nueva y, en el perfil de la web, **un apartado para descargar la app** (pedido por el
    usuario el 1-ene-2027). Va al final porque necesita un APK firmado que ofrecer.
 
 ## Decisiones del usuario
@@ -101,8 +101,7 @@ Tomadas el 1-ene-2027:
    cambiar.
 2. **Distribución:** un APK que se descarga desde la web, no Play Store. Android avisa al instalarlo y las versiones
    nuevas se instalan a mano. Por eso la app puede usar `USE_EXACT_ALARM`, que Play Store revisaría.
-3. **Avisos automáticos del servidor:** por Firebase. Falta crear el proyecto en la cuenta del usuario y cambiar la
-   base de datos y una función de producción: se hace con el usuario delante.
+3. **Avisos automáticos del servidor:** por Firebase. La clave del servidor es el secreto `FIREBASE_SERVICE_ACCOUNT`.
 4. **Enlaces del correo:** se publicará `assetlinks.json` en la web con la firma definitiva, avisando antes de subirlo.
 5. **La PWA no se retira.**
 
@@ -221,7 +220,17 @@ Diferencias con la PWA: el mapa se dibuja como árbol de izquierda a derecha, no
 - Aviso de versión nueva con un `android.json` de prueba: barra, «Luego», enlace del perfil y abrir el navegador.
 - Web: la descarga sale en Android, y no en ordenador ni en iPhone (lo pidió el usuario). Todas las pruebas e2e.
 
-Sin probar hasta publicar: la descarga real, instalar una versión encima de otra y que el correo abra la app.
+Ya publicada: el APK descargado de GitHub se instala, y Android verifica el dominio y abre en la app el enlace de recuperación.
+
+Sin probar: un teléfono físico, instalar una versión encima de otra y un correo de recuperación real.
+
+## Qué se probó de Firebase (1-ene-2027)
+
+Con el Supabase **local** y el Firebase real, en el emulador: registro al entrar, aviso de 72 h con la app cerrada, «Completar»
+desde el aviso, y que al cerrar sesión el servidor borre el teléfono y no dé la tarea por avisada. En la base de datos: un teléfono
+solo avisa a la última cuenta, y nadie puede leer la tabla ni registrarse sin sesión o sin el segundo paso.
+
+Sin probar: un teléfono físico. En uno sin los servicios de Google, el perfil dice que los avisos no llegan.
 
 ## Publicar una versión
 
@@ -237,7 +246,7 @@ La firma está en `C:\Users\vindi\Documents\Apunta-firma`, fuera del repositorio
 
 ## Compilar
 
-Hace falta JDK 21 (`JAVA_HOME`) y el SDK de Android en `local.properties`. La URL y la clave pública salen de
+Hace falta JDK 21 (`JAVA_HOME`), el SDK de Android en `local.properties` y `app/google-services.json`, que se baja de Firebase. La URL y la clave pública salen de
 `../ListaTareas/.env`; para usar el Supabase local desde el emulador:
 
 `./gradlew assembleDebug -PsupabaseUrl=http://10.0.2.2:54321 -PsupabaseAnonKey=<clave pública local>`

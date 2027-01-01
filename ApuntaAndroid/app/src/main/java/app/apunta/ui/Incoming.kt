@@ -20,8 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.apunta.background.Push
 import app.apunta.data.TodosStore
+import app.apunta.data.appScope
 import app.apunta.logic.nextReminder
+import kotlinx.coroutines.launch
 import java.time.Instant
 
 /** Lo que pidió una notificación, el widget, el acceso directo u otra app; espera a que haya sesión. */
@@ -45,6 +48,7 @@ fun rememberNotifications(): Pair<Boolean, () -> Unit> {
     var allowed by remember { mutableStateOf(context.canNotify()) }
     LifecycleResumeEffect(Unit) {
         allowed = context.canNotify()
+        appScope.launch { Push.register() }
         onPauseOrDispose {}
     }
     val openSettings = {

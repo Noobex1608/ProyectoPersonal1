@@ -7,6 +7,7 @@ import android.graphics.drawable.Icon
 import androidx.glance.appwidget.updateAll
 import app.apunta.background.Alarms
 import app.apunta.background.Pomodoro
+import app.apunta.background.Push
 import app.apunta.background.SyncWorker
 import app.apunta.background.TasksWidget
 import app.apunta.data.AuthStore
@@ -34,6 +35,7 @@ class ApuntaApp : Application() {
         ExpensesStore.init(files)
         Alarms.init(this)
         Pomodoro.init(this)
+        Push.init(this)
         TodosStore.onChange = {
             Alarms.schedule()
             appScope.launch { TasksWidget().updateAll(this@ApuntaApp) }

@@ -7,3 +7,5 @@ local.properties
 *.jks
 *.keystore
 .idea
+# Se baja de la consola de Firebase (proyecto apunta-avisos-1608)
+google-services.json

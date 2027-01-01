@@ -1,9 +1,9 @@
 /**
  * Edge Function: telegram-reminders
  *
- * Avisa de las tareas urgentes que vencen en las próximas 72 horas, por Telegram
- * y con notificaciones push en los dispositivos donde se activaron
- * (push_subscriptions).
+ * Avisa de las tareas urgentes que vencen en las próximas 72 horas, por Telegram,
+ * con notificaciones push en los dispositivos donde se activaron
+ * (push_subscriptions) y en los teléfonos con la app de Android (device_tokens).
  * La ejecuta cada hora un cron de pg_cron (ver docs/SUPABASE_SETUP.md).
  *
  * Con el cuerpo {"job": "weekly-summary"} manda en su lugar el resumen de la semana
@@ -16,11 +16,12 @@
  * Solo se avisa a usuarios con las notificaciones activadas
  * (profiles.notification_enabled) y con Telegram vinculado (profiles.telegram_id)
  * o algún dispositivo suscrito. Cada tarea se avisa una sola vez
- * (todos.reminder_sent): basta con que llegue por uno de los dos caminos.
+ * (todos.reminder_sent): basta con que llegue por uno de los caminos.
  *
  * Variables de entorno:
  * - TELEGRAM_BOT_TOKEN (sin él, solo push; el resumen del domingo es solo Telegram)
  * - VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: para push (_shared/webpush.ts)
+ * - FIREBASE_SERVICE_ACCOUNT: para la app de Android (_shared/fcm.ts)
  * - APP_URL (opcional): URL de la app para el enlace del mensaje
  * - APP_TIMEZONE (opcional): zona horaria de las fechas, por defecto UTC
  * - SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (las inyecta Supabase)
@@ -28,6 +29,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { pushConfigured, sendPush, type PushTarget } from '../_shared/webpush.ts';
+import { fcmConfigured, sendToDevice } from '../_shared/fcm.ts';
 import { escapeHtml, sendTelegramMessage, TELEGRAM_BOT_TOKEN } from '../_shared/telegram.ts';
 import { isServiceRoleRequest } from '../_shared/cronAuth.ts';
 
@@ -133,6 +135,18 @@ Deno.serve(async (req) => {
       }
     }
 
+    const phonesByUser = new Map<string, string[]>();
+    if (fcmConfigured && enabled.size > 0) {
+      const { data: phones, error: phonesError } = await supabase
+        .from('device_tokens')
+        .select('token, user_id')
+        .in('user_id', [...enabled]);
+      if (phonesError) throw phonesError;
+      for (const { token, user_id } of phones ?? []) {
+        phonesByUser.set(user_id, [...(phonesByUser.get(user_id) ?? []), token]);
+      }
+    }
+
     let sent = 0;
     let pushed = 0;
     const errors: Array<{ todo_id: string; error: string }> = [];
@@ -141,7 +155,8 @@ Deno.serve(async (req) => {
       if (!enabled.has(todo.user_id)) continue; // con avisos desactivados
       const chatId = TELEGRAM_BOT_TOKEN ? chatByUser.get(todo.user_id) : undefined;
       const devices = pushByUser.get(todo.user_id) ?? [];
-      if (!chatId && devices.length === 0) continue; // sin ningún camino para avisar
+      const phones = phonesByUser.get(todo.user_id) ?? [];
+      if (!chatId && devices.length === 0 && phones.length === 0) continue; // sin ningún camino para avisar
 
       const dueDate = new Date(todo.due_date);
       const hoursLeft = Math.max(0, Math.round((dueDate.getTime() - now.getTime()) / 3_600_000));
@@ -154,10 +169,13 @@ Deno.serve(async (req) => {
         else errors.push({ todo_id: todo.id, error: `telegram: ${result.error ?? 'Error desconocido'}` });
       }
 
+      const title = `Vence pronto: ${todo.title}`.slice(0, 120);
+      const pushBody = `Quedan ${hoursLeft} h · ${dueDate.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: APP_TIMEZONE })}`;
+
       for (const device of devices) {
         const result = await sendPush(device, {
-          title: `Vence pronto: ${todo.title}`.slice(0, 120),
-          body: `Quedan ${hoursLeft} h · ${dueDate.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: APP_TIMEZONE })}`,
+          title,
+          body: pushBody,
           url: '/todos',
           tag: `due-${todo.id}`,
         });
@@ -170,6 +188,19 @@ Deno.serve(async (req) => {
           await supabase.from('push_subscriptions').delete().eq('id', device.id);
         } else {
           errors.push({ todo_id: todo.id, error: `push: ${result.error}` });
+        }
+      }
+
+      for (const token of phones) {
+        const result = await sendToDevice(token, { title, body: pushBody, todo_id: todo.id, user_id: todo.user_id });
+        if (result.ok) {
+          delivered = true;
+          pushed++;
+          await supabase.from('device_tokens').update({ last_used_at: new Date().toISOString() }).eq('token', token);
+        } else if (result.gone) {
+          await supabase.from('device_tokens').delete().eq('token', token);
+        } else {
+          errors.push({ todo_id: todo.id, error: `android: ${result.error}` });
         }
       }
 
